@@ -1,6 +1,6 @@
 # CLAUDE.md: Back Three Lab
 
-Champions League analytics app by Hamza Malik (with Huzaim). Stats from the 36-team
+Champions League analytics app by Hamza Malik. Stats from the 36-team
 format only: 2024/25, 2025/26 and 2026/27 (in progress). The old format (2021/22-2023/24)
 is parsed only as a baseline for the "Who benefits" comparison.
 

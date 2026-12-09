@@ -21,7 +21,7 @@ After changing the Python pipeline, copy the new data in:
 - `src/data.ts`: loading, plus the Poisson predictor (the same maths as `analyze.py`).
 - `src/components/`: one file per view: `TeamTable`, `Players`, `Benefit`, `Simulator`, `Predictor`, `Matches` (plus the shared `Bars`).
 
-## Roadmap (split between Hamza and Huzaim)
+## Roadmap
 
 Ported so far: team table with sorting, team detail, simulator, predictor (with the availability
 adjustment), players (all seasons, per season, FBref advanced stats), who benefits, and the match log

@@ -104,5 +104,7 @@ To pull new results yourself, put `FOOTBALL_DATA_KEY=...` in a `.env` file and r
 
 ## Built by
 
-Hamza Malik, with Huzaim. Python (pandas, NumPy, scikit-learn, SciPy) for the pipeline; TypeScript,
+Hamza Malik
+
+Python (pandas, NumPy, scikit-learn, SciPy) for the pipeline; TypeScript,
 React and Vite for the site; GitHub Actions and GitHub Pages for updates and hosting.
