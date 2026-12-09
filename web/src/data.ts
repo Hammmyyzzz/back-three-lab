@@ -53,3 +53,8 @@ export function fromGoals(xgHome: number, xgAway: number, rho: number): Predicti
 export const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 export const ordinal = (n: number) =>
   n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th");
+/** "2026-12-09" -> "9 Dec 2026", read as a calendar date (no time-zone shift). */
+export const fmtDate = (s: string) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+};

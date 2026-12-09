@@ -9,7 +9,7 @@
 3. Writes the newly finished results (status "played") and any moved kick-off
    dates of matches still to play into the CSV.
 4. Reruns the full pipeline (parse_matches, analyze, predictor, simulate,
-   availability) and
+   availability, readme_results) and
    copies data/app_data.json to app/ and web/public/.
 
 The API key comes from the FOOTBALL_DATA_KEY environment variable, or from
@@ -39,7 +39,8 @@ API_URL = "https://api.football-data.org/v4/competitions/CL/matches?season=2026"
 # UEFA.com (and so the CSV) gives match dates in Central European time.
 LOCAL_TZ = ZoneInfo("Europe/Paris")
 FIELDS = ["matchday", "date", "home", "home_goals", "away_goals", "away", "status"]
-PIPELINE = ["parse_matches.py", "analyze.py", "predictor.py", "simulate.py", "availability.py"]
+PIPELINE = ["parse_matches.py", "analyze.py", "predictor.py", "simulate.py", "availability.py",
+            "readme_results.py"]
 
 # football-data.org club names -> the UEFA.com spellings used in the CSV.
 # A club missing here stops the update rather than guessing.

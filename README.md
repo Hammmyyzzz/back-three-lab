@@ -9,14 +9,15 @@
 ## What it does
 
 - **Teams:** season leaderboards with a performance index, expected points and strength of schedule.
-- **Players:** goals and assists by position, plus FBref stats (minutes, shots, tackles, saves). *In the prototype, not on the live site yet.*
-- **Who benefits:** the old 32-team format (2021/22-2023/24) against the new one, by club and by country. *In the prototype, not on the live site yet.*
+- **Players:** scorers and assisters across all three seasons or one at a time, by position, plus FBref stats (shots, tackles, saves, per 90).
+- **Who benefits:** the old 32-team format (2021/22-2023/24) against the new one, by club and by country.
 - **Simulator:** each league phase replayed 10,000 times, and live 2026/27 odds for the top 8, play-offs and elimination.
 - **Predictor:** any two clubs, with win/draw/loss odds, expected goals and likely scores.
-- **Matches:** a searchable log of every match with highlight links. *In the prototype, not on the live site yet.*
+- **Matches:** a searchable log of every result with highlight links, and a forecast for every fixture still to play.
 
-The live site is the TypeScript + React app in `web/`. The three views marked above are still in the
-original single-file prototype (`app/index.html`) and are being ported ([roadmap](web/README.md)).
+The live site is the TypeScript + React app in `web/`; each view has its own link (`#players`, `#matches`).
+The original single-file prototype (`app/index.html`) still holds the rating race, leagues and models
+views, which are next to port ([roadmap](web/README.md)).
 
 ## How the model works
 
@@ -36,8 +37,10 @@ original single-file prototype (`app/index.html`) and are being ported ([roadmap
 
 ## Results
 
+<!-- results:start -->
 Held-out check on **101 matches of 2026/27** (Matchdays 1-5 and the first 11 games of Matchday 6),
-predicted walk-forward. The numbers come from `data/predictor.json` and change as matches are added.
+predicted walk-forward. Generated from `data/predictor.json` by `pipeline/readme_results.py`
+after every update; last results on 2026-12-09.
 
 | | This model | Elo-only model |
 |---|---:|---:|
@@ -45,8 +48,8 @@ predicted walk-forward. The numbers come from `data/predictor.json` and change a
 | RPS (lower is better) | 0.184 | 0.198 |
 | Goals MAE per team | 1.082 | 1.105 |
 
-The accuracy gap is one match out of 101; the clearer gain is in RPS, which scores the full
-probabilities rather than only the most likely result. Settings were chosen on all 189 matches of 2025/26.
+The accuracy gap is 1 match out of 101 (66 correct against 65); the clearer gain is in RPS, which scores the full probabilities rather than only the most likely result. Settings were chosen on all 189 matches of 2025/26.
+<!-- results:end -->
 
 ## Data sources
 
@@ -81,6 +84,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe pipeline\predictor.py
 .\.venv\Scripts\python.exe pipeline\simulate.py
 .\.venv\Scripts\python.exe pipeline\availability.py
+.\.venv\Scripts\python.exe pipeline\readme_results.py
 Copy-Item data\app_data.json web\public\
 cd web; npm install; npm run dev    # http://localhost:5173
 ```

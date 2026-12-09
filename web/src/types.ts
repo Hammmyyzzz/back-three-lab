@@ -51,6 +51,25 @@ export interface Player2526 {
   player: string; club: string; position: Position;
   matches: number; goals: number | null; assists: number | null;
 }
+/** 2026/27 leaderboard (ESPN); no positions yet. */
+export interface Player2627 {
+  player: string; club: string;
+  matches: number; goals: number | null; assists: number | null;
+}
+/** The three seasons summed; a season below that list's cut adds nothing, so totals are "at least". */
+export interface PlayerAll {
+  player: string; club: string; position: Position | null;
+  seasons: number; matches: number; goals: number; assists: number;
+  by_season: Partial<Record<Season, { g: number | null; a: number | null }>>;
+}
+/** FBref stats from data/players_advanced.csv. Position is FBref's code, e.g. "FW", "MFDF". */
+export interface PlayerAdvanced {
+  season: Season; team: string; player: string; position: string | null;
+  minutes: number; goals: number | null; assists: number | null; penalties: number | null;
+  yellow: number | null; red: number | null; shots: number | null; shots_on_target: number | null;
+  tackles_won: number | null; interceptions: number | null; fouls: number | null;
+  saves: number | null; clean_sheets: number | null; save_pct: number | null;
+}
 
 export interface SimTeam {
   team: string; rating: number;
@@ -98,12 +117,45 @@ export interface PoissonModel {
   test_accuracy_3way: number; baseline_3way: number;
 }
 
+/** Old 32-team format (2021/22-2023/24) against the new one, from analyze.py. */
+export interface FormatClub {
+  team: string; country: string;
+  old_matches: number; new_matches: number; old_seasons: number; new_seasons: number;
+  old_ppg: number; new_ppg: number; ppg_change: number;
+  old_gd_pg: number; new_gd_pg: number;
+  old_depth: number | null; new_depth: number | null;   // average round reached, 1 = out before the last 16 ... 6 = winners
+  matches_per_season_old: number; matches_per_season_new: number;
+}
+export interface FormatCountry {
+  country: string; old_ppg: number; new_ppg: number; change: number;
+  old_clubs_per_season: number; new_clubs_per_season: number;
+}
+export interface FormatPhase { matches: number; goals_pg: number; draw_pct: number; home_win_pct: number; big_wins_pct: number }
+export interface FormatEffect {
+  clubs: FormatClub[]; countries: FormatCountry[];
+  old_era: FormatPhase; new_era: FormatPhase;        // all matches in each era
+  old_group: FormatPhase; new_league: FormatPhase;   // group stage vs league phase only
+}
+
+/** Forecast for a remaining 2026/27 fixture (simulate.py, tested goals model). */
+export interface Upcoming {
+  date: string; round: string; home: string; away: string;
+  xg_home: number; xg_away: number;
+  p_home: number; p_draw: number; p_away: number;
+  likely: string;          // most likely score, "2-1"
+}
+
 export interface AppData {
   generated: string;
   seasons: Record<Season, { matches: number; goals: number; goals_per_match: number; champion: string | null; final: string | null; last_date: string }>;
   teams: TeamSeason[];
   matches: Match[];
-  players: { "2024/25": Player2425[]; "2025/26": Player2526[] };
+  players: {
+    "2024/25": Player2425[]; "2025/26": Player2526[]; "2026/27": Player2627[];
+    all: PlayerAll[]; advanced?: PlayerAdvanced[];
+  };
+  format_effect: FormatEffect;
+  upcoming: Upcoming[];
   current_elo: Record<string, number>;
   predictor: Predictor;
   availability: Availability;

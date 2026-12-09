@@ -39,7 +39,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add data/raw/cl_2026-27_uefa.csv data/matches.csv data/fixtures.csv \
-                  data/app_data.json data/predictor.json app/app_data.json web/public/app_data.json
+                  data/app_data.json data/predictor.json app/app_data.json web/public/app_data.json \
+                  README.md
           git commit -m "Update 2026/27 results from football-data.org"
           git push
           # Pushes made with the workflow token do not trigger other workflows,
