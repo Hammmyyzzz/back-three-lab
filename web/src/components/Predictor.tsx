@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Availability, AvailabilityPlayer, Predictor as Model } from "../types";
 import { fromGoals, pct, predict } from "../data";
 
@@ -13,6 +13,37 @@ function Names({ players }: { players: AvailabilityPlayer[] }) {
   return <>{players.map((p, i) => (
     <span key={p.player}>{i > 0 && (i === players.length - 1 ? " and " : ", ")}<PlayerLink p={p} /></span>
   ))}</>;
+}
+
+/**
+ * Labels under the win/draw/loss bar: home at the left edge, away at the right edge, and
+ * "Draw" centred under the draw segment. If that would touch either neighbour it slides
+ * aside, and if there is no room on the line at all it drops to a line of its own.
+ */
+function WdlLabels({ home, away, drawCentre }: { home: string; away: string; drawCentre: number }) {
+  const box = useRef<HTMLDivElement>(null), h = useRef<HTMLSpanElement>(null), d = useRef<HTMLSpanElement>(null), a = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ left: number; below: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      if (!box.current || !h.current || !d.current || !a.current) return;
+      const W = box.current.clientWidth, gap = 10;
+      const lo = h.current.offsetWidth + gap, hi = W - a.current.offsetWidth - gap, dw = d.current.offsetWidth;
+      const centre = drawCentre * W;
+      if (hi - lo >= dw) setPos({ left: Math.min(Math.max(centre - dw / 2, lo), hi - dw), below: false });
+      else setPos({ left: Math.min(Math.max(centre - dw / 2, 0), W - dw), below: true });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    if (box.current) ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [home, away, drawCentre]);
+  return (
+    <div className={`wdl-labels${pos?.below ? " two-line" : ""}`} ref={box} aria-hidden="true">
+      <span ref={h}>{home} win</span>
+      <span ref={d} className="draw" style={{ left: pos?.left ?? 0, visibility: pos ? "visible" : "hidden" }}>Draw</span>
+      <span ref={a} className="away">{away} win</span>
+    </div>
+  );
 }
 
 export function Predictor({ model, availability }: { model: Model; availability: Availability }) {
@@ -44,16 +75,20 @@ export function Predictor({ model, availability }: { model: Model; availability:
   return (
     <section>
       <p className="kicker">Predictor</p>
-      <h1>{home === away ? "Pick two different clubs" : `${home} ${pct(p.win)}, draw ${pct(p.draw)}, ${away} ${pct(p.loss)}`}</h1>
+      <h1>{home === away ? "Pick two different clubs" : (
+        <><span className="nowrap">{home} {pct(p.win)},</span> <span className="nowrap">draw {pct(p.draw)},</span> <span className="nowrap">{away} {pct(p.loss)}</span></>
+      )}</h1>
       <p className="lede">Pick any two clubs and a venue. The chances come from the walk-forward tested goals model, the same one behind the simulator.</p>
       <div className="controls">
-        <select value={home} onChange={(e) => setHome(e.target.value)} aria-label="Home club">
-          {clubs.map((c) => <option key={c}>{c}</option>)}
-        </select>
-        <span className="vs">v</span>
-        <select value={away} onChange={(e) => setAway(e.target.value)} aria-label="Away club">
-          {clubs.map((c) => <option key={c}>{c}</option>)}
-        </select>
+        <span className="matchup">
+          <select value={home} onChange={(e) => setHome(e.target.value)} aria-label="Home club">
+            {clubs.map((c) => <option key={c}>{c}</option>)}
+          </select>
+          <span className="vs">v</span>
+          <select value={away} onChange={(e) => setAway(e.target.value)} aria-label="Away club">
+            {clubs.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </span>
         {([["home", `At ${home}`], ["away", `At ${away}`], ["neutral", "Neutral"]] as const).map(([v, label]) => (
           <button key={v} className="chip" aria-pressed={venue === v} onClick={() => setVenue(v)}>{label}</button>
         ))}
@@ -63,7 +98,7 @@ export function Predictor({ model, availability }: { model: Model; availability:
         <div className="d" style={{ width: pct(p.draw, 1) }}>{pct(p.draw)}</div>
         <div className="a" style={{ width: pct(p.loss, 1) }}>{pct(p.loss)}</div>
       </div>
-      <div className="wdl-labels" aria-hidden="true"><span>{home} win</span><span>Draw</span><span>{away} win</span></div>
+      <WdlLabels home={home} away={away} drawCentre={p.win + p.draw / 2} />
       <p className="muted">
         Expected goals {p.xgHome.toFixed(2)} – {p.xgAway.toFixed(2)}. Most likely: {top.map((t) => `${t.score} (${pct(t.v)})`).join(", ")}.
       </p>

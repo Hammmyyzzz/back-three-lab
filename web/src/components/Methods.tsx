@@ -1,6 +1,7 @@
 import type { AppData, PredictorReport, TestScores } from "../types";
 import { fmtDate, pct } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
+import { Scroll } from "./Scroll";
 
 type Candidate = PredictorReport["candidates"][number];
 const f3 = (v: number) => v.toFixed(3);
@@ -114,7 +115,7 @@ export function Methods({ data }: { data: AppData }) {
             : " On the ranked probability score (RPS), which grades the whole win/draw/loss forecast, it does not beat the Elo-only model on this sample."}
         </p>
       </div>
-      <div className="scroll">
+      <Scroll>
         <table>
           <thead><tr><th scope="col" className="pin">Model</th><th scope="col" className="n">Correct result</th><th scope="col" className="n">RPS</th><th scope="col" className="n">Result log loss</th><th scope="col" className="n">Goals MAE</th></tr></thead>
           <tbody>
@@ -126,7 +127,7 @@ export function Methods({ data }: { data: AppData }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </Scroll>
       <p className="caption">Held-out check: {R.holdout_matches} matches of 2026/27, through {fmtDate(data.seasons["2026/27"].last_date)}. Lower is better except for correct results.</p>
 
       <div className="prose">

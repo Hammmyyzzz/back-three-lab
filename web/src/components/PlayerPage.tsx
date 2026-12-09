@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { AppData, PlayerAdvanced, Season } from "../types";
 import { clubName, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
+import { Scroll } from "./Scroll";
 
 interface BoardRow { season: Season; club: string; matches: number | null; goals: number | null; assists: number | null }
 const BOARD_COLUMNS: Column<BoardRow>[] = [
@@ -101,7 +102,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
       {board.length > 0 && (
         <section>
           <h2 className="section-rule">On the leaderboards</h2>
-          <div className="scroll">
+          <Scroll>
             <table>
               <thead><tr><SortHeaders columns={BOARD_COLUMNS} {...boardSort} /></tr></thead>
               <tbody>
@@ -113,7 +114,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
                 ))}
               </tbody>
             </table>
-          </div>
+          </Scroll>
           <p className="note">Published scorer and assist leaderboards: MyFootballFacts for 2024/25 (players with 3+ goals), ESPN for 2025/26 (3+ goals or 2+ assists) and 2026/27 (2+ goals or 1+ assists, through Matchday 5). A dash means the player was below that list's cut for the stat, so totals are “at least”.</p>
         </section>
       )}
@@ -121,7 +122,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
       {fb.length > 0 && (
         <section>
           <h2 className="section-rule">FBref, season by season</h2>
-          <div className="scroll">
+          <Scroll>
             <table>
               <thead><tr><SortHeaders columns={FB_COLUMNS} {...fbSort} /></tr></thead>
               <tbody>
@@ -138,7 +139,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
                 ))}
               </tbody>
             </table>
-          </div>
+          </Scroll>
           <p className="note">Champions League only. Rows are matched to the leaderboards by exact name; a player spelled differently on FBref is not merged.</p>
         </section>
       )}

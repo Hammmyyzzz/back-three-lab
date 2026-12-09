@@ -3,6 +3,7 @@ import type { AppData, Match, PlayerAdvanced, Stage, TeamSeason } from "../types
 import { NAT, clubName, fmtDate, ordinal, pct, playerHref, plural, stagePhrase, teamHref } from "../data";
 import { EloChart, Figure } from "./charts";
 import { SortHeaders, useSort, type Column } from "./sortable";
+import { Scroll } from "./Scroll";
 
 const ROUND: Record<Stage, number> = {
   "In progress": 0, "League phase": 1, "Knockout play-offs": 2, "Round of 16": 3,
@@ -131,7 +132,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
 
       <section>
         <h2 className="section-rule">Season by season</h2>
-        <div className="scroll">
+        <Scroll>
           <table>
             <thead><tr><SortHeaders columns={SEASON_COLUMNS} {...seasonSort} /></tr></thead>
             <tbody>
@@ -147,7 +148,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroll>
         <p className="note">League pos. is the league-phase position (so far, for 2026/27). Index is the 0–100 performance index; SoS is the average end-of-season Elo of the league-phase opponents.</p>
       </section>
 
@@ -172,7 +173,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
       {squad.length > 0 && (
         <section>
           <h2 className="section-rule">Squad in 2026/27</h2>
-          <div className="scroll">
+          <Scroll>
             <table>
               <thead><tr><SortHeaders columns={SQUAD_COLUMNS} {...squadSort} /></tr></thead>
               <tbody>
@@ -186,7 +187,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Scroll>
           <p className="note">Champions League only, from FBref. Positions are FBref's codes (FW forward, MF midfielder, DF defender, GK goalkeeper).</p>
         </section>
       )}

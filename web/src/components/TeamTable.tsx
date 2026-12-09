@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Season, Stage, TeamSeason } from "../types";
 import { teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
+import { Scroll } from "./Scroll";
 
 // How far a club got, so "Reached" sorts by round rather than alphabetically.
 const ROUND: Record<Stage, number> = {
@@ -36,7 +37,7 @@ export function TeamTable({ teams }: { teams: TeamSeason[] }) {
           <button key={s} className="chip" aria-pressed={s === season} onClick={() => setSeason(s)}>{s}</button>
         ))}
       </div>
-      <div className="scroll">
+      <Scroll>
         <table>
           <thead>
             <tr><th className="n" scope="col">#</th><SortHeaders columns={COLUMNS} {...sort} /></tr>
@@ -57,7 +58,7 @@ export function TeamTable({ teams }: { teams: TeamSeason[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </Scroll>
       <p className="note">Index: performance index. Pts: league-phase points. vs xPts: points above or below what the club’s league-phase goals for and against would normally earn (a linear regression on the completed seasons). GF/g and GA/g: goals for and against a game. SoS: average end-of-season Elo of the league-phase opponents. Select a column heading to sort; select it again to reverse.</p>
     </section>
   );

@@ -4,6 +4,7 @@ import { NAT } from "../data";
 import { Bars } from "./Bars";
 import { Dumbbell, Figure } from "./charts";
 import { SortHeaders, useSort, type Column } from "./sortable";
+import { Scroll } from "./Scroll";
 
 const signed = (v: number, d = 2) => `${v > 0 ? "+" : ""}${v.toFixed(d)}`;
 const COUNTRY_COLUMNS: Column<FormatCountry>[] = [
@@ -67,7 +68,7 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
         <div>
           <h3>Countries</h3>
           <p className="lede">Points per game for each country’s clubs, old format against new.</p>
-          <div className="scroll">
+          <Scroll>
             <table>
               <thead><tr><SortHeaders columns={COUNTRY_COLUMNS} {...countries} /></tr></thead>
               <tbody>
@@ -82,7 +83,7 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
                 ))}
               </tbody>
             </table>
-          </div>
+          </Scroll>
         </div>
         <div>
           <h3>Players</h3>

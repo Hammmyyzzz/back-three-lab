@@ -152,8 +152,19 @@ tr.click:hover td.pin { background: var(--hover); }
 .wdl { display: flex; height: 44px; margin-top: 18px; }
 .wdl div { display: grid; place-items: center; color: var(--on-accent); font: 700 20px var(--display); overflow: hidden; white-space: nowrap; }
 .wdl .h { background: var(--accent); } .wdl .d { background: var(--faint); color: var(--ink); } .wdl .a { background: var(--support); }
-.wdl-labels { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; margin-top: 6px; }
-.wdl-labels span:nth-child(2) { color: var(--mute); }
+.wdl-labels { position: relative; height: 1.5em; font-size: 14px; margin-top: 6px; white-space: nowrap; }
+.wdl-labels.two-line { height: 3em; }
+.wdl-labels span { position: absolute; top: 0; left: 0; }
+.wdl-labels .away { left: auto; right: 0; }
+.wdl-labels .draw { color: var(--mute); }
+.wdl-labels.two-line .draw { top: 1.5em; }
+.nowrap { white-space: nowrap; }
+.matchup { display: inline-flex; align-items: center; gap: 8px; }
+.matchup .vs { color: var(--mute); font-weight: 600; }
+@media (max-width: 600px) {
+  .matchup { display: flex; flex: 1 1 100%; }
+  .matchup select { flex: 1 1 0; min-width: 0; }
+}
 .wdl-labels + p { margin-top: 14px; }
 .vs { font: 700 22px var(--display); color: var(--mute); }
 .availability { border-top: 2px solid var(--support); padding-top: 12px; margin-top: 26px; }
@@ -234,3 +245,5 @@ footer.site p { margin: 0 0 6px; }
   .sep { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) { .br .tr i { transition: width .3s ease; } }
+.scroll-hint { font-size: 13px; color: var(--mute); text-align: right; margin: 4px 0 0; }
+@media (min-width: 701px) { .scroll-hint { display: none; } }
