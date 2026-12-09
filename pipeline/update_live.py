@@ -40,7 +40,7 @@ API_URL = "https://api.football-data.org/v4/competitions/CL/matches?season=2026"
 LOCAL_TZ = ZoneInfo("Europe/Paris")
 FIELDS = ["matchday", "date", "home", "home_goals", "away_goals", "away", "status"]
 PIPELINE = ["parse_matches.py", "analyze.py", "predictor.py", "simulate.py", "availability.py",
-            "readme_results.py"]
+            "ratings.py", "readme_results.py"]
 
 # football-data.org club names -> the UEFA.com spellings used in the CSV.
 # A club missing here stops the update rather than guessing.

@@ -83,7 +83,7 @@ th .sort:hover, th[aria-sort="ascending"] .sort, th[aria-sort="descending"] .sor
 .team a:hover, a.team:hover { text-decoration: underline; text-underline-offset: 3px; }
 tr.click { cursor: pointer; }
 tr.click:hover td { background: var(--hover); }
-.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; position: relative; }
 .scroll table { min-width: max-content; }
 .scroll .pin { position: sticky; left: 0; z-index: 1; background: var(--bg); box-shadow: 1px 0 0 var(--rule); }
 tr.click:hover td.pin { background: var(--hover); }
@@ -282,3 +282,42 @@ footer.site p { margin: 0 0 6px; }
 }
 
 .summary .sources { font-size: 14px; color: var(--mute); border-top: 1px solid var(--rule); padding-top: 10px; }
+
+/* Compare players: two headers, then mirrored percentile bars either side of the stat name */
+.picker { display: grid; gap: 4px; font-size: 13px; color: var(--mute); flex: 1 1 15em; min-width: 0; }
+.picker input { font-size: 16px; width: 100%; box-sizing: border-box; }
+.controls.tight { margin: 8px 0; }
+.cmp-heads { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 40px; margin-top: 22px; border-top: 2px solid var(--strong-rule); }
+.cmp-head { padding-top: 12px; min-width: 0; }
+.cmp-head h2 { font-size: clamp(24px, 3vw, 32px); margin: 0 0 4px; overflow-wrap: anywhere; }
+.cmp-head h2 a { text-decoration: none; }
+.cmp-head.a h2 a { color: var(--accent); } .cmp-head.b h2 a { color: var(--support); }
+.cmp-head.b { text-align: right; } .cmp-head.b .controls { justify-content: flex-end; }
+.cmp-head .muted { font-size: 14px; margin: 0; }
+.cmp-rating { margin: 6px 0 0; }
+.cmp-rating b { display: block; font: 700 44px/1 var(--display); }
+.cmp-head.a .cmp-rating b { color: var(--accent); } .cmp-head.b .cmp-rating b { color: var(--support); }
+.cmp-rating span { font-size: 13px; color: var(--mute); }
+.cmp-rows { margin-top: 18px; border-top: 1px solid var(--strong-rule); }
+.cmp-row { display: grid; grid-template-columns: minmax(0, 1fr) 11em minmax(0, 1fr); gap: 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.cmp-label { text-align: center; font-size: 14px; font-weight: 600; line-height: 1.25; }
+.cmp-label small { display: block; font-weight: 400; color: var(--mute); font-size: 13px; }
+.cmp-side { display: grid; grid-template-columns: 4.2em minmax(0, 1fr) 6.5em; gap: 8px; align-items: center; font-size: 14px; }
+.cmp-side .track { height: 14px; background: var(--hover); display: flex; }
+.cmp-side .track i { display: block; height: 100%; }
+.cmp-side.a .track { justify-content: flex-end; } .cmp-side.a .track i { background: var(--accent); }
+.cmp-side.b .track i { background: var(--support); }
+.cmp-side .v { font-weight: 700; }
+.cmp-side .p { font-size: 13px; color: var(--mute); }
+/* Left side reads outward from the centre: percentile, bar, value */
+.cmp-side.a { grid-template-columns: 6.5em minmax(0, 1fr) 4.2em; }
+.cmp-side.a .p { order: 1; } .cmp-side.a .track { order: 2; } .cmp-side.a .v { order: 3; text-align: right; }
+@media (max-width: 700px) {
+  .cmp-heads { gap: 0 16px; }
+  .cmp-rating b { font-size: 34px; }
+  .cmp-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; }
+  .cmp-label { grid-column: 1 / -1; order: -1; }
+  .cmp-side, .cmp-side.a { grid-template-columns: 3.4em minmax(0, 1fr); }
+  .cmp-side .p { grid-column: 1 / -1; }
+  .cmp-side.a .p { order: 3; text-align: right; } .cmp-side.a .track { order: 2; } .cmp-side.a .v { order: 1; text-align: left; }
+}

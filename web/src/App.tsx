@@ -11,21 +11,25 @@ import { Matches } from "./components/Matches";
 import { TeamPage } from "./components/TeamPage";
 import { PlayerPage } from "./components/PlayerPage";
 import { Methods } from "./components/Methods";
+import { Compare } from "./components/Compare";
+import { Ratings } from "./components/Ratings";
 
 const TABS = [
-  ["teams", "Teams"], ["players", "Players"], ["benefit", "Who benefits"], ["simulator", "Simulator"],
+  ["teams", "Teams"], ["players", "Players"], ["compare", "Compare"], ["ratings", "By position"],
+  ["benefit", "Who benefits"], ["simulator", "Simulator"],
   ["predictor", "Predictor"], ["matches", "Matches"], ["methods", "Methods"],
 ] as const;
 type View = (typeof TABS)[number][0];
 
 /** The route lives in the URL hash: "#players", "#team/Arsenal", "#player/Harry%20Kane"; empty is home. */
-type Route = { page: "home" } | { page: View } | { page: "team"; name: string } | { page: "player"; name: string };
+type Route = { page: "home" } | { page: View; args?: string[] } | { page: "team"; name: string } | { page: "player"; name: string };
 function parse(): Route {
   const [head, ...rest] = location.hash.replace(/^#\/?/, "").split("/");
   const name = decodeURIComponent(rest.join("/"));
   if ((head === "team" || head === "player") && name) return { page: head, name };
   const tab = TABS.find(([t]) => t === head)?.[0];
-  return tab ? { page: tab } : { page: "home" };
+  // "#compare/A/B" and "#ratings/MF" carry their choices in the rest of the hash.
+  return tab ? { page: tab, args: rest.map(decodeURIComponent) } : { page: "home" };
 }
 
 export default function App() {
@@ -94,6 +98,8 @@ export default function App() {
             {route.page === "home" && <Home data={data} />}
             {route.page === "teams" && <TeamTable teams={data.teams} />}
             {route.page === "players" && <Players players={data.players} />}
+            {route.page === "compare" && <Compare data={data.player_ratings} args={"args" in route ? route.args ?? [] : []} />}
+            {route.page === "ratings" && <Ratings data={data.player_ratings} args={"args" in route ? route.args ?? [] : []} />}
             {route.page === "benefit" && <Benefit effect={data.format_effect} players={data.players.all} />}
             {route.page === "simulator" && <Simulator sims={data.simulation} />}
             {route.page === "predictor" && <Predictor model={data.predictor} availability={data.availability} matches={data.matches} />}

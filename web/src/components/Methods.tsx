@@ -2,6 +2,7 @@ import type { AppData, PredictorReport, TestScores } from "../types";
 import { fmtDate, pct } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
+import { GROUPS, GROUP_PLURAL, cap, population } from "./ratingUtil";
 
 type Candidate = PredictorReport["candidates"][number];
 const f3 = (v: number) => v.toFixed(3);
@@ -24,6 +25,8 @@ export function Methods({ data }: { data: AppData }) {
   const homeX = Math.exp(P.coef.home), eloX = Math.exp(P.coef.elo ?? 0);
   const hold: [string, TestScores][] = [["The chosen model", H.chosen], ["Elo gap only", H.elo_only], ["Average goals only", H.baseline]];
   const right = (s: TestScores) => Math.round(s.accuracy_1x2 * R.holdout_matches);
+  const PR = data.player_ratings;
+  const tsLinks = [...new Map(PR.team_of_season.map((t) => [t.season, t.source_url])).entries()];
 
   return (
     <section className="prose-page">
@@ -36,7 +39,7 @@ export function Methods({ data }: { data: AppData }) {
       </p>
       <ul className="toc">
         {[["elo", "Elo ratings"], ["poisson", "The goals model"], ["dc", "Dixon-Coles"], ["walk", "Walk-forward testing"],
-          ["results", "Test results"], ["mc", "Monte Carlo"], ["limits", "Limitations"]].map(([id, t]) => (
+          ["results", "Test results"], ["mc", "Monte Carlo"], ["rating", "Statistical player rating"], ["limits", "Limitations"]].map(([id, t]) => (
           <li key={id}><a href={`#methods`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView(); }}>{t}</a></li>
         ))}
       </ul>
@@ -142,6 +145,65 @@ export function Methods({ data }: { data: AppData }) {
           end-of-season rating, to show who finished above or below where their strength suggested.
         </p>
 
+        <h3 id="rating">Statistical player rating</h3>
+        <p>
+          The <a href="#ratings">By position</a> and <a href="#compare">Compare</a> pages use FBref's season totals for every player
+          with {PR.min_minutes}+ minutes in the new format, turned into per-90 figures and compared within each main FBref position
+          (goalkeeper, defender, midfielder, forward). A percentile of 80 means the player beats 80% of that group.
+        </p>
+        <p>
+          <b>Opponent strength.</b> FBref publishes season totals, not match-by-match lines, so each player is credited with his
+          club's average pre-match opponent Elo that season. Goals, assists and shots are scaled by the goals model's own Elo
+          effect ({Math.exp(PR.opponent.elo_coef).toFixed(3)} times per 100 points), so the same output against stronger opponents
+          counts for more; a keeper's goals against is scaled the other way. Tackles, interceptions, crosses, fouls and save % are
+          left as they are. The average opponent was rated {PR.opponent.mean_opp_elo}.
+        </p>
+        <p>
+          <b>Weights.</b> For each position a logistic regression learned which stats separate UEFA's official Champions League
+          Team of the Season, chosen by UEFA's Technical Observer Group
+          ({tsLinks.map(([season, url], i) => <span key={season}>{i > 0 && ", "}<a href={url} target="_blank" rel="noopener noreferrer">{season}</a></span>)}; names only),
+          from every other player in that position with {PR.min_train_minutes}+ minutes that season. Players are grouped by FBref's
+          position, not UEFA's: Lamine Yamal and Raphinha are FBref midfielders, Khvicha Kvaratskhelia an FBref forward, and UEFA's
+          "Gabriel" is Gabriel Magalhães. To test it, the model was trained on one season and asked to rank the other season's picks
+          (both ways round), against the same ranking with every stat weighted equally. The score is the area under the ROC curve:
+          0.5 is guessing, 1.0 puts every pick above every other player. The trained weights are used only where they did better.
+        </p>
+      </div>
+      <Scroll>
+        <table>
+          <thead><tr><th scope="col">Position</th><th scope="col" className="n">Players</th><th scope="col" className="n">UEFA picks</th>
+            {PR.train_seasons.map((s) => <th key={s} scope="col" className="n">Tested on {s}: trained / equal</th>)}<th scope="col">Weights used</th></tr></thead>
+          <tbody>
+            {GROUPS.map((g) => { const w = PR.weights[g]; return (
+              <tr key={g}>
+                <td className="team">{cap(GROUP_PLURAL[g])}</td><td className="n">{w.sample}</td><td className="n">{w.picks}</td>
+                {w.folds.map((f) => <td key={f.test_season} className="n">{f.auc_trained.toFixed(2)} / {f.auc_equal.toFixed(2)} <span className="muted">({f.test_picks} of {f.test_players})</span></td>)}
+                <td className={w.method === "trained" ? "strong" : undefined}>{w.method === "trained" ? "Trained" : "Equal"}</td>
+              </tr>
+            ); })}
+          </tbody>
+        </table>
+      </Scroll>
+      <p className="caption">Training sample: player-seasons in {PR.train_seasons.join(" and ")} with {PR.min_train_minutes}+ minutes. Higher is better. In brackets: UEFA picks among the players in the tested season.</p>
+      <Scroll>
+        <table>
+          <thead><tr><th scope="col">Position</th><th scope="col">Stat</th><th scope="col" className="n">Trained weight</th><th scope="col" className="n">Equal weight</th><th scope="col" className="n">Opponent-adjusted</th></tr></thead>
+          <tbody>
+            {GROUPS.flatMap((g) => PR.features[g].map((k, i) => (
+              <tr key={g + k}>
+                <td className="team">{i === 0 ? `${cap(GROUP_PLURAL[g])} (${population(PR, g).length} rated)` : ""}</td>
+                <td>{PR.stats[k].label}{PR.stats[k].lower_is_better ? " (lower is better)" : ""}</td>
+                <td className={`n${PR.weights[g].method === "trained" ? " strong" : ""}`}>{PR.weights[g].trained[k].toFixed(2)}</td>
+                <td className={`n${PR.weights[g].method === "equal" ? " strong" : ""}`}>{PR.weights[g].equal[k].toFixed(2)}</td>
+                <td className="n">{PR.stats[k].opponent_adjusted ? "Yes" : "No"}</td>
+              </tr>
+            )))}
+          </tbody>
+        </table>
+      </Scroll>
+      <p className="caption">Weights in bold are the ones used. Trained weights apply to percentiles on a 0-to-1 scale; a negative weight means that, with the other stats held level, more of it went with fewer UEFA picks. With so few picks some of these signs are likely to be noise.</p>
+
+      <div className="prose">
         <h3 id="limits">Limitations</h3>
         <ul>
           <li><b>League phase only, so far.</b> The live simulation stops at the end of the league phase; the play-offs and knockout rounds are not simulated yet.</li>
@@ -151,6 +213,9 @@ export function Methods({ data }: { data: AppData }) {
           <li><b>Hand-set Elo.</b> The rating's K and home advantage were chosen, not fitted.</li>
           <li><b>Leaderboard players only.</b> Season scorer lists have cut-offs, so a player's goals across seasons are a minimum, not an exact total.</li>
           <li><b>Formats differ.</b> The old-format comparison sets six group games against eight league games and a different set of opponents; it describes what happened, not what caused it.</li>
+          <li><b>The player rating sees only what FBref publishes.</b> There is no passing, progressive carrying, chance creation beyond assists, aerial duels, clearances, blocks or pressing data, so deep-lying midfielders and centre-backs are judged on a thin slice of their game, and the midfielder rating leans towards attacking midfielders.</li>
+          <li><b>Tiny training set.</b> The weights rest on {PR.team_of_season.length} UEFA picks across two seasons ({GROUPS.map((g) => `${PR.weights[g].picks} ${GROUP_PLURAL[g]}`).join(", ")}). They also reflect what UEFA's observers value, which is not the same as what wins matches. Several picks are in the rated group too, so their own high ratings are partly what the weights were fitted to.</li>
+          <li><b>Club-level opponent strength.</b> A player who missed the hardest games is credited with his club's full schedule; keeper goals against and clean sheets depend heavily on the defence in front of him.</li>
           <li><b>Highlight links are searches.</b> Each match links to a video search, not to a specific clip.</li>
         </ul>
       </div>

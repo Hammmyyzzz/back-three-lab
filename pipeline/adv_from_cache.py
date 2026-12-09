@@ -23,10 +23,14 @@ KEY = ["season", "team", "player"]
 # soccerdata stat type -> {FBref data-stat attribute: our column name}
 PICK = {
     "standard": {"position": "position", "minutes": "minutes", "goals": "goals", "assists": "assists",
-                 "pens_made": "penalties", "cards_yellow": "yellow", "cards_red": "red"},
+                 "pens_made": "penalties", "cards_yellow": "yellow", "cards_red": "red",
+                 "games": "games", "games_starts": "starts"},
     "shooting": {"shots": "shots", "shots_on_target": "shots_on_target"},
-    "misc": {"tackles_won": "tackles_won", "interceptions": "interceptions", "fouls": "fouls"},
-    "keeper": {"gk_saves": "saves", "gk_clean_sheets": "clean_sheets", "gk_save_pct": "save_pct"},
+    "misc": {"tackles_won": "tackles_won", "interceptions": "interceptions", "fouls": "fouls",
+             "fouled": "fouled", "crosses": "crosses", "offsides": "offsides", "own_goals": "own_goals"},
+    "keeper": {"gk_saves": "saves", "gk_clean_sheets": "clean_sheets", "gk_save_pct": "save_pct",
+               "gk_goals_against": "goals_against", "gk_shots_on_target_against": "shots_on_target_against",
+               "gk_pens_att": "pens_faced", "gk_pens_saved": "pens_saved"},
 }
 
 

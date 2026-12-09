@@ -77,6 +77,37 @@ export interface PlayerAdvanced {
   yellow: number | null; red: number | null; shots: number | null; shots_on_target: number | null;
   tackles_won: number | null; interceptions: number | null; fouls: number | null;
   saves: number | null; clean_sheets: number | null; save_pct: number | null;
+  // Added from the same cached FBref pages (misc, standard and keeper tables).
+  games?: number | null; starts?: number | null; fouled?: number | null; crosses?: number | null;
+  offsides?: number | null; own_goals?: number | null; goals_against?: number | null;
+  shots_on_target_against?: number | null; pens_faced?: number | null; pens_saved?: number | null;
+}
+
+/** From pipeline/ratings.py: per-90 percentiles by FBref position and the statistical rating. */
+export type PosGroup = "GK" | "DF" | "MF" | "FW";
+export interface RatingStat { label: string; lower_is_better: boolean; opponent_adjusted: boolean }
+export interface RatingFold { test_season: Season; test_picks: number; test_players: number; auc_trained: number; auc_equal: number }
+export interface RatingWeights {
+  method: "trained" | "equal";
+  trained: Record<string, number>; equal: Record<string, number>; used: Record<string, number>;
+  sample: number; picks: number; folds: RatingFold[];
+}
+export interface RatedGroup { pct: Record<string, number | null>; rating: number | null }
+export interface RatedPlayer {
+  player: string; clubs: string[]; seasons: Season[]; minutes: number;
+  main: PosGroup; alt: PosGroup | null; opp_elo: number;
+  per90: Record<string, number | null>;               // raw per-90 (save_pct is a percentage)
+  groups: Partial<Record<PosGroup, RatedGroup>>;      // main group, plus the second role if any
+}
+export interface TeamOfSeasonPick { season: Season; uefa_name: string; fbref_name: string; club: string; uefa_position: string; source_url: string }
+export interface PlayerRatings {
+  min_minutes: number; min_train_minutes: number; train_seasons: Season[];
+  stats: Record<string, RatingStat>;
+  features: Record<PosGroup, string[]>;
+  weights: Record<PosGroup, RatingWeights>;
+  opponent: { elo_coef: number; mean_opp_elo: number };
+  team_of_season: TeamOfSeasonPick[];
+  players: RatedPlayer[];
 }
 
 export interface SimTeam {
@@ -189,6 +220,7 @@ export interface SeasonSummary {
 
 export interface AppData {
   generated: string;             // YYYY-MM-DD the pipeline last ran
+  player_ratings: PlayerRatings;
   seasons: Record<Season, SeasonSummary>;
   all_teams: ClubTotal[];
   /** Elo after each of a club's matches: [index into matches, rating]. */
