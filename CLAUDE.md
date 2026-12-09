@@ -12,15 +12,20 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/analyze.py` → `data/app_data.json` (team tables, Elo, regressions, all-seasons, format effect)
 - `pipeline/predictor.py` → `data/predictor.json` (goals model chosen by walk-forward testing)
 - `pipeline/simulate.py` → adds simulations, 2026/27 live odds, fixture forecasts and the predictor to `app_data.json`
+- `pipeline/update_live.py` fetches 2026/27 results from football-data.org (key `FOOTBALL_DATA_KEY` in `.env`),
+  stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
 - `pipeline/fetch_fbref.py` advanced player stats via soccerdata (run locally; FBref blocks servers)
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)
 - `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`
 - `.github/workflows/deploy.yml` builds data + site and publishes to GitHub Pages
+- `.github/workflows/update-results.yml` runs `update_live.py` Wed + Thu 06:00 UTC, Sep-Jan (secret `FOOTBALL_DATA_KEY`),
+  commits changed data and starts the deploy
 
 ## Commands (Windows)
 - Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy soccerdata`
 - Rebuild data: run parse_matches, analyze, predictor, simulate in that order, then copy `data/app_data.json` to `app/` and `web/public/`
-- After each matchday: add the new results to `data/raw/cl_2026-27_uefa.csv` (status "played") and rebuild
+- After each matchday: `.\.venv\Scripts\python.exe pipeline/update_live.py` (`--dry-run` to only check);
+  the scheduled workflow does this automatically. If it reports a conflict, fix the CSV by hand from UEFA.com
 - Web app: `cd web`, `npm install`, `npm run dev` (http://localhost:5173), `npm run build`
 
 ## Rules

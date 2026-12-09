@@ -1,0 +1,47 @@
+# Fetches new 2026/27 results from football-data.org, checks them against
+# data/raw/cl_2026-27_uefa.csv (the run fails, changing nothing, on any conflict),
+# reruns the pipeline, commits the updated data and redeploys the site.
+# Matches are played Tuesday and Wednesday nights, so this runs Wednesday and
+# Thursday mornings (06:00 UTC) from September to January (the league phase).
+# One-time setup: repo Settings → Secrets and variables → Actions →
+# New repository secret FOOTBALL_DATA_KEY.
+name: Update 2026/27 results
+on:
+  schedule:
+    - cron: "0 6 * 1,9-12 3,4"
+  workflow_dispatch:
+permissions:
+  contents: write   # push the updated data
+  actions: write    # start the deploy workflow
+concurrency:
+  group: update-results
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas numpy scikit-learn scipy
+      - name: Fetch results, check for conflicts, rebuild data
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+        run: python pipeline/update_live.py
+      - name: Commit and redeploy if the results changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- data/raw/cl_2026-27_uefa.csv; then
+            echo "No new results; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/raw/cl_2026-27_uefa.csv data/matches.csv data/fixtures.csv \
+                  data/app_data.json data/predictor.json app/app_data.json web/public/app_data.json
+          git commit -m "Update 2026/27 results from football-data.org"
+          git push
+          # Pushes made with the workflow token do not trigger other workflows,
+          # so start the Pages deploy explicitly.
+          gh workflow run deploy.yml --ref "${GITHUB_REF_NAME}"
