@@ -8,16 +8,20 @@
 
 ## What it does
 
+- **Home:** leads with the biggest finding in the data (which club gained most from the new format), one chart and four key numbers.
 - **Teams:** sortable season leaderboards with a performance index, expected points and strength of schedule.
 - **Players:** scorers and assisters across all three seasons or one at a time, by position, plus FBref stats (shots, tackles, saves, per 90).
 - **Who benefits:** the old 32-team format (2021/22-2023/24) against the new one, by club and by country.
 - **Simulator:** each league phase replayed 10,000 times, and live 2026/27 odds for the top 8, play-offs and elimination.
 - **Predictor:** any two clubs, with win/draw/loss odds, expected goals and likely scores.
 - **Matches:** a searchable log of every result with highlight links, and a forecast for every fixture still to play.
+- **Club and player reports:** a page for every club and player (`#team/Arsenal`), with a headline stat, a plain-English summary written from the data, the club's Elo rating through the new format, and the detail tables.
+- **Methods:** Elo, the Poisson goals model, Dixon-Coles, walk-forward testing and the Monte Carlo in plain English, with the real test results and the limitations.
 
 The live site is the TypeScript + React app in `web/`; each view has its own link (`#players`, `#matches`).
-The original single-file prototype (`app/index.html`) still holds the rating race, leagues and models
-views, which are next to port ([roadmap](web/README.md)).
+It is styled like a newspaper sports-data desk and works at phone width in light and dark mode.
+The original single-file prototype (`app/index.html`) still holds the all-clubs rating race and the leagues
+view, which are next to port ([roadmap](web/README.md)).
 
 ## How the model works
 

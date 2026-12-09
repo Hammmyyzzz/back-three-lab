@@ -58,3 +58,28 @@ export const fmtDate = (s: string) => {
   const [y, m, d] = s.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 };
+
+/** Country names for UEFA's three-letter codes in the data. */
+export const NAT: Record<string, string> = {
+  ENG: "England", ESP: "Spain", GER: "Germany", ITA: "Italy", FRA: "France", POR: "Portugal", NED: "Netherlands",
+  BEL: "Belgium", SCO: "Scotland", AUT: "Austria", SUI: "Switzerland", CZE: "Czechia", CRO: "Croatia", SRB: "Serbia",
+  SVK: "Slovakia", UKR: "Ukraine", MCO: "Monaco", TUR: "Türkiye", NOR: "Norway", GRE: "Greece", DEN: "Denmark",
+  KAZ: "Kazakhstan", AZE: "Azerbaijan", CYP: "Cyprus",
+};
+
+/** FBref club names that differ from the names used everywhere else (the 2026/27 ones as in pipeline/availability.py). */
+export const FBREF_TEAM: Record<string, string> = {
+  "Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
+  "Sabah FK": "Sabah", "Shakhtar D.": "Shakhtar Donetsk",
+  // Older seasons' FBref spellings
+  "RB Salzburg": "Salzburg", "Red Star": "Red Star Belgrade", "FC Copenhagen": "Copenhagen", "FC Kairat": "Kairat Almaty",
+  "Frankfurt": "Eintracht Frankfurt", "Pafos FC": "Pafos", "Union SG": "Union Saint-Gilloise",
+};
+export const clubName = (fbref: string) => FBREF_TEAM[fbref] ?? fbref;
+
+export const teamHref = (team: string) => `#team/${encodeURIComponent(team)}`;
+export const playerHref = (player: string) => `#player/${encodeURIComponent(player)}`;
+
+/** "Quarter-finals" -> "quarter-finals", for use mid-sentence. */
+export const stagePhrase = (s: string) => (s === "Final" ? "final" : s.charAt(0).toLowerCase() + s.slice(1));
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

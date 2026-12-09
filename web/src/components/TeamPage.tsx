@@ -1,0 +1,205 @@
+import { useMemo, useState } from "react";
+import type { AppData, Match, PlayerAdvanced, Stage, TeamSeason } from "../types";
+import { NAT, clubName, fmtDate, ordinal, pct, playerHref, plural, stagePhrase, teamHref } from "../data";
+import { EloChart, Figure } from "./charts";
+import { SortHeaders, useSort, type Column } from "./sortable";
+
+const ROUND: Record<Stage, number> = {
+  "In progress": 0, "League phase": 1, "Knockout play-offs": 2, "Round of 16": 3,
+  "Quarter-finals": 4, "Semi-finals": 5, "Final": 6, "Winners": 7,
+};
+const SEASON_COLUMNS: Column<TeamSeason>[] = [
+  { key: "season", label: "Season", value: (t) => t.season, className: "pin" },
+  { key: "played", label: "P", value: (t) => t.played, numeric: true },
+  { key: "won", label: "W", value: (t) => t.won, numeric: true },
+  { key: "drawn", label: "D", value: (t) => t.drawn, numeric: true },
+  { key: "lost", label: "L", value: (t) => t.lost, numeric: true },
+  { key: "gf", label: "GF", value: (t) => t.gf, numeric: true },
+  { key: "ga", label: "GA", value: (t) => t.ga, numeric: true, ascending: true },
+  { key: "league_pts", label: "League pts", value: (t) => t.league_pts, numeric: true },
+  { key: "league_rank", label: "League pos.", value: (t) => t.league_rank, numeric: true, ascending: true },
+  { key: "reached", label: "Reached", value: (t) => ROUND[t.reached] ?? 0, numeric: true },
+  { key: "performance_index", label: "Index", value: (t) => t.performance_index, numeric: true },
+  { key: "sos", label: "SoS", value: (t) => t.sos, numeric: true },
+];
+const SQUAD_COLUMNS: Column<PlayerAdvanced>[] = [
+  { key: "player", label: "Player", value: (p) => p.player, className: "pin" },
+  { key: "position", label: "Pos.", value: (p) => p.position ?? "" },
+  { key: "minutes", label: "Minutes", value: (p) => p.minutes, numeric: true },
+  { key: "goals", label: "Goals", value: (p) => p.goals ?? 0, numeric: true },
+  { key: "assists", label: "Assists", value: (p) => p.assists ?? 0, numeric: true },
+  { key: "shots", label: "Shots", value: (p) => p.shots ?? 0, numeric: true },
+  { key: "tackles_won", label: "Tackles won", value: (p) => p.tackles_won ?? 0, numeric: true },
+];
+
+function MatchRow({ m, team }: { m: Match; team: string }) {
+  const p = Math.round(m.p_home_win * 100);
+  const other = (t: string) => (t === team ? <span>{t}</span> : <a href={teamHref(t)}>{t}</a>);
+  return (
+    <div className="mr">
+      <div className="meta">{fmtDate(m.date)}<br />{m.stage === "League phase" ? m.round : m.stage}</div>
+      <div className="h">{other(m.home)}</div>
+      <div className="sc">{m.hg}–{m.ag}</div>
+      <div className="a">{other(m.away)}</div>
+      <div className="pc"><div className="pb"><i style={{ width: `${p}%` }} /></div>
+        <div className="pt">Home win {p}% before kick-off{m.decided.startsWith("PEN") ? ` · pens ${m.decided.split(" ")[1]}` : m.decided === "AET" ? " · after extra time" : ""}{m.upset && <> · <span className="up">Upset</span></>}</div></div>
+      <div className="lk"><a href={m.highlights} target="_blank" rel="noopener noreferrer">Highlights ↗</a></div>
+    </div>
+  );
+}
+
+export function TeamPage({ data, team }: { data: AppData; team: string }) {
+  const club = data.all_teams.find((t) => t.team === team);
+  const seasons = useMemo(() => data.teams.filter((t) => t.team === team), [data.teams, team]);
+  const seasonSort = useSort(seasons, SEASON_COLUMNS, "season");
+  const squad = useMemo(() => (data.players.advanced ?? []).filter((p) => p.season === "2026/27" && clubName(p.team) === team), [data.players.advanced, team]);
+  const squadSort = useSort(squad, SQUAD_COLUMNS, "minutes");
+  const [allResults, setAllResults] = useState(false);
+
+  if (!club) {
+    return <section><h1>No club called “{team}”</h1><p className="lede"><a href="#teams">Back to the team leaderboard</a></p></section>;
+  }
+
+  // Ranks among clubs with enough matches to compare fairly.
+  const pool = data.all_teams.filter((t) => t.played >= 8);
+  const rankOf = (key: "gf_pg" | "ga_pg" | "ppg", low = false) =>
+    club.played >= 8 ? 1 + pool.filter((t) => (low ? t[key] < club[key] : t[key] > club[key])).length : null;
+  const eloRank = 1 + data.all_teams.filter((t) => t.elo_now > club.elo_now).length;
+  const live = data.simulation["2026/27|live"]?.teams.find((t) => t.team === team);
+  const fixtures = data.upcoming.filter((u) => u.home === team || u.away === team);
+  const results = data.matches.filter((m) => m.home === team || m.away === team).slice().reverse();
+  const country = NAT[club.country] ?? club.country;
+  const atk = rankOf("gf_pg"), def = rankOf("ga_pg", true);
+
+  return (
+    <>
+      <div className="report-head">
+        <div>
+          <p className="crumb"><a href="#teams">Teams</a> / {country}</p>
+          <p className="kicker">Scouting report</p>
+          <h1>{team}</h1>
+        </div>
+        <div className="headline-stat">
+          <b>{club.elo_now}</b>
+          <span>Elo rating now, {ordinal(eloRank)} of the {data.all_teams.length} clubs that have played in the new format</span>
+        </div>
+      </div>
+
+      <div className="summary">
+        <p>
+          {team} have played {plural(club.played, "Champions League match", "Champions League matches")} in the new format over {plural(club.seasons, "season")}:
+          {" "}{club.won} won, {club.drawn} drawn, {club.lost} lost, scoring {club.gf} and conceding {club.ga}. That is {club.ppg.toFixed(2)} points a match.
+        </p>
+        {atk && def && (
+          <p>
+            Their {club.gf_pg.toFixed(2)} goals a match ranks {ordinal(atk)} of the {pool.length} clubs with eight or more matches;
+            conceding {club.ga_pg.toFixed(2)} a match ranks {ordinal(def)}.
+          </p>
+        )}
+        <p>
+          {club.titles > 0
+            ? `They have won the title ${club.titles === 1 ? "once" : `${club.titles} times`}.`
+            : club.best === "In progress" ? "2026/27 is their first season in the new format."
+            : `Their best run so far ended in the ${stagePhrase(club.best)}.`}
+        </p>
+        {live && live.rank_now != null && (
+          <p>
+            In 2026/27 they are {ordinal(live.rank_now)} with {plural(live.pts_now ?? 0, "point")} from {plural(live.played ?? 0, "match", "matches")}.
+            {" "}In 10,000 simulations of the remaining fixtures they finish in the top eight {pct(live.p_top8)} of the time,
+            reach the play-offs {pct(live.p_playoff)} and go out {pct(live.p_out)}.
+          </p>
+        )}
+      </div>
+
+      <section>
+        <div className="figs">
+          <div className="fig"><b>{club.played}</b><span>matches: {club.won} won, {club.drawn} drawn, {club.lost} lost</span></div>
+          <div className="fig"><b>{club.ppg.toFixed(2)}</b><span>points a match</span></div>
+          <div className="fig"><b>{club.gf_pg.toFixed(2)}–{club.ga_pg.toFixed(2)}</b><span>goals for and against a match</span></div>
+          {live
+            ? <div className="fig"><b className="accent">{pct(live.p_top8)}</b><span>chance of a 2026/27 top-eight finish, projected {live.mean_pts} points</span></div>
+            : <div className="fig"><b>{club.best}</b><span>best finish in the new format</span></div>}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="section-rule">Rating through the new format</h2>
+        <Figure caption={`${team} in blue; every other club in grey. Elo rating after each match, starting from 1500; wins against stronger sides and bigger margins move it more.`}>
+          <EloChart history={data.elo_history} team={team} seasonStarts={data.season_starts} total={data.match_dates.length} />
+        </Figure>
+      </section>
+
+      <section>
+        <h2 className="section-rule">Season by season</h2>
+        <div className="scroll">
+          <table>
+            <thead><tr><SortHeaders columns={SEASON_COLUMNS} {...seasonSort} /></tr></thead>
+            <tbody>
+              {seasonSort.sorted.map((s) => (
+                <tr key={s.season}>
+                  <td className="team pin">{s.season}</td>
+                  <td className="n">{s.played}</td><td className="n">{s.won}</td><td className="n">{s.drawn}</td><td className="n">{s.lost}</td>
+                  <td className="n">{s.gf}</td><td className="n">{s.ga}</td>
+                  <td className="n">{s.league_pts}</td><td className="n">{s.league_rank}</td>
+                  <td className="n"><span className={`pill ${s.reached === "Winners" ? "win" : ""}`}>{s.reached}</span></td>
+                  <td className="n">{s.performance_index.toFixed(1)}</td><td className="n">{s.sos}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="note">League pos. is the league-phase position (so far, for 2026/27). Index is the 0–100 performance index; SoS is the average end-of-season Elo of the league-phase opponents.</p>
+      </section>
+
+      {fixtures.length > 0 && (
+        <section>
+          <h2 className="section-rule">Fixtures to come</h2>
+          {fixtures.map((u) => (
+            <div className="mr" key={u.date + u.home}>
+              <div className="meta">{fmtDate(u.date)}<br />{u.round}</div>
+              <div className="h">{u.home === team ? u.home : <a href={teamHref(u.home)}>{u.home}</a>}</div>
+              <div className="sc mute-sc" title="Most likely score">{u.likely.replace("-", "–")}</div>
+              <div className="a">{u.away === team ? u.away : <a href={teamHref(u.away)}>{u.away}</a>}</div>
+              <div className="pc"><div className="pb"><i style={{ width: pct(u.p_home) }} /></div>
+                <div className="pt">{pct(u.p_home)} · draw {pct(u.p_draw)} · {pct(u.p_away)}</div></div>
+              <div className="lk pt">xG {u.xg_home.toFixed(1)}–{u.xg_away.toFixed(1)}</div>
+            </div>
+          ))}
+          <p className="note">Most likely score in grey, then the goals model's chances of a home win, a draw and an away win.</p>
+        </section>
+      )}
+
+      {squad.length > 0 && (
+        <section>
+          <h2 className="section-rule">Squad in 2026/27</h2>
+          <div className="scroll">
+            <table>
+              <thead><tr><SortHeaders columns={SQUAD_COLUMNS} {...squadSort} /></tr></thead>
+              <tbody>
+                {squadSort.sorted.map((p) => (
+                  <tr key={p.player}>
+                    <td className="team pin"><a href={playerHref(p.player)}>{p.player}</a></td>
+                    <td>{p.position ?? "–"}</td>
+                    <td className="n">{p.minutes}</td><td className="n">{p.goals ?? "–"}</td><td className="n">{p.assists ?? "–"}</td>
+                    <td className="n">{p.shots ?? "–"}</td><td className="n">{p.tackles_won ?? "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="note">Champions League only, from FBref. Positions are FBref's codes (FW forward, MF midfielder, DF defender, GK goalkeeper).</p>
+        </section>
+      )}
+
+      <section>
+        <h2 className="section-rule">Results</h2>
+        {(allResults ? results : results.slice(0, 10)).map((m) => <MatchRow key={m.date + m.home + m.away} m={m} team={team} />)}
+        {results.length > 10 && (
+          <button className="chip more" onClick={() => setAllResults(!allResults)}>
+            {allResults ? "Show the latest 10" : `Show all ${results.length} results`}
+          </button>
+        )}
+      </section>
+    </>
+  );
+}

@@ -43,7 +43,9 @@ export function Predictor({ model, availability }: { model: Model; availability:
 
   return (
     <section>
-      <h2>Match predictor</h2>
+      <p className="kicker">Predictor</p>
+      <h1>{home === away ? "Pick two different clubs" : `${home} ${pct(p.win)}, draw ${pct(p.draw)}, ${away} ${pct(p.loss)}`}</h1>
+      <p className="lede">Pick any two clubs and a venue. The chances come from the walk-forward tested goals model, the same one behind the simulator.</p>
       <div className="controls">
         <select value={home} onChange={(e) => setHome(e.target.value)} aria-label="Home club">
           {clubs.map((c) => <option key={c}>{c}</option>)}
@@ -61,6 +63,7 @@ export function Predictor({ model, availability }: { model: Model; availability:
         <div className="d" style={{ width: pct(p.draw, 1) }}>{pct(p.draw)}</div>
         <div className="a" style={{ width: pct(p.loss, 1) }}>{pct(p.loss)}</div>
       </div>
+      <div className="wdl-labels" aria-hidden="true"><span>{home} win</span><span>Draw</span><span>{away} win</span></div>
       <p className="muted">
         Expected goals {p.xgHome.toFixed(2)} – {p.xgAway.toFixed(2)}. Most likely: {top.map((t) => `${t.score} (${pct(t.v)})`).join(", ")}.
       </p>

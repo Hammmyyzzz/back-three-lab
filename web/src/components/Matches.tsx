@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Match, Season, Upcoming } from "../types";
-import { fmtDate } from "../data";
+import { fmtDate, teamHref } from "../data";
 
 const SEASONS = ["All", "2026/27", "2025/26", "2024/25", "Upcoming"] as const;
 const STAGES = ["All", "League phase", "Knockout play-offs", "Round of 16", "Quarter-finals", "Semi-finals", "Final"] as const;
@@ -30,8 +30,9 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
 
   return (
     <section>
-      <h2>Match log</h2>
-      <p className="lede">Every result with how it was decided and what the model gave the home side before kick-off; coral marks an upset and every match links to a highlights search. Switch to Upcoming for the model’s forecast of each remaining 2026/27 fixture.</p>
+      <p className="kicker">Matches</p>
+      <h1>{matches.length} results, {matches.filter((m) => m.upset).length} of them upsets</h1>
+      <p className="lede">Every result, how it was decided and the model’s pre-match chance of a home win, with a highlights search for each. An upset is a home side given over 60% that lost, or one given under 30% that won. Switch to Upcoming for forecasts of the remaining 2026/27 fixtures.</p>
       <div className="controls">
         <input type="search" placeholder="Search a club" aria-label="Search a club" value={q} onChange={(e) => { setQ(e.target.value); reset(); }} />
         <select value={season} onChange={(e) => { setSeason(e.target.value as typeof season); reset(); }} aria-label="Season">
@@ -51,9 +52,9 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
         fixtures.length ? fixtures.map((u) => (
           <div className="mr" key={`${u.date}${u.home}`}>
             <div className="meta">{fmtDate(u.date)}<br />{u.round}</div>
-            <div className="h">{u.home}</div>
+            <div className="h"><a href={teamHref(u.home)}>{u.home}</a></div>
             <div className="sc mute-sc" title="Most likely score">{u.likely.replace("-", "–")}</div>
-            <div className="a">{u.away}</div>
+            <div className="a"><a href={teamHref(u.away)}>{u.away}</a></div>
             <div className="pc">
               <div className="pb"><i style={{ width: pc(u.p_home) }} /></div>
               <div className="pt">{pc(u.p_home)} · draw {pc(u.p_draw)} · {pc(u.p_away)}</div>
@@ -66,9 +67,9 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
           {list.slice(0, shown).map((m) => (
             <div className="mr" key={`${m.date}${m.home}${m.away}`}>
               <div className="meta">{fmtDate(m.date)}<br />{m.stage === "League phase" ? m.round : m.stage}</div>
-              <div className="h">{m.home}</div>
+              <div className="h"><a href={teamHref(m.home)}>{m.home}</a></div>
               <div className="sc">{m.hg}–{m.ag}</div>
-              <div className="a">{m.away}</div>
+              <div className="a"><a href={teamHref(m.away)}>{m.away}</a></div>
               <div className="pc">
                 <div className="pb"><i style={{ width: pc(m.p_home_win) }} /></div>
                 <div className="pt">Home win {pc(m.p_home_win)} · {decided(m)}{m.upset && <> · <span className="up">Upset</span></>}</div>

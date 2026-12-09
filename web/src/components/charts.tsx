@@ -1,0 +1,160 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+
+/** Width of a container in CSS pixels, so charts are drawn at their real size and
+ *  their text stays at 13px on a phone instead of being scaled down. */
+export function useWidth<T extends HTMLElement>(fallback = 800) {
+  const ref = useRef<T>(null);
+  const [w, setW] = useState(fallback);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setW(Math.max(280, Math.round(el.getBoundingClientRect().width)));
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
+
+/** About five round tick values covering [lo, hi]. */
+export function ticks(lo: number, hi: number, target = 5) {
+  const span = hi - lo || 1;
+  const raw = span / target, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= target + 1) ?? mag * 10;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+  return { values: out, step };
+}
+
+const href = (team: string) => `#team/${encodeURIComponent(team)}`;
+
+export interface DumbbellRow { key: string; label: string; a: number; b: number; link?: boolean }
+
+/**
+ * Old-against-new dot plot: one row per club, a hollow dot for the old value and a solid one
+ * for the new. mode "highlight" colours only the named rows (rest muted); mode "direction"
+ * colours each new dot by whether it went up (accent) or down (support).
+ */
+export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, oldLabel, newLabel, changeFmt }: {
+  rows: DumbbellRow[]; fmt: (v: number) => string; axisTitle: string;
+  mode: "highlight" | "direction"; highlight?: Record<string, "accent" | "support">;
+  oldLabel: string; newLabel: string; changeFmt: (d: number) => string;
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const narrow = width < 560;
+  const labelW = narrow ? 104 : 150, changeW = narrow ? 48 : 64, rowH = 28, top = 34, bottom = 46;
+  // Highlight mode writes values beside the highlighted dots, so leave room for them either side.
+  const pad = mode === "highlight" ? 40 : 0;
+  const plotL = labelW + 10 + pad, plotR = width - changeW - 10 - pad;
+  const all = rows.flatMap((r) => [r.a, r.b]);
+  const t = ticks(Math.min(...all), Math.max(...all), narrow ? 4 : 6);
+  const lo = Math.min(t.values[0], ...all), hi = Math.max(t.values[t.values.length - 1], ...all);
+  const x = (v: number) => plotL + ((v - lo) / (hi - lo || 1)) * (plotR - plotL);
+  const height = top + rows.length * rowH + bottom;
+  const tone = (r: DumbbellRow) => (mode === "direction" ? (r.b >= r.a ? "accent" : "support") : highlight[r.key]);
+
+  return (
+    <div ref={ref}>
+      <svg className="chart" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img"
+        aria-label={`${axisTitle}: ${rows.map((r) => `${r.label} ${fmt(r.a)} to ${fmt(r.b)}`).join("; ")}`}>
+        {t.values.map((v) => (
+          <g key={v}>
+            <line className="grid" x1={x(v)} x2={x(v)} y1={top - 8} y2={height - bottom + 4} />
+            <text x={x(v)} y={height - bottom + 20} textAnchor="middle">{fmt(v)}</text>
+          </g>
+        ))}
+        <text className="axis-title" x={(plotL + plotR) / 2} y={height - 6} textAnchor="middle">{axisTitle}</text>
+        <text className="axis-title" x={width} y={top - 14} textAnchor="end">Change</text>
+        {rows.map((r, i) => {
+          const y = top + i * rowH + rowH / 2, c = tone(r), xa = x(r.a), xb = x(r.b);
+          const label = <text className={`lab${c && mode === "highlight" ? " strong" : ""}`} x={labelW} y={y + 4.5} textAnchor="end">{r.label}</text>;
+          return (
+            <g key={r.key}>
+              {r.link ? <a href={href(r.key)}>{label}</a> : label}
+              <line className={c ? c : "muted-line"} x1={xa} x2={xb} y1={y} y2={y} strokeWidth={c ? 2.5 : 2} />
+              <circle className="old" cx={xa} cy={y} r={5} />
+              <circle className={c ?? "faint"} cx={xb} cy={y} r={6} />
+              {/* Direct labels: name the two dots on the first row instead of a legend. */}
+              {i === 0 && (
+                <>
+                  <text x={xa} y={y - 12} textAnchor={xa < xb ? "end" : "start"}>{oldLabel}</text>
+                  <text x={xb} y={y - 12} textAnchor={xa < xb ? "start" : "end"} className={c ? `${c}` : undefined}>{newLabel}</text>
+                </>
+              )}
+              {c && mode === "highlight" && (
+                <>
+                  <text x={xa + (xa < xb ? -9 : 9)} y={y + 4.5} textAnchor={xa < xb ? "end" : "start"}>{fmt(r.a)}</text>
+                  <text className={c} x={xb + (xa < xb ? 10 : -10)} y={y + 4.5} textAnchor={xa < xb ? "start" : "end"}>{fmt(r.b)}</text>
+                </>
+              )}
+              <text x={width} y={y + 4.5} textAnchor="end" className={c ?? undefined}>{changeFmt(r.b - r.a)}</text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * Elo rating over every new-format match: every club as a thin muted line, the chosen club
+ * in the accent colour with its current rating labelled at the end.
+ */
+export function EloChart({ history, team, seasonStarts, total }: {
+  history: Record<string, [number, number][]>; team: string;
+  seasonStarts: Record<string, number>; total: number;
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const narrow = width < 560;
+  const height = narrow ? 260 : 340, top = 16, bottom = 40, left = 48, right = narrow ? 52 : 70;
+  const vals = Object.values(history).flatMap((h) => h.map(([, e]) => e));
+  const t = ticks(Math.min(...vals), Math.max(...vals), 5);
+  const lo = t.values[0] - t.step / 2, hi = t.values[t.values.length - 1] + t.step / 2;
+  const x = (i: number) => left + (i / Math.max(1, total - 1)) * (width - left - right);
+  const y = (e: number) => top + (1 - (e - lo) / (hi - lo)) * (height - top - bottom);
+  const path = (h: [number, number][]) => h.map(([i, e], k) => `${k ? "L" : "M"}${x(i).toFixed(1)},${y(e).toFixed(1)}`).join("");
+  const mine = history[team] ?? [];
+  const last = mine[mine.length - 1];
+  const seasons = Object.entries(seasonStarts).sort((a, b) => a[1] - b[1]);
+
+  return (
+    <div ref={ref}>
+      <svg className="chart" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img"
+        aria-label={`${team} Elo rating across the new format${last ? `, now ${Math.round(last[1])}` : ""}`}>
+        {t.values.map((v) => (
+          <g key={v}>
+            <line className="grid" x1={left} x2={width - right} y1={y(v)} y2={y(v)} />
+            <text x={left - 8} y={y(v) + 4.5} textAnchor="end">{v}</text>
+          </g>
+        ))}
+        <text className="axis-title" x={left} y={top - 4} textAnchor="start" dy={-2}>Elo rating</text>
+        {seasons.map(([s, i], k) => {
+          const end = k + 1 < seasons.length ? seasons[k + 1][1] : total;
+          return (
+            <g key={s}>
+              {k > 0 && <line className="baseline" x1={x(i)} x2={x(i)} y1={top} y2={height - bottom} strokeDasharray="2 3" />}
+              <text x={(x(i) + x(end - 1)) / 2} y={height - bottom + 20} textAnchor="middle">{s}</text>
+            </g>
+          );
+        })}
+        <text className="axis-title" x={(left + width - right) / 2} y={height - 4} textAnchor="middle">Matches in date order, by season</text>
+        {Object.entries(history).filter(([t]) => t !== team).map(([t, h]) => (
+          <path key={t} d={path(h)} fill="none" className="muted-line" strokeWidth={1} opacity={0.7} />
+        ))}
+        {mine.length > 0 && <path d={path(mine)} fill="none" className="accent" strokeWidth={3} />}
+        {last && (
+          <>
+            <circle className="accent" cx={x(last[0])} cy={y(last[1])} r={4.5} />
+            <text className="accent" x={x(last[0]) + 8} y={y(last[1]) + 4.5}>{Math.round(last[1])}</text>
+          </>
+        )}
+      </svg>
+    </div>
+  );
+}
+
+/** A figure with its caption underneath, the way a newspaper graphic carries a source line. */
+export function Figure({ children, caption }: { children: ReactNode; caption: ReactNode }) {
+  return <figure style={{ margin: 0 }}>{children}<figcaption className="caption">{caption}</figcaption></figure>;
+}

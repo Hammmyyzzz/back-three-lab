@@ -19,18 +19,18 @@ After changing the Python pipeline, copy the new data in:
 
 - `src/types.ts`: the data contract between Python and TypeScript. Change a field in Python, change it here, and `npm run build` shows every component that breaks.
 - `src/data.ts`: loading, plus the Poisson predictor (the same maths as `analyze.py`).
-- `src/components/`: one file per view: `TeamTable`, `Players`, `Benefit`, `Simulator`, `Predictor`, `Matches` (plus the shared `Bars`).
+- `src/components/`: one file per view: `Home`, `TeamTable`, `TeamPage`, `Players`, `PlayerPage`, `Benefit`, `Simulator`, `Predictor`, `Matches`, `Methods`; shared pieces in `charts.tsx` (dot plot, Elo chart), `Bars.tsx` and `sortable.tsx`.
+- `src/styles.css`: the whole visual system. Paper-white or navy-black ground, one accent (blue) and one supporting colour (orange), fine rules instead of cards, Barlow Condensed for headlines and big numbers, Inter for text, tabular figures, nothing below 13px. Colours use CSS `light-dark()`, so dark mode follows the system.
 
 ## Roadmap
 
-Ported so far: team table with sorting, team detail, simulator, predictor (with the availability
+Ported so far: a finding-led home page, team table with sorting, club and player report pages, a Methods page, simulator, predictor (with the availability
 adjustment), players (all seasons, per season, FBref advanced stats), who benefits, and the match log
-with highlight links and the Upcoming forecasts. Each tab has its own URL hash (`#players`).
+with highlight links and the Upcoming forecasts. Each tab has its own URL hash (`#players`, `#team/Arsenal`).
 Still in the HTML prototype (`app/index.html`), ready to port:
 
-1. **Rating race chart** (good first chart; try the `recharts` library)
-2. **Leagues** and **Models** views
-3. **Routing** with React Router so each club gets its own URL (`/team/arsenal`)
+1. **Rating race** with every club at once (each club page already shows its own Elo line against the field)
+2. **Leagues** view (the Models view is now the Methods page)
 
 Bigger features after that:
 

@@ -41,5 +41,6 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - No UEFA logos or branding; the name is Back Three Lab.
 
 ## Next up (see web/README.md)
-Port the rating race, leagues and models views from `app/index.html` to React (Players,
-Who benefits and Matches are done; tabs use the URL hash); then knockout simulation.
+Port the all-clubs rating race and the leagues view from `app/index.html` to React (everything else,
+plus Home, club/player reports and Methods, is done; routes use the URL hash); then knockout simulation.
+Design rules for the web app are at the top of `web/src/styles.css` and in `web/README.md`.

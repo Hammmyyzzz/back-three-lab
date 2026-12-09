@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Season, Stage, TeamSeason } from "../types";
+import { teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 
 // How far a club got, so "Reached" sorts by round rather than alphabetically.
@@ -20,14 +21,16 @@ const COLUMNS: Column<TeamSeason>[] = [
   { key: "reached", label: "Reached", value: (t) => ROUND[t.reached] ?? 0, numeric: true },
 ];
 
-export function TeamTable({ teams, onSelect }: { teams: TeamSeason[]; onSelect: (t: TeamSeason) => void }) {
+export function TeamTable({ teams }: { teams: TeamSeason[] }) {
   const [season, setSeason] = useState<Season>("2025/26");
   const rows = useMemo(() => teams.filter((t) => t.season === season), [teams, season]);
   const sort = useSort(rows, COLUMNS, "performance_index");
 
   return (
     <section>
-      <h2>Team leaderboard, {season}</h2>
+      <p className="kicker">Teams</p>
+      <h1>Team leaderboard, {season}</h1>
+      <p className="lede">The performance index weights percentile ranks for goals scored a game (30%), goals conceded (30%), win rate (25%) and end-of-season Elo (15%). Choose a season, sort any column, or open a club for its report.</p>
       <div className="controls">
         {(["2026/27", "2025/26", "2024/25"] as Season[]).map((s) => (
           <button key={s} className="chip" aria-pressed={s === season} onClick={() => setSeason(s)}>{s}</button>
@@ -40,9 +43,9 @@ export function TeamTable({ teams, onSelect }: { teams: TeamSeason[]; onSelect: 
           </thead>
           <tbody>
             {sort.sorted.map((t, i) => (
-              <tr key={t.team} onClick={() => onSelect(t)} className="click">
+              <tr key={t.team} onClick={() => { location.hash = teamHref(t.team); }} className="click">
                 <td className="n">{i + 1}</td>
-                <td className="team pin">{t.team}</td>
+                <td className="team pin"><a href={teamHref(t.team)} onClick={(e) => e.stopPropagation()}>{t.team}</a></td>
                 <td className="n">{t.performance_index.toFixed(1)}</td>
                 <td className="n">{t.league_pts}</td>
                 <td className="n">{signed(t.pts_vs_expected)}</td>
@@ -55,7 +58,7 @@ export function TeamTable({ teams, onSelect }: { teams: TeamSeason[]; onSelect: 
           </tbody>
         </table>
       </div>
-      <p className="muted small">Click a column to sort; click again to reverse. Click a club for its details.</p>
+      <p className="note">Index: performance index. Pts: league-phase points. vs xPts: points above or below what the club’s league-phase goals for and against would normally earn (a linear regression on the completed seasons). GF/g and GA/g: goals for and against a game. SoS: average end-of-season Elo of the league-phase opponents. Select a column heading to sort; select it again to reverse.</p>
     </section>
   );
 }

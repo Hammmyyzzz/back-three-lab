@@ -75,18 +75,36 @@ export interface SimTeam {
   team: string; rating: number;
   p_top8: number; p_playoff: number; p_out: number; p_first: number;
   mean_pts: number; rank_median: number;
+  // Completed seasons ("luck" and "preseason" modes): the real finish to compare with.
   actual_rank: number; actual_pts: number; p_as_good: number;
+  // Live 2026/27 mode: the table now.
+  played?: number; pts_now?: number; gd_now?: number; rank_now?: number;
+  pts_p10?: number; pts_p90?: number;
 }
 export interface Simulation {
   season: Season; mode: "luck" | "preseason" | "live"; sims: number; teams: SimTeam[];
+  after?: string; remaining?: number;   // live mode: date of the last result, fixtures left
 }
 
 /** Goals model from pipeline/predictor.py (walk-forward tested). */
 export interface PredictorTeam { att: number; def: number; elo: number; country: number }
+/** Scores from the walk-forward test in predictor.py. Lower is better except accuracy. */
+export interface TestScores {
+  goals_logloss: number; rps: number; logloss_1x2: number; exact_score_logloss: number;
+  accuracy_1x2: number; goals_mae: number;
+}
+export interface PredictorReport {
+  candidates: { model: string; features: string[]; alpha: number | null; half_life_days: number | null; tune: TestScores }[];
+  tune_with_dc: TestScores;
+  holdout: { chosen: TestScores; elo_only: TestScores; baseline: TestScores };
+  tune_matches: number; holdout_matches: number;
+}
 export interface Predictor {
   model: string; features: string[]; rho: number; intercept: number;
+  alpha: number; half_life_days: number | null;
   coef: { home: number; elo?: number; country?: number };
   teams: Record<string, PredictorTeam>;
+  report: PredictorReport;
 }
 
 /** From pipeline/availability.py: hand-entered absences for each club's next match.
@@ -145,9 +163,27 @@ export interface Upcoming {
   likely: string;          // most likely score, "2-1"
 }
 
+/** One club's totals across every new-format season (analyze.py). */
+export interface ClubTotal {
+  team: string; country: string; seasons: number;
+  played: number; won: number; drawn: number; lost: number;
+  gf: number; ga: number; gd: number; gf_pg: number; ga_pg: number; ppg: number; win_pct: number;
+  clean_sheets: number; comebacks: number; league_pts: number;
+  best: Stage; titles: number; elo_now: number;
+}
+export interface SeasonSummary {
+  matches: number; goals: number; goals_per_match: number; home_win_pct: number; draw_pct: number;
+  champion: string | null; final: string | null; last_date: string; biggest_win: string;
+}
+
 export interface AppData {
-  generated: string;
-  seasons: Record<Season, { matches: number; goals: number; goals_per_match: number; champion: string | null; final: string | null; last_date: string }>;
+  generated: string;             // YYYY-MM-DD the pipeline last ran
+  seasons: Record<Season, SeasonSummary>;
+  all_teams: ClubTotal[];
+  /** Elo after each of a club's matches: [index into matches, rating]. */
+  elo_history: Record<string, [number, number][]>;
+  match_dates: string[];
+  season_starts: Record<Season, number>;
   teams: TeamSeason[];
   matches: Match[];
   players: {
@@ -160,5 +196,5 @@ export interface AppData {
   predictor: Predictor;
   availability: Availability;
   simulation: Record<string, Simulation>;
-  models: { poisson: PoissonModel; logistic: { test_accuracy: number; baseline_accuracy: number } };
+  models: { poisson: PoissonModel; logistic: { test_accuracy: number; baseline_accuracy: number }; elo: { k: number; home_advantage: number } };
 }

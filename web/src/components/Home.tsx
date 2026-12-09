@@ -1,0 +1,66 @@
+import type { AppData } from "../types";
+import { fmtDate, pct } from "../data";
+import { Dumbbell, Figure } from "./charts";
+
+const SECTIONS: [string, string, string][] = [
+  ["teams", "Teams", "Every club's season, ranked by a performance index, with expected points and schedule strength."],
+  ["players", "Players", "Scorers and assisters across three seasons, plus FBref minutes, shots, tackles and saves."],
+  ["benefit", "Who benefits", "The old 32-team format against the new one, club by club and country by country."],
+  ["simulator", "Simulator", "Each league phase replayed 10,000 times, and live odds for 2026/27."],
+  ["predictor", "Predictor", "Any two clubs: win, draw and loss chances, expected goals and likely scores."],
+  ["matches", "Matches", "Every result with the model's pre-match odds, and forecasts for the fixtures left."],
+  ["methods", "Methods", "How the ratings, the goals model and the simulations work, and how well they test."],
+];
+
+export function Home({ data }: { data: AppData }) {
+  const F = data.format_effect, o = F.old_group, nw = F.new_league;
+  // Same rule as the Who benefits view: clubs with 12+ matches in each format, ranked by change.
+  const rows = F.clubs.filter((c) => c.old_matches >= 12 && c.new_matches >= 12)
+    .map((c) => ({ ...c, d: c.new_ppg - c.old_ppg })).sort((a, b) => b.d - a.d);
+  const top = rows[0], bot = rows[rows.length - 1];
+  const H = data.predictor.report.holdout.chosen, n = data.predictor.report.holdout_matches;
+  const first = data.match_dates[0], last = data.seasons["2026/27"].last_date;
+  // Wording follows the data, so it stays true after future updates.
+  const dir = (a: number, b: number) => (b > a ? "up from" : b < a ? "down from" : "the same as");
+
+  return (
+    <>
+      <section className="hero">
+        <p className="kicker">The new format, three seasons in</p>
+        <h1>{top.team} gained most from the new format, rising from {top.old_ppg.toFixed(2)} to {top.new_ppg.toFixed(2)} points a match</h1>
+        <p className="standfirst">
+          Set every Champions League match of the last three old-format seasons (2021/22 to 2023/24) against
+          the 36-team format since, and {top.team} improved by {top.d.toFixed(2)} points a match, more than any
+          other club with at least 12 matches in each format. {bot.team} fell furthest, from {bot.old_ppg.toFixed(2)} to {bot.new_ppg.toFixed(2)}.
+        </p>
+        <div className="hero-chart">
+          <Figure caption={<>Points per Champions League match (three for a win, one for a draw; a shoot-out counts as a draw) for the {rows.length} clubs with at least 12 matches in each format, old format 2021/22 to 2023/24 against new format {fmtDate(first)} to {fmtDate(last)}. Click a club for its report. Source: openfootball, UEFA.com.</>}>
+            <Dumbbell
+              rows={rows.map((c) => ({ key: c.team, label: c.team, a: c.old_ppg, b: c.new_ppg, link: true }))}
+              fmt={(v) => v.toFixed(2)} changeFmt={(d) => `${d >= 0 ? "+" : ""}${d.toFixed(2)}`}
+              axisTitle="Points per match" mode="highlight" highlight={{ [top.team]: "accent", [bot.team]: "support" }}
+              oldLabel="Old format" newLabel="New format" />
+          </Figure>
+        </div>
+      </section>
+
+      <section>
+        <div className="figs">
+          <div className="fig"><b>{data.matches.length}</b><span>matches in the new format, {fmtDate(first)} to {fmtDate(last)}</span></div>
+          <div className="fig"><b>{nw.goals_pg.toFixed(2)}</b><span>goals a match in the league phase, {dir(o.goals_pg, nw.goals_pg)} {o.goals_pg.toFixed(2)} in the old group stage</span></div>
+          <div className="fig"><b>{nw.draw_pct}%</b><span>of league-phase matches drawn, {dir(o.draw_pct, nw.draw_pct)} {o.draw_pct}% in the old group stage</span></div>
+          <div className="fig"><b className="accent">{pct(H.accuracy_1x2, 1)}</b><span>of {n} 2026/27 results called correctly by the goals model, which never saw them</span></div>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="section-rule">In this edition</h2>
+        <ul className="index">
+          {SECTIONS.map(([href, title, blurb]) => (
+            <li key={href}><a href={`#${href}`}><b>{title}</b><span>{blurb}</span></a></li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}

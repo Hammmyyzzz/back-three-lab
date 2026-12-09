@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { AppData, PlayerAdvanced, Player2425, Position, Season } from "../types";
-import { Bars, toneOf, type BarItem } from "./Bars";
+import { Bars, type BarItem } from "./Bars";
 
 type View = "adv" | "all" | Season;
 type AdvKey = keyof Omit<PlayerAdvanced, "season" | "team" | "player" | "position">;
@@ -58,7 +58,7 @@ export function Players({ players }: { players: AppData["players"] }) {
       .sort((a, b) => val(b) - val(a)).slice(0, 20);
     title = `${ADV[k]}${rate ? " per 90" : ""}, ${advSeason}`;
     lede = list.length ? `${list[0].player} leads with ${val(list[0])}.` : "No players in this group.";
-    items = list.map((p) => ({ key: p.team + p.player, player: p.player, club: p.team, value: val(p), tone: toneOf(p.position) }));
+    items = list.map((p) => ({ key: p.team + p.player, player: p.player, club: p.team, value: val(p) }));
     note = "Advanced stats from FBref via the soccerdata package. Per-90 figures need at least 270 minutes; save % needs 450.";
   } else if (view === "2024/25") {
     const [lab, f] = PM_2425[metric] ?? PM_2425.ga;
@@ -66,16 +66,16 @@ export function Players({ players }: { players: AppData["players"] }) {
     if (metric.endsWith("pa")) list = list.filter((p) => p.apps >= 6);
     list = list.sort((a, b) => f(b) - f(a) || b.goals - a.goals).slice(0, 20);
     title = `${lab}, 2024/25${plural(pos)}`;
-    lede = list.length ? `${list[0].player} leads with ${f(list[0])}. Bars are coloured by position: blue forwards, green midfielders, coral defenders.` : "No players in this group.";
-    items = list.map((p) => ({ key: p.player, player: p.player, club: p.club, value: f(p), tone: toneOf(p.position) }));
+    lede = list.length ? `${list[0].player} leads with ${f(list[0])}.` : "No players in this group.";
+    items = list.map((p) => ({ key: p.player, player: p.player, club: p.club, value: f(p) }));
     note = "Covers the 50 players with three or more goals. Per-appearance stats need at least six appearances.";
   } else if (view === "2025/26") {
     const k = metric === "assists" ? "assists" : "goals";
     const list = players["2025/26"].filter((p) => p[k] != null && (pos === "All" || p.position === pos))
       .sort((a, b) => (b[k] ?? 0) - (a[k] ?? 0) || a.matches - b.matches).slice(0, 20);
     title = `${SIMPLE[k]}, 2025/26${plural(pos)}`;
-    lede = list.length ? `${list[0].player} leads with ${list[0][k]} in ${list[0].matches} matches. Bars are coloured by position.` : "No players in this group.";
-    items = list.map((p) => ({ key: p.player, player: p.player, club: p.club, value: p[k] ?? 0, tone: toneOf(p.position) }));
+    lede = list.length ? `${list[0].player} leads with ${list[0][k]} in ${list[0].matches} matches.` : "No players in this group.";
+    items = list.map((p) => ({ key: p.player, player: p.player, club: p.club, value: p[k] ?? 0 }));
     note = "From ESPN’s season leaderboards (everyone with 3+ goals or 2+ assists); the top seven scorers match UEFA’s official list.";
   } else if (view === "2026/27") {
     const k: Simple = metric in SIMPLE ? (metric as Simple) : "goals";
@@ -92,9 +92,9 @@ export function Players({ players }: { players: AppData["players"] }) {
     const list = players.all.filter((p) => pos === "All" || p.position === pos)
       .sort((a, b) => val(b) - val(a) || b.goals - a.goals).slice(0, 20);
     title = `${SIMPLE[k]}, all three seasons of the new format${plural(pos)}`;
-    lede = list.length ? `${list[0].player} leads with ${val(list[0])}. Hover a bar to see each season.` : "No players in this group.";
+    lede = list.length ? `${list[0].player} leads with ${val(list[0])}. Select a player for the season-by-season figures.` : "No players in this group.";
     items = list.map((p) => ({
-      key: p.player, player: p.player, club: p.club, value: val(p), tone: toneOf(p.position),
+      key: p.player, player: p.player, club: p.club, value: val(p),
       title: Object.entries(p.by_season).map(([s, v]) => `${s}: ${v?.g ?? "–"} g, ${v?.a ?? "–"} a`).join(" · "),
     }));
     note = "Sums each season’s published leaderboards: 2024/25 (3+ goals), 2025/26 (3+ goals or 2+ assists) and 2026/27 through Matchday 5. A season where a player fell below the cut adds nothing, so totals are “at least”. Positions come from the 2024/25 and 2025/26 lists.";
@@ -108,7 +108,8 @@ export function Players({ players }: { players: AppData["players"] }) {
 
   return (
     <section>
-      <h2>{title}</h2>
+      <p className="kicker">Players</p>
+      <h1>{title}</h1>
       <p className="lede">{lede}</p>
       <div className="controls">
         <Chips items={views} value={view} onPick={pickView} />
@@ -134,7 +135,7 @@ export function Players({ players }: { players: AppData["players"] }) {
         {view === "2026/27" && <><span className="sep" />{simpleChips(["goals", "assists", "ga"])}</>}
         {view === "all" && <><span className="sep" />{simpleChips(["goals", "assists", "ga"])}</>}
       </div>
-      <Bars items={items} />
+      <Bars items={items} metric={title.split(",")[0]} />
       <p className="note">{note}</p>
     </section>
   );
