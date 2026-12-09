@@ -105,7 +105,10 @@ export interface Predictor {
   coef: { home: number; elo?: number; country?: number };
   teams: Record<string, PredictorTeam>;
   report: PredictorReport;
+  /** Every new-format meeting of two clubs, keyed by the two names sorted and joined with "|". */
+  h2h: Record<string, H2HMatch[]>;
 }
+export interface H2HMatch { date: string; season: Season; home: string; away: string; hg: number; ag: number }
 
 /** From pipeline/availability.py: hand-entered absences for each club's next match.
  *  An adjustment on top of the goals model, not part of the walk-forward test. */

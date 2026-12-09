@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Availability, AvailabilityPlayer, Predictor as Model } from "../types";
-import { fromGoals, pct, predict } from "../data";
+import type { Availability, AvailabilityPlayer, Match, Predictor as Model } from "../types";
+import { fromGoals, pct, predict, teamHref, type Prediction } from "../data";
 
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
@@ -46,7 +46,117 @@ function WdlLabels({ home, away, drawCentre }: { home: string; away: string; dra
   );
 }
 
-export function Predictor({ model, availability }: { model: Model; availability: Availability }) {
+type Result = "W" | "D" | "L";
+const RESULT_WORD: Record<Result, string> = { W: "Won", D: "Drew", L: "Lost" };
+
+/** A club's last five Champions League matches in the new format, oldest first. */
+function lastFive(matches: Match[], team: string) {
+  return matches.filter((m) => m.home === team || m.away === team).slice(-5).map((m) => {
+    const us = m.home === team ? m.hg : m.ag, them = m.home === team ? m.ag : m.hg;
+    const r: Result = us > them ? "W" : us < them ? "L" : "D";
+    return { r, m, opp: m.home === team ? m.away : m.home };
+  });
+}
+
+function Form({ team, matches }: { team: string; matches: Match[] }) {
+  const f = lastFive(matches, team);
+  return (
+    <div className="form-row">
+      <span className="form-team"><a href={teamHref(team)}>{team}</a></span>
+      <span className="form" aria-label={`${team} last five: ${f.map((x) => RESULT_WORD[x.r]).join(", ")}`}>
+        {f.map((x, k) => (
+          <span key={k} className={`r ${x.r}`} title={`${x.m.date}: ${x.m.home} ${x.m.hg}–${x.m.ag} ${x.m.away}`}>{x.r}</span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Everything under the result bar: the score grid on the left; goal markets, clean sheets,
+ * form and head-to-head on the right. Two columns on a wide screen, one on a phone.
+ */
+function Detail({ p, home, away, model, matches }: { p: Prediction; home: string; away: string; model: Model; matches: Match[] }) {
+  const cells = p.grid.flatMap((row, i) => row.map((v, j) => ({ i, j, v })));
+  const likely = new Set(cells.slice().sort((a, b) => b.v - a.v).slice(0, 3).map((c) => `${c.i}-${c.j}`));
+  const max = Math.max(...cells.map((c) => c.v));
+  const meets = model.h2h[[home, away].sort().join("|")] ?? [];
+  const won = (t: string) => meets.filter((m) => (m.home === t ? m.hg - m.ag : m.ag - m.hg) > 0).length;
+  const hw = won(home), aw = won(away);
+  const H = model.report.holdout.chosen;
+  const lines: [string, string, string][] = [
+    ["Over 1.5 goals", pct(p.over15), pct(1 - p.over15)],
+    ["Over 2.5 goals", pct(p.over25), pct(1 - p.over25)],
+    ["Over 3.5 goals", pct(p.over35), pct(1 - p.over35)],
+  ];
+
+  return (
+    <>
+      <div className="pred-detail">
+        <div>
+          <h3>Score probabilities</h3>
+          <table className="score-grid">
+            <caption className="caption">Rows: {home} goals. Columns: {away} goals. Percent chance of each exact score; the three most likely are in blue.</caption>
+            <thead><tr><th scope="col"><span className="sr-only">{home} goals</span></th>{[0, 1, 2, 3, 4, 5].map((j) => <th key={j} scope="col" className="n">{j}</th>)}</tr></thead>
+            <tbody>
+              {p.grid.map((row, i) => (
+                <tr key={i}>
+                  <th scope="row" className="n">{i}</th>
+                  {row.map((v, j) => {
+                    const hot = likely.has(`${i}-${j}`);
+                    return (
+                      <td key={j} className={`n${hot ? " likely" : ""}`}
+                        style={hot ? undefined : { background: `color-mix(in srgb, var(--faint) ${Math.round(100 * v / max)}%, transparent)` }}
+                        title={`${home} ${i}–${j} ${away}: ${(v * 100).toFixed(1)}%`}>
+                        {(v * 100).toFixed(1)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="note test-line">
+            Tested on {model.report.holdout_matches} 2026/27 matches it never saw, the model called {pct(H.accuracy_1x2, 1)} of results correctly.
+            Head-to-head and form are shown for context only: in testing they did not make predictions more accurate. <a href="#methods">How the model was tested</a>.
+          </p>
+        </div>
+
+        <div>
+          <h3>Goals</h3>
+          <table className="markets">
+            <thead><tr><th scope="col">Market</th><th scope="col" className="n">Yes / over</th><th scope="col" className="n">No / under</th></tr></thead>
+            <tbody>
+              <tr><td>Both teams score</td><td className="n strong">{pct(p.btts)}</td><td className="n">{pct(1 - p.btts)}</td></tr>
+              {lines.map(([l, o, u]) => <tr key={l}><td>{l}</td><td className="n strong">{o}</td><td className="n">{u}</td></tr>)}
+              <tr><td>{home} clean sheet</td><td className="n strong">{pct(p.csHome)}</td><td className="n">{pct(1 - p.csHome)}</td></tr>
+              <tr><td>{away} clean sheet</td><td className="n strong">{pct(p.csAway)}</td><td className="n">{pct(1 - p.csAway)}</td></tr>
+            </tbody>
+          </table>
+
+          <h3 className="gap-s">Last five Champions League results</h3>
+          <Form team={home} matches={matches} />
+          <Form team={away} matches={matches} />
+          <p className="caption">Oldest on the left. W won, D drew, L lost.</p>
+
+          <h3 className="gap-s">Head to head in the new format</h3>
+          {meets.length ? (
+            <>
+              <p className="h2h-sum">{home} {hw} · draws {meets.length - hw - aw} · {away} {aw}</p>
+              <ul className="h2h-list">
+                {meets.slice().reverse().map((m) => (
+                  <li key={m.date + m.home}><span className="muted">{fmtDate(m.date)} {m.date.slice(0, 4)}</span><span>{m.home} <b>{m.hg}–{m.ag}</b> {m.away}</span></li>
+                ))}
+              </ul>
+            </>
+          ) : <p className="muted">They have not met since the 36-team format began.</p>}
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function Predictor({ model, availability, matches }: { model: Model; availability: Availability; matches: Match[] }) {
   const clubs = useMemo(() => Object.keys(model.teams).sort((a, b) => model.teams[b].elo - model.teams[a].elo), [model]);
   const [home, setHome] = useState("Arsenal");
   const [away, setAway] = useState("Real Madrid");
@@ -102,6 +212,7 @@ export function Predictor({ model, availability }: { model: Model; availability:
       <p className="muted">
         Expected goals {p.xgHome.toFixed(2)} – {p.xgAway.toFixed(2)}. Most likely: {top.map((t) => `${t.score} (${pct(t.v)})`).join(", ")}.
       </p>
+      {home !== away && <Detail p={p} home={home} away={away} model={model} matches={matches} />}
 
       {adj && (
         <aside className="availability" aria-label="Availability adjustment">

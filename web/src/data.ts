@@ -13,6 +13,9 @@ export interface Prediction {
   xgHome: number; xgAway: number;
   win: number; draw: number; loss: number;
   grid: number[][]; // grid[homeGoals][awayGoals], 0..5
+  // Summaries over the full 0..10 grid (the same sums as the prototype's predictor).
+  btts: number; over15: number; over25: number; over35: number;
+  csHome: number; csAway: number;   // home side keeps a clean sheet (away scores 0), and the reverse
 }
 
 /** Same goals model as pipeline/predictor.py, with the Dixon-Coles low-score adjustment. */
@@ -40,14 +43,20 @@ export function fromGoals(xgHome: number, xgAway: number, rho: number): Predicti
       raw[i][j] = p; total += p;
     }
   }
-  let win = 0, draw = 0, loss = 0;
+  let win = 0, draw = 0, loss = 0, btts = 0, over15 = 0, over25 = 0, over35 = 0, csHome = 0, csAway = 0;
   const grid: number[][] = [];
   raw.forEach((row, i) => row.forEach((v, j) => {
     const p = v / total;
     if (i > j) win += p; else if (i === j) draw += p; else loss += p;
+    if (i && j) btts += p;
+    if (i + j > 1) over15 += p;
+    if (i + j > 2) over25 += p;
+    if (i + j > 3) over35 += p;
+    if (j === 0) csHome += p;
+    if (i === 0) csAway += p;
     if (i <= 5 && j <= 5) (grid[i] ??= [])[j] = p;
   }));
-  return { xgHome, xgAway, win, draw, loss, grid };
+  return { xgHome, xgAway, win, draw, loss, grid, btts, over15, over25, over35, csHome, csAway };
 }
 
 export const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;

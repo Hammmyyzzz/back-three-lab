@@ -51,6 +51,11 @@ section { padding: 28px 0 8px; }
 nav.sections { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--rule); }
 nav.sections .wrap { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 nav.sections .wrap::-webkit-scrollbar { display: none; }
+/* Soft edge where more tabs are off screen (a mask, so it fades to whatever ground is behind). */
+nav.sections .wrap.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+nav.sections .wrap.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+nav.sections .wrap.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+nav.sections .wrap { scroll-padding-inline: 40px; }
 .tab { flex: none; white-space: nowrap; text-decoration: none; font: 600 15px var(--text); color: var(--mute); padding: 12px 10px 10px; border-bottom: 3px solid transparent; }
 .tab:hover { color: var(--ink); }
 .tab[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
@@ -247,3 +252,31 @@ footer.site p { margin: 0 0 6px; }
 @media (prefers-reduced-motion: no-preference) { .br .tr i { transition: width .3s ease; } }
 .scroll-hint { font-size: 13px; color: var(--mute); text-align: right; margin: 4px 0 0; }
 @media (min-width: 701px) { .scroll-hint { display: none; } }
+
+/* Predictor detail: score grid left; markets, form and head-to-head right */
+.pred-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 48px; margin-top: 28px; border-top: 2px solid var(--strong-rule); padding-top: 16px; }
+.pred-detail h3 { margin-bottom: 8px; }
+.gap-s { margin-top: 26px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.score-grid { width: 100%; table-layout: fixed; caption-side: bottom; }
+.score-grid caption { text-align: left; }
+.score-grid th { text-align: center; padding: 6px 0; }
+.score-grid tbody th { border-bottom: 1px solid var(--rule); color: var(--mute); width: 2.2em; }
+.score-grid td { text-align: center; padding: 9px 0; font-size: 14px; border: 1px solid var(--bg); }
+.score-grid td.likely { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.markets { width: 100%; }
+.form-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.form-team a { font-weight: 600; text-decoration: none; }
+.form-team a:hover { text-decoration: underline; }
+.form { display: flex; gap: 4px; }
+.form .r { width: 26px; height: 26px; display: grid; place-items: center; font: 700 14px var(--display); }
+.form .W { background: var(--accent); color: var(--on-accent); }
+.form .D { background: var(--faint); color: var(--ink); }
+.form .L { background: var(--support); color: var(--on-accent); }
+.h2h-sum { font-weight: 600; margin: 0 0 4px; }
+.h2h-list { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.h2h-list li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+@media (max-width: 800px) {
+  .pred-detail { grid-template-columns: minmax(0, 1fr); }
+  .pred-detail > div + div { margin-top: 26px; }
+}

@@ -31,8 +31,39 @@ const FB_COLUMNS: Column<PlayerAdvanced>[] = [
 const dash = (v: number | null | undefined) => (v == null ? "–" : v);
 const POS: Record<string, string> = { FW: "forward", MF: "midfielder", DF: "defender", GK: "goalkeeper" };
 
-/** "3 goals", "1 goal", or "– goals" when the source has no figure. */
-const count = (v: number | null | undefined, one: string) => (v == null ? `– ${one}s` : plural(v, one));
+/** "a, b and c" */
+const andList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/**
+ * The FBref sentence for one season, worded for the player's position: goals, assists and
+ * shots for attackers; tackles and interceptions first for defenders; saves and clean sheets
+ * for keepers. Zero and missing figures are left out rather than written as "0 tackles".
+ */
+function seasonSentence(f: PlayerAdvanced, current: string, withClub: boolean) {
+  const code = (f.position ?? "").slice(0, 2);
+  const when = (f.season === current ? `In ${f.season} so far` : `In ${f.season}`) + (withClub ? `, with ${clubName(f.team)}` : "");
+  const has = (v: number | null | undefined): v is number => v != null && v > 0;
+  const per90 = (v: number) => (f.minutes >= 270 ? (v / (f.minutes / 90)).toFixed(2) : null);
+  const mins = `${f.minutes.toLocaleString()} minutes`;
+  if (code === "GK") {
+    const saves = f.saves != null ? `${plural(f.saves, "save")}${f.save_pct != null ? ` at ${/^(8|11|18)/.test(String(f.save_pct)) ? "an" : "a"} ${f.save_pct}% save rate` : ""}` : null;
+    const cs = f.clean_sheets == null ? null : f.clean_sheets === 0 ? "no clean sheets" : plural(f.clean_sheets, "clean sheet");
+    return `${when}: ${andList([mins, ...[saves, cs].filter((x): x is string => !!x)])}.`;
+  }
+  const g = f.goals ?? 0, a = f.assists ?? 0;
+  const attack = [has(f.goals) || code === "FW" ? plural(g, "goal") : null, has(f.assists) ? plural(a, "assist") : null];
+  const shots = has(f.shots) ? `${plural(f.shots, "shot")}${has(f.shots_on_target) ? ` (${f.shots_on_target} on target)` : ""}` : null;
+  const defend = [has(f.tackles_won) ? plural(f.tackles_won, "tackle") + " won" : null, has(f.interceptions) ? plural(f.interceptions, "interception") : null];
+  const keep = (xs: (string | null)[]) => xs.filter((x): x is string => !!x);
+  if (code === "DF") {
+    const list = andList([mins, ...keep(defend), ...keep(attack)]);
+    const rate = per90((f.tackles_won ?? 0) + (f.interceptions ?? 0));
+    return `${when}: ${list}.${rate && (f.tackles_won || f.interceptions) ? ` That is ${rate} tackles won and interceptions per 90 minutes.` : ""}`;
+  }
+  const items = code === "MF" ? [...keep(attack), ...keep(defend)] : [...keep(attack), ...keep([shots])];
+  const rate = per90(g + a);
+  return `${when}: ${andList([mins, ...items])}.${rate && g + a > 0 ? ` That is ${rate} goals and assists per 90 minutes.` : ""}`;
+}
 
 export function PlayerPage({ data, player }: { data: AppData; player: string }) {
   const P = data.players;
@@ -61,12 +92,12 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
   const code = (latest?.position ?? "").slice(0, 2);
   const position = total?.position?.toLowerCase() ?? POS[code];
   const club = total?.club ?? (latest ? clubName(latest.team) : board[board.length - 1]?.club);
-  const keeper = code === "GK";
-  const per90 = latest && latest.minutes >= 270 ? (((latest.goals ?? 0) + (latest.assists ?? 0)) / (latest.minutes / 90)) : null;
 
+  const clubs = [...new Set(board.length ? board.map((b) => b.club) : fb.map((f) => clubName(f.team)))];
+  const current = Object.keys(data.seasons).sort().slice(-1)[0];
   const head = total
-    ? { value: total.goals, label: `Champions League goals in the new format (at least), with ${plural(total.assists, "assist")}` }
-    : { value: fbMinutes, label: `Champions League minutes in the new format, from FBref` };
+    ? { value: total.goals, label: `Champions League goals in the new format, with ${plural(total.assists, "assist")}` }
+    : { value: fbMinutes.toLocaleString(), label: `Champions League minutes in the new format, from FBref` };
 
   return (
     <>
@@ -80,23 +111,18 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
       </div>
 
       <div className="summary">
-        {total && (
+        {total ? (
           <p>
-            {player}{position ? `, a ${position}` : ""} listed with {total.club}, has at least {plural(total.goals, "goal")} and {plural(total.assists, "assist")} in {plural(total.matches, "match", "matches")} across {plural(total.seasons, "new-format season")} on the published leaderboards.
+            {player} has {plural(total.goals, "goal")}{total.assists ? ` and ${plural(total.assists, "assist")}` : ""} in {plural(total.matches, "Champions League match", "Champions League matches")} for {andList(clubs)} since the new format began.
           </p>
-        )}
-        {!total && board.length > 0 && (
-          <p>{player} appears on the {board.map((b) => b.season).join(" and ")} leaderboard{board.length > 1 ? "s" : ""} for {board[board.length - 1].club}.</p>
-        )}
-        {latest && (
+        ) : fb.length > 0 ? (
           <p>
-            FBref records {latest.minutes} minutes for {player} in {latest.season} with {clubName(latest.team)}
-            {keeper
-              ? `: ${count(latest.saves, "save")}${latest.save_pct != null ? `, a ${latest.save_pct}% save rate` : ""} and ${count(latest.clean_sheets, "clean sheet")}.`
-              : `: ${count(latest.goals, "goal")}, ${count(latest.assists, "assist")} and ${count(latest.shots, "shot")}${latest.shots_on_target != null ? ` (${latest.shots_on_target} on target)` : ""}${latest.tackles_won ? `, with ${count(latest.tackles_won, "tackle")} won` : ""}.`}
-            {!keeper && per90 != null && ` That is ${per90.toFixed(2)} goals and assists per 90 minutes.`}
+            {player}{position ? `, a ${position},` : ""} has played {fbMinutes.toLocaleString()} minutes of Champions League football for {andList(clubs)} since the new format began.
           </p>
+        ) : board.length > 0 && (
+          <p>{player} is on the {andList(board.map((x) => x.season))} leaderboard{board.length > 1 ? "s" : ""} for {andList(clubs)}.</p>
         )}
+        {latest && <p>{seasonSentence(latest, current, clubs.length > 1)}</p>}
       </div>
 
       {board.length > 0 && (

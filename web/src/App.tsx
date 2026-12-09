@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AppData } from "./types";
 import { fmtDate, loadData } from "./data";
 import { Home } from "./components/Home";
@@ -43,13 +43,31 @@ export default function App() {
     const name = "name" in route ? route.name : TABS.find(([t]) => t === route.page)?.[1];
     document.title = name ? `${name} · Back Three Lab` : "Back Three Lab: Champions League data desk";
   }, [route]);
-  // On a phone the section bar scrolls sideways: keep the current section in view.
+  // On a phone the section bar scrolls sideways. Fade whichever edge has more tabs beyond it,
+  // and centre the current section so it never sits half off the screen.
+  const bar = useRef<HTMLDivElement>(null);
+  const [fade, setFade] = useState({ left: false, right: false });
+  const measure = () => {
+    const el = bar.current;
+    if (!el) return;
+    const left = el.scrollLeft > 2, right = el.scrollWidth - el.clientWidth - el.scrollLeft > 2;
+    setFade((f) => (f.left === left && f.right === right ? f : { left, right }));
+  };
+  const centre = () => {
+    const el = bar.current, tab = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && el.scrollWidth > el.clientWidth)
+      el.scrollLeft = tab ? tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2 : 0;
+    measure();
+  };
   useEffect(() => {
-    const tab = document.querySelector<HTMLElement>('nav.sections [aria-current="page"]');
-    const bar = tab?.parentElement;
-    if (tab && bar && bar.scrollWidth > bar.clientWidth)
-      bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
-  }, [route, data]);
+    const el = bar.current;
+    if (!el) return;
+    const ro = new ResizeObserver(centre);
+    ro.observe(el);
+    el.addEventListener("scroll", measure, { passive: true });
+    return () => { ro.disconnect(); el.removeEventListener("scroll", measure); };
+  }, []);
+  useEffect(centre, [route, data]);
 
   const current = route.page === "team" ? "teams" : route.page === "player" ? "players" : route.page;
 
@@ -62,7 +80,7 @@ export default function App() {
         </div>
       </header>
       <nav className="sections" aria-label="Sections">
-        <div className="wrap">
+        <div className={`wrap${fade.left ? " fade-l" : ""}${fade.right ? " fade-r" : ""}`} ref={bar}>
           {TABS.map(([t, label]) => (
             <a key={t} href={`#${t}`} className="tab" aria-current={t === current ? "page" : undefined}>{label}</a>
           ))}
@@ -78,7 +96,7 @@ export default function App() {
             {route.page === "players" && <Players players={data.players} />}
             {route.page === "benefit" && <Benefit effect={data.format_effect} players={data.players.all} />}
             {route.page === "simulator" && <Simulator sims={data.simulation} />}
-            {route.page === "predictor" && <Predictor model={data.predictor} availability={data.availability} />}
+            {route.page === "predictor" && <Predictor model={data.predictor} availability={data.availability} matches={data.matches} />}
             {route.page === "matches" && <Matches matches={data.matches} upcoming={data.upcoming} />}
             {route.page === "methods" && <Methods data={data} />}
             {route.page === "team" && <TeamPage data={data} team={route.name} />}
