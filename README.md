@@ -8,7 +8,7 @@
 
 ## What it does
 
-- **Teams:** season leaderboards with a performance index, expected points and strength of schedule.
+- **Teams:** sortable season leaderboards with a performance index, expected points and strength of schedule.
 - **Players:** scorers and assisters across all three seasons or one at a time, by position, plus FBref stats (shots, tackles, saves, per 90).
 - **Who benefits:** the old 32-team format (2021/22-2023/24) against the new one, by club and by country.
 - **Simulator:** each league phase replayed 10,000 times, and live 2026/27 odds for the top 8, play-offs and elimination.

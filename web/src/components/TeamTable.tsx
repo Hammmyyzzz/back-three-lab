@@ -1,28 +1,29 @@
 import { useMemo, useState } from "react";
-import type { Season, TeamSeason } from "../types";
+import type { Season, Stage, TeamSeason } from "../types";
+import { SortHeaders, useSort, type Column } from "./sortable";
 
-type SortKey = "performance_index" | "gf_pg" | "ga_pg" | "league_pts" | "sos" | "pts_vs_expected";
-const COLUMNS: { key: SortKey; label: string; ascending?: boolean }[] = [
-  { key: "performance_index", label: "Index" },
-  { key: "league_pts", label: "Pts" },
-  { key: "pts_vs_expected", label: "vs xPts" },
-  { key: "gf_pg", label: "GF/g" },
-  { key: "ga_pg", label: "GA/g", ascending: true },
-  { key: "sos", label: "SoS" },
+// How far a club got, so "Reached" sorts by round rather than alphabetically.
+const ROUND: Record<Stage, number> = {
+  "In progress": 0, "League phase": 1, "Knockout play-offs": 2, "Round of 16": 3,
+  "Quarter-finals": 4, "Semi-finals": 5, "Final": 6, "Winners": 7,
+};
+const signed = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}`;
+
+const COLUMNS: Column<TeamSeason>[] = [
+  { key: "team", label: "Team", value: (t) => t.team, className: "pin" },
+  { key: "performance_index", label: "Index", value: (t) => t.performance_index, numeric: true },
+  { key: "league_pts", label: "Pts", value: (t) => t.league_pts, numeric: true },
+  { key: "pts_vs_expected", label: "vs xPts", value: (t) => t.pts_vs_expected, numeric: true },
+  { key: "gf_pg", label: "GF/g", value: (t) => t.gf_pg, numeric: true },
+  { key: "ga_pg", label: "GA/g", value: (t) => t.ga_pg, numeric: true, ascending: true },
+  { key: "sos", label: "SoS", value: (t) => t.sos, numeric: true },
+  { key: "reached", label: "Reached", value: (t) => ROUND[t.reached] ?? 0, numeric: true },
 ];
 
 export function TeamTable({ teams, onSelect }: { teams: TeamSeason[]; onSelect: (t: TeamSeason) => void }) {
   const [season, setSeason] = useState<Season>("2025/26");
-  const [sort, setSort] = useState<SortKey>("performance_index");
-  const col = COLUMNS.find((c) => c.key === sort)!;
-
-  const rows = useMemo(
-    () =>
-      teams
-        .filter((t) => t.season === season)
-        .sort((a, b) => (col.ascending ? a[sort] - b[sort] : b[sort] - a[sort])),
-    [teams, season, sort, col.ascending],
-  );
+  const rows = useMemo(() => teams.filter((t) => t.season === season), [teams, season]);
+  const sort = useSort(rows, COLUMNS, "performance_index");
 
   return (
     <section>
@@ -35,33 +36,26 @@ export function TeamTable({ teams, onSelect }: { teams: TeamSeason[]; onSelect: 
       <div className="scroll">
         <table>
           <thead>
-            <tr>
-              <th>#</th><th>Team</th>
-              {COLUMNS.map((c) => (
-                <th key={c.key} className="n" aria-sort={c.key === sort ? "descending" : "none"} onClick={() => setSort(c.key)}>
-                  {c.label}{c.key === sort ? " ↓" : ""}
-                </th>
-              ))}
-              <th>Reached</th>
-            </tr>
+            <tr><th className="n" scope="col">#</th><SortHeaders columns={COLUMNS} {...sort} /></tr>
           </thead>
           <tbody>
-            {rows.map((t, i) => (
+            {sort.sorted.map((t, i) => (
               <tr key={t.team} onClick={() => onSelect(t)} className="click">
                 <td className="n">{i + 1}</td>
-                <td className="team">{t.team}</td>
+                <td className="team pin">{t.team}</td>
                 <td className="n">{t.performance_index.toFixed(1)}</td>
                 <td className="n">{t.league_pts}</td>
-                <td className="n">{t.pts_vs_expected > 0 ? "+" : ""}{t.pts_vs_expected.toFixed(1)}</td>
+                <td className="n">{signed(t.pts_vs_expected)}</td>
                 <td className="n">{t.gf_pg.toFixed(2)}</td>
                 <td className="n">{t.ga_pg.toFixed(2)}</td>
                 <td className="n">{t.sos}</td>
-                <td><span className={`pill ${t.reached === "Winners" ? "win" : ""}`}>{t.reached}</span></td>
+                <td className="n"><span className={`pill ${t.reached === "Winners" ? "win" : ""}`}>{t.reached}</span></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className="muted small">Click a column to sort; click again to reverse. Click a club for its details.</p>
     </section>
   );
 }

@@ -16,9 +16,16 @@ nav::-webkit-scrollbar { display: none; }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 select, input[type=search] { font: 16px Inter, sans-serif; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--faint); background: var(--bg); color: var(--ink); min-height: 42px; }
 .vs { font: 800 22px "Barlow Condensed", sans-serif; color: var(--mute); }
-.scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
-th { text-align: left; color: var(--mute); border-bottom: 2px solid var(--ink); padding: 8px 6px; cursor: pointer; white-space: nowrap; }
+th { text-align: left; color: var(--mute); border-bottom: 2px solid var(--ink); padding: 8px 6px; white-space: nowrap; font-weight: 600; }
+th .sort { font: inherit; color: inherit; background: none; border: 0; padding: 4px 0; margin: 0; cursor: pointer; white-space: nowrap; text-align: inherit; }
+th .sort:hover, th[aria-sort="ascending"] .sort, th[aria-sort="descending"] .sort { color: var(--ink); }
+th .sort:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 3px; }
+/* Wide tables scroll inside their box, never the page. */
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.scroll table { min-width: max-content; }
+/* The name column stays put while the numbers scroll under it. */
+.scroll .pin { position: sticky; left: 0; z-index: 1; background: var(--bg); box-shadow: 1px 0 0 var(--rule); }
 td { border-bottom: 1px solid var(--rule); padding: 8px 6px; }
 .n { text-align: right; font-variant-numeric: tabular-nums; }
 .team { font-weight: 600; white-space: nowrap; }

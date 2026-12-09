@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { FormatClub, FormatEffect, PlayerAll } from "../types";
+import type { FormatClub, FormatCountry, FormatEffect, PlayerAll } from "../types";
 import { Bars } from "./Bars";
+import { SortHeaders, useSort, type Column } from "./sortable";
 
 const NAT: Record<string, string> = {
   ENG: "England", ESP: "Spain", GER: "Germany", ITA: "Italy", FRA: "France", POR: "Portugal", NED: "Netherlands",
@@ -9,9 +10,17 @@ const NAT: Record<string, string> = {
   KAZ: "Kazakhstan", AZE: "Azerbaijan", CYP: "Cyprus",
 };
 const signed = (v: number, d = 2) => `${v > 0 ? "+" : ""}${v.toFixed(d)}`;
+const COUNTRY_COLUMNS: Column<FormatCountry>[] = [
+  { key: "country", label: "Country", value: (c) => NAT[c.country] ?? c.country, className: "pin" },
+  { key: "old", label: "Old", value: (c) => c.old_ppg, numeric: true },
+  { key: "new", label: "New", value: (c) => c.new_ppg, numeric: true },
+  { key: "change", label: "Change", value: (c) => c.change, numeric: true },
+  { key: "clubs", label: "Clubs a season", value: (c) => c.new_clubs_per_season, numeric: true, className: "hide-s" },
+];
 
 export function Benefit({ effect, players }: { effect: FormatEffect; players: PlayerAll[] }) {
   const [depth, setDepth] = useState(false);
+  const countries = useSort(effect.countries, COUNTRY_COLUMNS, "change");
   const o = effect.old_group, nw = effect.new_league;
   const val = (c: FormatClub): [number | null, number | null] => (depth ? [c.old_depth, c.new_depth] : [c.old_ppg, c.new_ppg]);
   const rows = effect.clubs
@@ -65,7 +74,7 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
               <b style={{ left: `${X(c.a)}%`, background: "var(--faint)" }} />
               <b style={{ left: `${X(c.b)}%`, background: good ? "var(--green)" : "var(--coral)" }} />
             </div>
-            <div className={`v ${good ? "up2" : "dn2"}`}>{signed(c.d)}</div>
+            <div className={`v ${good ? "up2" : "dn2"}`}>{good ? "+" : ""}{c.d.toFixed(2)}</div>
           </div>
         );
       })}
@@ -76,11 +85,11 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
           <p className="lede">Points per game for each country’s clubs, old format against new.</p>
           <div className="scroll">
             <table>
-              <thead><tr><th>Country</th><th className="n">Old</th><th className="n">New</th><th className="n">Change</th><th className="n hide-s">Clubs a season</th></tr></thead>
+              <thead><tr><SortHeaders columns={COUNTRY_COLUMNS} {...countries} /></tr></thead>
               <tbody>
-                {effect.countries.map((c) => (
+                {countries.sorted.map((c) => (
                   <tr key={c.country}>
-                    <td className="team">{NAT[c.country] ?? c.country}</td>
+                    <td className="team pin">{NAT[c.country] ?? c.country}</td>
                     <td className="n">{c.old_ppg.toFixed(2)}</td>
                     <td className="n">{c.new_ppg.toFixed(2)}</td>
                     <td className={`n strong ${c.change >= 0 ? "up2" : "dn2"}`}>{signed(c.change)}</td>
