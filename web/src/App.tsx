@@ -43,7 +43,7 @@ export default function App() {
       )}
       {tab === "teams" && <TeamTable teams={data.teams} onSelect={setTeam} />}
       {tab === "simulator" && <Simulator sims={data.simulation} />}
-      {tab === "predictor" && <Predictor model={data.predictor} />}
+      {tab === "predictor" && <Predictor model={data.predictor} availability={data.availability} />}
     </main>
   );
 }

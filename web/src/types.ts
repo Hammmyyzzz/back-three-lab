@@ -70,6 +70,29 @@ export interface Predictor {
   teams: Record<string, PredictorTeam>;
 }
 
+/** From pipeline/availability.py: hand-entered absences for each club's next match.
+ *  An adjustment on top of the goals model, not part of the walk-forward test. */
+export interface AvailabilityPlayer {
+  player: string; status: "injured" | "suspended" | "doubtful";
+  counted: boolean;          // false for doubtful players: shown, not in the factors
+  position: string; defender: boolean;
+  goals: number; assists: number; minutes: number;
+  attack_share: number;      // share of the club's 2026/27 goals + assists
+  defence_share: number;     // share of the club's defender + goalkeeper minutes (0 if not a defender)
+  source_url: string; date_checked: string;
+}
+export interface AvailabilityTeam {
+  matchday: number; date: string; opponent: string;
+  attack_factor: number;     // multiplies the club's expected goals
+  defence_factor: number;    // multiplies the opponent's expected goals
+  team_goals_assists: number; team_defender_minutes: number;
+  players: AvailabilityPlayer[];
+}
+export interface Availability {
+  label: string; method: string; stats_source: string;
+  teams: Record<string, AvailabilityTeam>;
+}
+
 export interface PoissonModel {
   intercept: number; coef_diff_per_100: number; coef_home: number;
   test_accuracy_3way: number; baseline_3way: number;
@@ -83,6 +106,7 @@ export interface AppData {
   players: { "2024/25": Player2425[]; "2025/26": Player2526[] };
   current_elo: Record<string, number>;
   predictor: Predictor;
+  availability: Availability;
   simulation: Record<string, Simulation>;
   models: { poisson: PoissonModel; logistic: { test_accuracy: number; baseline_accuracy: number } };
 }

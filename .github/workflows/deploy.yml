@@ -22,6 +22,7 @@ jobs:
           python pipeline/analyze.py
           python pipeline/predictor.py
           python pipeline/simulate.py
+          python pipeline/availability.py
           cp data/app_data.json web/public/app_data.json
       - uses: actions/setup-node@v4
         with: { node-version: "22" }

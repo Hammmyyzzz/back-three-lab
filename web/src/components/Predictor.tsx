@@ -1,8 +1,21 @@
 import { useMemo, useState } from "react";
-import type { Predictor as Model } from "../types";
-import { pct, predict } from "../data";
+import type { Availability, AvailabilityPlayer, Predictor as Model } from "../types";
+import { fromGoals, pct, predict } from "../data";
 
-export function Predictor({ model }: { model: Model }) {
+const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+function PlayerLink({ p }: { p: AvailabilityPlayer }) {
+  return <a href={p.source_url} target="_blank" rel="noopener noreferrer" title={`${p.status}, checked ${p.date_checked}`}>{p.player}</a>;
+}
+
+/** "A, B and C" with each name linked to its source. */
+function Names({ players }: { players: AvailabilityPlayer[] }) {
+  return <>{players.map((p, i) => (
+    <span key={p.player}>{i > 0 && (i === players.length - 1 ? " and " : ", ")}<PlayerLink p={p} /></span>
+  ))}</>;
+}
+
+export function Predictor({ model, availability }: { model: Model; availability: Availability }) {
   const clubs = useMemo(() => Object.keys(model.teams).sort((a, b) => model.teams[b].elo - model.teams[a].elo), [model]);
   const [home, setHome] = useState("Arsenal");
   const [away, setAway] = useState("Real Madrid");
@@ -12,6 +25,21 @@ export function Predictor({ model }: { model: Model }) {
     .flatMap((row, i) => row.map((v, j) => ({ score: `${i}–${j}`, v })))
     .sort((a, b) => b.v - a.v)
     .slice(0, 3);
+
+  // Availability adjustment: an add-on to the tested model, shown separately.
+  const avH = availability.teams[home], avA = availability.teams[away];
+  const listed = home !== away && (avH || avA);
+  const adj = listed
+    ? fromGoals(p.xgHome * (avH?.attack_factor ?? 1) * (avA?.defence_factor ?? 1),
+                p.xgAway * (avA?.attack_factor ?? 1) * (avH?.defence_factor ?? 1), model.rho)
+    : null;
+  // Players behind one side's change: its own missing scorers and the opponent's missing defenders.
+  const scorers = (av: typeof avH) => av?.players.filter((x) => x.counted && x.attack_share > 0) ?? [];
+  const defenders = (av: typeof avH) => av?.players.filter((x) => x.counted && x.defence_share > 0) ?? [];
+  const sides = adj ? [
+    { team: home, opp: away, before: p.xgHome, after: adj.xgHome, own: scorers(avH), oppDef: defenders(avA) },
+    { team: away, opp: home, before: p.xgAway, after: adj.xgAway, own: scorers(avA), oppDef: defenders(avH) },
+  ] : [];
 
   return (
     <section>
@@ -36,6 +64,40 @@ export function Predictor({ model }: { model: Model }) {
       <p className="muted">
         Expected goals {p.xgHome.toFixed(2)} – {p.xgAway.toFixed(2)}. Most likely: {top.map((t) => `${t.score} (${pct(t.v)})`).join(", ")}.
       </p>
+
+      {adj && (
+        <aside className="availability" aria-label="Availability adjustment">
+          <h3>Availability adjustment</h3>
+          <p className="muted small">Not part of the tested model. {availability.method}</p>
+          {sides.map((s) => (s.own.length > 0 || s.oppDef.length > 0) && (
+            <p key={s.team}>
+              {s.own.length > 0 && <>Without <Names players={s.own} /></>}
+              {s.own.length > 0 && s.oppDef.length > 0 && ", and "}
+              {s.oppDef.length > 0 && <>{s.own.length > 0 ? "with" : "With"} {s.opp} missing <Names players={s.oppDef} /></>}
+              : {s.team} expected goals {s.before.toFixed(2)} → <strong>{s.after.toFixed(2)}</strong>
+            </p>
+          ))}
+          {sides.every((s) => s.own.length === 0 && s.oppDef.length === 0) && <p>No counted absence changes the expected goals.</p>}
+          <p>Adjusted: {home} {pct(adj.win)}, draw {pct(adj.draw)}, {away} {pct(adj.loss)}.</p>
+          {[{ team: home, av: avH }, { team: away, av: avA }].map(({ team, av }) => av && (
+            <div key={team}>
+              <p className="small"><strong>{team}</strong>, Matchday {av.matchday} v {av.opponent} ({fmtDate(av.date)}):</p>
+              <ul className="small">
+                {av.players.map((x) => (
+                  <li key={x.player}>
+                    <PlayerLink p={x} /> · {x.status}{!x.counted && " (not counted)"} · {x.goals + x.assists} of {av.team_goals_assists} goals + assists ({pct(x.attack_share)})
+                    {x.defender && <> · {x.minutes} of {av.team_defender_minutes} defender and goalkeeper minutes ({pct(x.defence_share)})</>}
+                    <span className="muted"> · checked {x.date_checked}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          {((avH && avH.opponent !== away) || (avA && avA.opponent !== home)) && (
+            <p className="muted small">Absences are listed for each club's next league-phase match; they are applied here to the clubs you picked.</p>
+          )}
+        </aside>
+      )}
     </section>
   );
 }

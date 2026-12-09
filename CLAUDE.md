@@ -12,6 +12,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/analyze.py` → `data/app_data.json` (team tables, Elo, regressions, all-seasons, format effect)
 - `pipeline/predictor.py` → `data/predictor.json` (goals model chosen by walk-forward testing)
 - `pipeline/simulate.py` → adds simulations, 2026/27 live odds, fixture forecasts and the predictor to `app_data.json`
+- `pipeline/availability.py` → adds `availability` (absences from `data/availability_2026-27.csv`, filled by hand,
+  format in `data/availability_README.md`) to `app_data.json`. An adjustment shown in the Predictor, not part of the tested model
 - `pipeline/update_live.py` fetches 2026/27 results from football-data.org (key `FOOTBALL_DATA_KEY` in `.env`),
   stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
 - `pipeline/fetch_fbref.py` advanced player stats via soccerdata (run locally; FBref blocks servers)
@@ -23,7 +25,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
 
 ## Commands (Windows)
 - Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy soccerdata`
-- Rebuild data: run parse_matches, analyze, predictor, simulate in that order, then copy `data/app_data.json` to `app/` and `web/public/`
+- Rebuild data: run parse_matches, analyze, predictor, simulate, availability in that order, then copy `data/app_data.json` to `app/` and `web/public/`
 - After each matchday: `.\.venv\Scripts\python.exe pipeline/update_live.py` (`--dry-run` to only check);
   the scheduled workflow does this automatically. If it reports a conflict, fix the CSV by hand from UEFA.com
 - Web app: `cd web`, `npm install`, `npm run dev` (http://localhost:5173), `npm run build`

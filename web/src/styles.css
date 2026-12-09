@@ -33,3 +33,8 @@ tr.click:hover td { background: var(--panel); }
 .bar { display: flex; height: 16px; border-radius: 3px; overflow: hidden; }
 .bar .top8 { background: var(--blue); } .bar .po { background: var(--faint); } .bar .out { background: var(--coral); }
 @media (max-width: 640px) { .simrow { grid-template-columns: minmax(0, 8em) minmax(0, 1fr) 3.4em; } .simrow .muted { grid-column: 1 / -1; } }
+.availability { border: 1px solid var(--rule); border-left: 4px solid var(--coral); border-radius: 12px; padding: 16px; margin-top: 16px; }
+.availability h3 { font-size: 22px; }
+.availability ul { margin: 4px 0 12px; padding-left: 20px; }
+.availability a { color: var(--blue); }
+.small { font-size: 14px; }

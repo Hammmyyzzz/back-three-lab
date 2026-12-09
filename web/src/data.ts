@@ -21,9 +21,12 @@ export function predict(model: Predictor, home: string, away: string, venue: "ho
     const A = model.teams[a], B = model.teams[b], c = model.coef;
     return Math.exp(model.intercept + A.att + B.def + c.home * atHome + (c.elo ?? 0) * (A.elo - B.elo) / 100 + (c.country ?? 0) * (A.country - B.country));
   };
-  const xgHome = lam(home, away, venue === "home" ? 1 : 0);
-  const xgAway = lam(away, home, venue === "away" ? 1 : 0);
-  const rho = model.rho;
+  return fromGoals(lam(home, away, venue === "home" ? 1 : 0), lam(away, home, venue === "away" ? 1 : 0), model.rho);
+}
+
+/** Result probabilities for two expected-goals figures (Poisson + Dixon-Coles).
+ *  Also used for the availability adjustment, which only rescales xgHome and xgAway. */
+export function fromGoals(xgHome: number, xgAway: number, rho: number): Prediction {
   const raw: number[][] = [];
   let total = 0;
   for (let i = 0; i <= 10; i++) {
