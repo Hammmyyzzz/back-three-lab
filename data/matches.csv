@@ -1,0 +1,478 @@
+season,date,phase,round,home,home_country,away,away_country,home_goals,away_goals,ht_home,ht_away,decided
+2024/25,2024-09-17,League,Matchday 1,Young Boys,SUI,Aston Villa,ENG,0,3,0,2,FT
+2024/25,2024-09-17,League,Matchday 1,Juventus,ITA,PSV,NED,3,1,2,0,FT
+2024/25,2024-09-17,League,Matchday 1,Sporting CP,POR,Lille,FRA,2,0,1,0,FT
+2024/25,2024-09-17,League,Matchday 1,Bayern Munich,GER,Dinamo Zagreb,CRO,9,2,3,0,FT
+2024/25,2024-09-17,League,Matchday 1,Real Madrid,ESP,Stuttgart,GER,3,1,0,0,FT
+2024/25,2024-09-17,League,Matchday 1,Milan,ITA,Liverpool,ENG,1,3,1,2,FT
+2024/25,2024-09-18,League,Matchday 1,Bologna,ITA,Shakhtar Donetsk,UKR,0,0,0,0,FT
+2024/25,2024-09-18,League,Matchday 1,Sparta Prague,CZE,Salzburg,AUT,3,0,2,0,FT
+2024/25,2024-09-18,League,Matchday 1,Man City,ENG,Inter,ITA,0,0,0,0,FT
+2024/25,2024-09-18,League,Matchday 1,PSG,FRA,Girona,ESP,1,0,0,0,FT
+2024/25,2024-09-18,League,Matchday 1,Club Brugge,BEL,Dortmund,GER,0,3,0,0,FT
+2024/25,2024-09-18,League,Matchday 1,Celtic,SCO,Slovan Bratislava,SVK,5,1,1,0,FT
+2024/25,2024-09-19,League,Matchday 1,Feyenoord,NED,Leverkusen,GER,0,4,0,4,FT
+2024/25,2024-09-19,League,Matchday 1,Red Star Belgrade,SRB,Benfica,POR,1,2,0,2,FT
+2024/25,2024-09-19,League,Matchday 1,Monaco,MCO,Barcelona,ESP,2,1,1,1,FT
+2024/25,2024-09-19,League,Matchday 1,Brest,FRA,Sturm Graz,AUT,2,1,1,1,FT
+2024/25,2024-09-19,League,Matchday 1,Atalanta,ITA,Arsenal,ENG,0,0,0,0,FT
+2024/25,2024-09-19,League,Matchday 1,Atlético Madrid,ESP,RB Leipzig,GER,2,1,1,1,FT
+2024/25,2024-10-01,League,Matchday 2,Stuttgart,GER,Sparta Prague,CZE,1,1,1,1,FT
+2024/25,2024-10-01,League,Matchday 2,Salzburg,AUT,Brest,FRA,0,4,0,1,FT
+2024/25,2024-10-01,League,Matchday 2,Slovan Bratislava,SVK,Man City,ENG,0,4,0,2,FT
+2024/25,2024-10-01,League,Matchday 2,Dortmund,GER,Celtic,SCO,7,1,5,1,FT
+2024/25,2024-10-01,League,Matchday 2,Barcelona,ESP,Young Boys,SUI,5,0,3,0,FT
+2024/25,2024-10-01,League,Matchday 2,Inter,ITA,Red Star Belgrade,SRB,4,0,1,0,FT
+2024/25,2024-10-01,League,Matchday 2,Leverkusen,GER,Milan,ITA,1,0,0,0,FT
+2024/25,2024-10-01,League,Matchday 2,Arsenal,ENG,PSG,FRA,2,0,2,0,FT
+2024/25,2024-10-01,League,Matchday 2,PSV,NED,Sporting CP,POR,1,1,1,0,FT
+2024/25,2024-10-02,League,Matchday 2,Girona,ESP,Feyenoord,NED,2,3,1,2,FT
+2024/25,2024-10-02,League,Matchday 2,Shakhtar Donetsk,UKR,Atalanta,ITA,0,3,0,2,FT
+2024/25,2024-10-02,League,Matchday 2,Aston Villa,ENG,Bayern Munich,GER,1,0,0,0,FT
+2024/25,2024-10-02,League,Matchday 2,Sturm Graz,AUT,Club Brugge,BEL,0,1,0,1,FT
+2024/25,2024-10-02,League,Matchday 2,Liverpool,ENG,Bologna,ITA,2,0,1,0,FT
+2024/25,2024-10-02,League,Matchday 2,RB Leipzig,GER,Juventus,ITA,2,3,1,0,FT
+2024/25,2024-10-02,League,Matchday 2,Benfica,POR,Atlético Madrid,ESP,4,0,1,0,FT
+2024/25,2024-10-02,League,Matchday 2,Dinamo Zagreb,CRO,Monaco,MCO,2,2,1,0,FT
+2024/25,2024-10-02,League,Matchday 2,Lille,FRA,Real Madrid,ESP,1,0,1,0,FT
+2024/25,2024-10-22,League,Matchday 3,Monaco,MCO,Red Star Belgrade,SRB,5,1,2,1,FT
+2024/25,2024-10-22,League,Matchday 3,Milan,ITA,Club Brugge,BEL,3,1,1,0,FT
+2024/25,2024-10-22,League,Matchday 3,Aston Villa,ENG,Bologna,ITA,2,0,0,0,FT
+2024/25,2024-10-22,League,Matchday 3,Girona,ESP,Slovan Bratislava,SVK,2,0,1,0,FT
+2024/25,2024-10-22,League,Matchday 3,Sturm Graz,AUT,Sporting CP,POR,0,2,0,1,FT
+2024/25,2024-10-22,League,Matchday 3,PSG,FRA,PSV,NED,1,1,0,1,FT
+2024/25,2024-10-22,League,Matchday 3,Real Madrid,ESP,Dortmund,GER,5,2,0,2,FT
+2024/25,2024-10-22,League,Matchday 3,Arsenal,ENG,Shakhtar Donetsk,UKR,1,0,1,0,FT
+2024/25,2024-10-22,League,Matchday 3,Juventus,ITA,Stuttgart,GER,0,1,0,0,FT
+2024/25,2024-10-23,League,Matchday 3,Brest,FRA,Leverkusen,GER,1,1,1,1,FT
+2024/25,2024-10-23,League,Matchday 3,Atalanta,ITA,Celtic,SCO,0,0,0,0,FT
+2024/25,2024-10-23,League,Matchday 3,Young Boys,SUI,Inter,ITA,0,1,0,0,FT
+2024/25,2024-10-23,League,Matchday 3,Barcelona,ESP,Bayern Munich,GER,4,1,3,1,FT
+2024/25,2024-10-23,League,Matchday 3,Man City,ENG,Sparta Prague,CZE,5,0,1,0,FT
+2024/25,2024-10-23,League,Matchday 3,RB Leipzig,GER,Liverpool,ENG,0,1,0,1,FT
+2024/25,2024-10-23,League,Matchday 3,Atlético Madrid,ESP,Lille,FRA,1,3,1,0,FT
+2024/25,2024-10-23,League,Matchday 3,Benfica,POR,Feyenoord,NED,1,3,0,2,FT
+2024/25,2024-10-23,League,Matchday 3,Salzburg,AUT,Dinamo Zagreb,CRO,0,2,0,0,FT
+2024/25,2024-11-05,League,Matchday 4,Slovan Bratislava,SVK,Dinamo Zagreb,CRO,1,4,1,2,FT
+2024/25,2024-11-05,League,Matchday 4,PSV,NED,Girona,ESP,4,0,2,0,FT
+2024/25,2024-11-05,League,Matchday 4,Sporting CP,POR,Man City,ENG,4,1,1,1,FT
+2024/25,2024-11-05,League,Matchday 4,Bologna,ITA,Monaco,MCO,0,1,0,0,FT
+2024/25,2024-11-05,League,Matchday 4,Dortmund,GER,Sturm Graz,AUT,1,0,0,0,FT
+2024/25,2024-11-05,League,Matchday 4,Liverpool,ENG,Leverkusen,GER,4,0,0,0,FT
+2024/25,2024-11-05,League,Matchday 4,Real Madrid,ESP,Milan,ITA,1,3,1,2,FT
+2024/25,2024-11-05,League,Matchday 4,Celtic,SCO,RB Leipzig,GER,3,1,2,1,FT
+2024/25,2024-11-05,League,Matchday 4,Lille,FRA,Juventus,ITA,1,1,1,0,FT
+2024/25,2024-11-06,League,Matchday 4,Club Brugge,BEL,Aston Villa,ENG,1,0,0,0,FT
+2024/25,2024-11-06,League,Matchday 4,Shakhtar Donetsk,UKR,Young Boys,SUI,2,1,2,1,FT
+2024/25,2024-11-06,League,Matchday 4,Sparta Prague,CZE,Brest,FRA,1,2,0,1,FT
+2024/25,2024-11-06,League,Matchday 4,Stuttgart,GER,Atalanta,ITA,0,2,0,0,FT
+2024/25,2024-11-06,League,Matchday 4,Inter,ITA,Arsenal,ENG,1,0,1,0,FT
+2024/25,2024-11-06,League,Matchday 4,PSG,FRA,Atlético Madrid,ESP,1,2,1,1,FT
+2024/25,2024-11-06,League,Matchday 4,Feyenoord,NED,Salzburg,AUT,1,3,0,1,FT
+2024/25,2024-11-06,League,Matchday 4,Red Star Belgrade,SRB,Barcelona,ESP,2,5,1,2,FT
+2024/25,2024-11-06,League,Matchday 4,Bayern Munich,GER,Benfica,POR,1,0,0,0,FT
+2024/25,2024-11-26,League,Matchday 5,Slovan Bratislava,SVK,Milan,ITA,2,3,1,1,FT
+2024/25,2024-11-26,League,Matchday 5,Sparta Prague,CZE,Atlético Madrid,ESP,0,6,0,2,FT
+2024/25,2024-11-26,League,Matchday 5,Sporting CP,POR,Arsenal,ENG,1,5,0,3,FT
+2024/25,2024-11-26,League,Matchday 5,Young Boys,SUI,Atalanta,ITA,1,6,1,4,FT
+2024/25,2024-11-26,League,Matchday 5,Bayern Munich,GER,PSG,FRA,1,0,1,0,FT
+2024/25,2024-11-26,League,Matchday 5,Barcelona,ESP,Brest,FRA,3,0,1,0,FT
+2024/25,2024-11-26,League,Matchday 5,Inter,ITA,RB Leipzig,GER,1,0,1,0,FT
+2024/25,2024-11-26,League,Matchday 5,Man City,ENG,Feyenoord,NED,3,3,1,0,FT
+2024/25,2024-11-26,League,Matchday 5,Leverkusen,GER,Salzburg,AUT,5,0,3,0,FT
+2024/25,2024-11-27,League,Matchday 5,Sturm Graz,AUT,Girona,ESP,1,0,0,0,FT
+2024/25,2024-11-27,League,Matchday 5,Red Star Belgrade,SRB,Stuttgart,GER,5,1,2,1,FT
+2024/25,2024-11-27,League,Matchday 5,Monaco,MCO,Benfica,POR,2,3,1,0,FT
+2024/25,2024-11-27,League,Matchday 5,Aston Villa,ENG,Juventus,ITA,0,0,0,0,FT
+2024/25,2024-11-27,League,Matchday 5,Bologna,ITA,Lille,FRA,1,2,0,1,FT
+2024/25,2024-11-27,League,Matchday 5,Liverpool,ENG,Real Madrid,ESP,2,0,0,0,FT
+2024/25,2024-11-27,League,Matchday 5,Celtic,SCO,Club Brugge,BEL,1,1,0,1,FT
+2024/25,2024-11-27,League,Matchday 5,Dinamo Zagreb,CRO,Dortmund,GER,0,3,0,1,FT
+2024/25,2024-11-27,League,Matchday 5,PSV,NED,Shakhtar Donetsk,UKR,3,2,0,2,FT
+2024/25,2024-12-10,League,Matchday 6,Girona,ESP,Liverpool,ENG,0,1,0,0,FT
+2024/25,2024-12-10,League,Matchday 6,Dinamo Zagreb,CRO,Celtic,SCO,0,0,0,0,FT
+2024/25,2024-12-10,League,Matchday 6,Brest,FRA,PSV,NED,1,0,1,0,FT
+2024/25,2024-12-10,League,Matchday 6,RB Leipzig,GER,Aston Villa,ENG,2,3,1,1,FT
+2024/25,2024-12-10,League,Matchday 6,Atalanta,ITA,Real Madrid,ESP,2,3,1,1,FT
+2024/25,2024-12-10,League,Matchday 6,Leverkusen,GER,Inter,ITA,1,0,0,0,FT
+2024/25,2024-12-10,League,Matchday 6,Club Brugge,BEL,Sporting CP,POR,2,1,1,1,FT
+2024/25,2024-12-10,League,Matchday 6,Shakhtar Donetsk,UKR,Bayern Munich,GER,1,5,1,2,FT
+2024/25,2024-12-10,League,Matchday 6,Salzburg,AUT,PSG,FRA,0,3,0,1,FT
+2024/25,2024-12-11,League,Matchday 6,Atlético Madrid,ESP,Slovan Bratislava,SVK,3,1,2,0,FT
+2024/25,2024-12-11,League,Matchday 6,Lille,FRA,Sturm Graz,AUT,3,2,2,1,FT
+2024/25,2024-12-11,League,Matchday 6,Stuttgart,GER,Young Boys,SUI,5,1,1,1,FT
+2024/25,2024-12-11,League,Matchday 6,Dortmund,GER,Barcelona,ESP,2,3,0,0,FT
+2024/25,2024-12-11,League,Matchday 6,Milan,ITA,Red Star Belgrade,SRB,2,1,1,0,FT
+2024/25,2024-12-11,League,Matchday 6,Benfica,POR,Bologna,ITA,0,0,0,0,FT
+2024/25,2024-12-11,League,Matchday 6,Arsenal,ENG,Monaco,MCO,3,0,1,0,FT
+2024/25,2024-12-11,League,Matchday 6,Juventus,ITA,Man City,ENG,2,0,0,0,FT
+2024/25,2024-12-11,League,Matchday 6,Feyenoord,NED,Sparta Prague,CZE,4,2,3,1,FT
+2024/25,2025-01-21,League,Matchday 7,Monaco,MCO,Aston Villa,ENG,1,0,1,0,FT
+2024/25,2025-01-21,League,Matchday 7,Atalanta,ITA,Sturm Graz,AUT,5,0,1,0,FT
+2024/25,2025-01-21,League,Matchday 7,Bologna,ITA,Dortmund,GER,2,1,0,1,FT
+2024/25,2025-01-21,League,Matchday 7,Slovan Bratislava,SVK,Stuttgart,GER,1,3,0,2,FT
+2024/25,2025-01-21,League,Matchday 7,Liverpool,ENG,Lille,FRA,2,1,1,0,FT
+2024/25,2025-01-21,League,Matchday 7,Atlético Madrid,ESP,Leverkusen,GER,2,1,0,1,FT
+2024/25,2025-01-21,League,Matchday 7,Benfica,POR,Barcelona,ESP,4,5,3,1,FT
+2024/25,2025-01-21,League,Matchday 7,Club Brugge,BEL,Juventus,ITA,0,0,0,0,FT
+2024/25,2025-01-21,League,Matchday 7,Red Star Belgrade,SRB,PSV,NED,2,3,0,3,FT
+2024/25,2025-01-22,League,Matchday 7,RB Leipzig,GER,Sporting CP,POR,2,1,1,0,FT
+2024/25,2025-01-22,League,Matchday 7,Shakhtar Donetsk,UKR,Brest,FRA,2,0,2,0,FT
+2024/25,2025-01-22,League,Matchday 7,Sparta Prague,CZE,Inter,ITA,0,1,0,1,FT
+2024/25,2025-01-22,League,Matchday 7,PSG,FRA,Man City,ENG,4,2,0,0,FT
+2024/25,2025-01-22,League,Matchday 7,Real Madrid,ESP,Salzburg,AUT,5,1,2,0,FT
+2024/25,2025-01-22,League,Matchday 7,Milan,ITA,Girona,ESP,1,0,1,0,FT
+2024/25,2025-01-22,League,Matchday 7,Arsenal,ENG,Dinamo Zagreb,CRO,3,0,1,0,FT
+2024/25,2025-01-22,League,Matchday 7,Celtic,SCO,Young Boys,SUI,1,0,0,0,FT
+2024/25,2025-01-22,League,Matchday 7,Feyenoord,NED,Bayern Munich,GER,3,0,2,0,FT
+2024/25,2025-01-29,League,Matchday 8,Sporting CP,POR,Bologna,ITA,1,1,0,1,FT
+2024/25,2025-01-29,League,Matchday 8,Young Boys,SUI,Red Star Belgrade,SRB,0,1,0,0,FT
+2024/25,2025-01-29,League,Matchday 8,Aston Villa,ENG,Celtic,SCO,4,2,2,2,FT
+2024/25,2025-01-29,League,Matchday 8,Girona,ESP,Arsenal,ENG,1,2,1,2,FT
+2024/25,2025-01-29,League,Matchday 8,Brest,FRA,Real Madrid,ESP,0,3,0,1,FT
+2024/25,2025-01-29,League,Matchday 8,Sturm Graz,AUT,RB Leipzig,GER,1,0,1,0,FT
+2024/25,2025-01-29,League,Matchday 8,Stuttgart,GER,PSG,FRA,1,4,0,3,FT
+2024/25,2025-01-29,League,Matchday 8,Bayern Munich,GER,Slovan Bratislava,SVK,3,1,1,0,FT
+2024/25,2025-01-29,League,Matchday 8,Dortmund,GER,Shakhtar Donetsk,UKR,3,1,2,0,FT
+2024/25,2025-01-29,League,Matchday 8,Barcelona,ESP,Atalanta,ITA,2,2,0,0,FT
+2024/25,2025-01-29,League,Matchday 8,Inter,ITA,Monaco,MCO,3,0,2,0,FT
+2024/25,2025-01-29,League,Matchday 8,Man City,ENG,Club Brugge,BEL,3,1,0,1,FT
+2024/25,2025-01-29,League,Matchday 8,Leverkusen,GER,Sparta Prague,CZE,2,0,1,0,FT
+2024/25,2025-01-29,League,Matchday 8,Juventus,ITA,Benfica,POR,0,2,0,1,FT
+2024/25,2025-01-29,League,Matchday 8,Dinamo Zagreb,CRO,Milan,ITA,2,1,1,0,FT
+2024/25,2025-01-29,League,Matchday 8,Lille,FRA,Feyenoord,NED,6,1,2,1,FT
+2024/25,2025-01-29,League,Matchday 8,PSV,NED,Liverpool,ENG,3,2,3,2,FT
+2024/25,2025-01-29,League,Matchday 8,Salzburg,AUT,Atlético Madrid,ESP,1,4,0,3,FT
+2024/25,2025-02-11,Playoffs,Matchday 1,Brest,FRA,PSG,FRA,0,3,0,2,FT
+2024/25,2025-02-11,Playoffs,Matchday 1,Man City,ENG,Real Madrid,ESP,2,3,1,0,FT
+2024/25,2025-02-11,Playoffs,Matchday 1,Juventus,ITA,PSV,NED,2,1,1,0,FT
+2024/25,2025-02-11,Playoffs,Matchday 1,Sporting CP,POR,Dortmund,GER,0,3,0,0,FT
+2024/25,2025-02-12,Playoffs,Matchday 1,Club Brugge,BEL,Atalanta,ITA,2,1,1,1,FT
+2024/25,2025-02-12,Playoffs,Matchday 1,Monaco,MCO,Benfica,POR,0,1,0,0,FT
+2024/25,2025-02-12,Playoffs,Matchday 1,Celtic,SCO,Bayern Munich,GER,1,2,0,1,FT
+2024/25,2025-02-12,Playoffs,Matchday 1,Feyenoord,NED,Milan,ITA,1,0,1,0,FT
+2024/25,2025-02-18,Playoffs,Matchday 2,Milan,ITA,Feyenoord,NED,1,1,1,0,FT
+2024/25,2025-02-18,Playoffs,Matchday 2,Benfica,POR,Monaco,MCO,3,3,1,1,FT
+2024/25,2025-02-18,Playoffs,Matchday 2,Bayern Munich,GER,Celtic,SCO,1,1,0,0,FT
+2024/25,2025-02-18,Playoffs,Matchday 2,Atalanta,ITA,Club Brugge,BEL,1,3,0,3,FT
+2024/25,2025-02-19,Playoffs,Matchday 2,Dortmund,GER,Sporting CP,POR,0,0,0,0,FT
+2024/25,2025-02-19,Playoffs,Matchday 2,PSG,FRA,Brest,FRA,7,0,2,0,FT
+2024/25,2025-02-19,Playoffs,Matchday 2,Real Madrid,ESP,Man City,ENG,3,1,2,0,FT
+2024/25,2025-02-19,Playoffs,Matchday 2,PSV,NED,Juventus,ITA,3,1,0,0,FT
+2024/25,2025-03-04,Finals,Round of 16,Club Brugge,BEL,Aston Villa,ENG,1,3,1,1,FT
+2024/25,2025-03-04,Finals,Round of 16,Real Madrid,ESP,Atlético Madrid,ESP,2,1,1,1,FT
+2024/25,2025-03-04,Finals,Round of 16,PSV,NED,Arsenal,ENG,1,7,1,3,FT
+2024/25,2025-03-04,Finals,Round of 16,Dortmund,GER,Lille,FRA,1,1,1,0,FT
+2024/25,2025-03-05,Finals,Round of 16,Feyenoord,NED,Inter,ITA,0,2,0,1,FT
+2024/25,2025-03-05,Finals,Round of 16,PSG,FRA,Liverpool,ENG,0,1,0,0,FT
+2024/25,2025-03-05,Finals,Round of 16,Bayern Munich,GER,Leverkusen,GER,3,0,1,0,FT
+2024/25,2025-03-05,Finals,Round of 16,Benfica,POR,Barcelona,ESP,0,1,0,0,FT
+2024/25,2025-03-11,Finals,Round of 16,Barcelona,ESP,Benfica,POR,3,1,3,1,FT
+2024/25,2025-03-11,Finals,Round of 16,Liverpool,ENG,PSG,FRA,0,1,,,PEN 1-4
+2024/25,2025-03-11,Finals,Round of 16,Inter,ITA,Feyenoord,NED,2,1,1,1,FT
+2024/25,2025-03-11,Finals,Round of 16,Leverkusen,GER,Bayern Munich,GER,0,2,0,0,FT
+2024/25,2025-03-12,Finals,Round of 16,Lille,FRA,Dortmund,GER,1,2,1,0,FT
+2024/25,2025-03-12,Finals,Round of 16,Aston Villa,ENG,Club Brugge,BEL,3,0,0,0,FT
+2024/25,2025-03-12,Finals,Round of 16,Atlético Madrid,ESP,Real Madrid,ESP,1,0,,,PEN 2-4
+2024/25,2025-03-12,Finals,Round of 16,Arsenal,ENG,PSV,NED,2,2,2,1,FT
+2024/25,2025-04-08,Finals,Quarterfinals,Arsenal,ENG,Real Madrid,ESP,3,0,0,0,FT
+2024/25,2025-04-08,Finals,Quarterfinals,Bayern Munich,GER,Inter,ITA,1,2,0,1,FT
+2024/25,2025-04-09,Finals,Quarterfinals,PSG,FRA,Aston Villa,ENG,3,1,1,1,FT
+2024/25,2025-04-09,Finals,Quarterfinals,Barcelona,ESP,Dortmund,GER,4,0,1,0,FT
+2024/25,2025-04-15,Finals,Quarterfinals,Aston Villa,ENG,PSG,FRA,3,2,1,2,FT
+2024/25,2025-04-15,Finals,Quarterfinals,Dortmund,GER,Barcelona,ESP,3,1,1,0,FT
+2024/25,2025-04-16,Finals,Quarterfinals,Real Madrid,ESP,Arsenal,ENG,1,2,0,0,FT
+2024/25,2025-04-16,Finals,Quarterfinals,Inter,ITA,Bayern Munich,GER,2,2,0,0,FT
+2024/25,2025-04-29,Finals,Semifinals,Arsenal,ENG,PSG,FRA,0,1,0,1,FT
+2024/25,2025-04-30,Finals,Semifinals,Barcelona,ESP,Inter,ITA,3,3,2,2,FT
+2024/25,2025-05-06,Finals,Semifinals,Inter,ITA,Barcelona,ESP,4,3,2,0,FT
+2024/25,2025-05-07,Finals,Semifinals,PSG,FRA,Arsenal,ENG,2,1,1,0,FT
+2024/25,2025-05-31,Finals,Final,PSG,FRA,Inter,ITA,5,0,2,0,FT
+2025/26,2025-09-16,League,Matchday 1,Athletic Club,ESP,Arsenal,ENG,0,2,0,0,FT
+2025/26,2025-09-16,League,Matchday 1,PSV,NED,Union Saint-Gilloise,BEL,1,3,0,2,FT
+2025/26,2025-09-16,League,Matchday 1,Juventus,ITA,Dortmund,GER,4,4,0,0,FT
+2025/26,2025-09-16,League,Matchday 1,Benfica,POR,Qarabağ,AZE,2,3,2,1,FT
+2025/26,2025-09-16,League,Matchday 1,Tottenham,ENG,Villarreal,ESP,1,0,1,0,FT
+2025/26,2025-09-16,League,Matchday 1,Real Madrid,ESP,Marseille,FRA,2,1,1,1,FT
+2025/26,2025-09-17,League,Matchday 1,Slavia Prague,CZE,Bodø/Glimt,NOR,2,2,1,0,FT
+2025/26,2025-09-17,League,Matchday 1,Olympiacos,GRE,Pafos,CYP,0,0,0,0,FT
+2025/26,2025-09-17,League,Matchday 1,Ajax,NED,Inter,ITA,0,2,0,1,FT
+2025/26,2025-09-17,League,Matchday 1,Liverpool,ENG,Atlético Madrid,ESP,3,2,2,1,FT
+2025/26,2025-09-17,League,Matchday 1,PSG,FRA,Atalanta,ITA,4,0,2,0,FT
+2025/26,2025-09-17,League,Matchday 1,Bayern Munich,GER,Chelsea,ENG,3,1,2,1,FT
+2025/26,2025-09-18,League,Matchday 1,Copenhagen,DEN,Leverkusen,GER,2,2,1,0,FT
+2025/26,2025-09-18,League,Matchday 1,Club Brugge,BEL,Monaco,MCO,4,1,3,0,FT
+2025/26,2025-09-18,League,Matchday 1,Newcastle,ENG,Barcelona,ESP,1,2,0,0,FT
+2025/26,2025-09-18,League,Matchday 1,Man City,ENG,Napoli,ITA,2,0,0,0,FT
+2025/26,2025-09-18,League,Matchday 1,Eintracht Frankfurt,GER,Galatasaray,TUR,5,1,3,1,FT
+2025/26,2025-09-18,League,Matchday 1,Sporting CP,POR,Kairat Almaty,KAZ,4,1,1,0,FT
+2025/26,2025-09-30,League,Matchday 2,Atalanta,ITA,Club Brugge,BEL,2,1,0,1,FT
+2025/26,2025-09-30,League,Matchday 2,Kairat Almaty,KAZ,Real Madrid,ESP,0,5,0,1,FT
+2025/26,2025-09-30,League,Matchday 2,Galatasaray,TUR,Liverpool,ENG,1,0,1,0,FT
+2025/26,2025-09-30,League,Matchday 2,Atlético Madrid,ESP,Eintracht Frankfurt,GER,5,1,3,0,FT
+2025/26,2025-09-30,League,Matchday 2,Marseille,FRA,Ajax,NED,4,0,3,0,FT
+2025/26,2025-09-30,League,Matchday 2,Bodø/Glimt,NOR,Tottenham,ENG,2,2,0,0,FT
+2025/26,2025-09-30,League,Matchday 2,Pafos,CYP,Bayern Munich,GER,1,5,1,4,FT
+2025/26,2025-09-30,League,Matchday 2,Chelsea,ENG,Benfica,POR,1,0,1,0,FT
+2025/26,2025-09-30,League,Matchday 2,Inter,ITA,Slavia Prague,CZE,3,0,2,0,FT
+2025/26,2025-10-01,League,Matchday 2,Qarabağ,AZE,Copenhagen,DEN,2,0,1,0,FT
+2025/26,2025-10-01,League,Matchday 2,Union Saint-Gilloise,BEL,Newcastle,ENG,0,4,0,2,FT
+2025/26,2025-10-01,League,Matchday 2,Dortmund,GER,Athletic Club,ESP,4,1,1,0,FT
+2025/26,2025-10-01,League,Matchday 2,Barcelona,ESP,PSG,FRA,1,2,1,1,FT
+2025/26,2025-10-01,League,Matchday 2,Monaco,MCO,Man City,ENG,2,2,1,2,FT
+2025/26,2025-10-01,League,Matchday 2,Leverkusen,GER,PSV,NED,1,1,0,0,FT
+2025/26,2025-10-01,League,Matchday 2,Arsenal,ENG,Olympiacos,GRE,2,0,1,0,FT
+2025/26,2025-10-01,League,Matchday 2,Villarreal,ESP,Juventus,ITA,2,2,1,0,FT
+2025/26,2025-10-01,League,Matchday 2,Napoli,ITA,Sporting CP,POR,2,1,1,0,FT
+2025/26,2025-10-21,League,Matchday 3,Barcelona,ESP,Olympiacos,GRE,6,1,2,0,FT
+2025/26,2025-10-21,League,Matchday 3,Kairat Almaty,KAZ,Pafos,CYP,0,0,0,0,FT
+2025/26,2025-10-21,League,Matchday 3,Union Saint-Gilloise,BEL,Inter,ITA,0,4,0,2,FT
+2025/26,2025-10-21,League,Matchday 3,Copenhagen,DEN,Dortmund,GER,2,4,1,1,FT
+2025/26,2025-10-21,League,Matchday 3,Leverkusen,GER,PSG,FRA,2,7,1,4,FT
+2025/26,2025-10-21,League,Matchday 3,Villarreal,ESP,Man City,ENG,0,2,0,2,FT
+2025/26,2025-10-21,League,Matchday 3,Arsenal,ENG,Atlético Madrid,ESP,4,0,0,0,FT
+2025/26,2025-10-21,League,Matchday 3,Newcastle,ENG,Benfica,POR,3,0,1,0,FT
+2025/26,2025-10-21,League,Matchday 3,PSV,NED,Napoli,ITA,6,2,2,1,FT
+2025/26,2025-10-22,League,Matchday 3,Galatasaray,TUR,Bodø/Glimt,NOR,3,1,2,0,FT
+2025/26,2025-10-22,League,Matchday 3,Athletic Club,ESP,Qarabağ,AZE,3,1,1,1,FT
+2025/26,2025-10-22,League,Matchday 3,Eintracht Frankfurt,GER,Liverpool,ENG,1,5,1,3,FT
+2025/26,2025-10-22,League,Matchday 3,Atalanta,ITA,Slavia Prague,CZE,0,0,0,0,FT
+2025/26,2025-10-22,League,Matchday 3,Sporting CP,POR,Marseille,FRA,2,1,0,1,FT
+2025/26,2025-10-22,League,Matchday 3,Monaco,MCO,Tottenham,ENG,0,0,0,0,FT
+2025/26,2025-10-22,League,Matchday 3,Bayern Munich,GER,Club Brugge,BEL,4,0,3,0,FT
+2025/26,2025-10-22,League,Matchday 3,Chelsea,ENG,Ajax,NED,5,1,4,1,FT
+2025/26,2025-10-22,League,Matchday 3,Real Madrid,ESP,Juventus,ITA,1,0,0,0,FT
+2025/26,2025-11-04,League,Matchday 4,Slavia Prague,CZE,Arsenal,ENG,0,3,0,1,FT
+2025/26,2025-11-04,League,Matchday 4,Napoli,ITA,Eintracht Frankfurt,GER,0,0,0,0,FT
+2025/26,2025-11-04,League,Matchday 4,Juventus,ITA,Sporting CP,POR,1,1,1,1,FT
+2025/26,2025-11-04,League,Matchday 4,Atlético Madrid,ESP,Union Saint-Gilloise,BEL,3,1,1,0,FT
+2025/26,2025-11-04,League,Matchday 4,Tottenham,ENG,Copenhagen,DEN,4,0,1,0,FT
+2025/26,2025-11-04,League,Matchday 4,Bodø/Glimt,NOR,Monaco,MCO,0,1,0,1,FT
+2025/26,2025-11-04,League,Matchday 4,Olympiacos,GRE,PSV,NED,1,1,1,0,FT
+2025/26,2025-11-04,League,Matchday 4,PSG,FRA,Bayern Munich,GER,1,2,0,2,FT
+2025/26,2025-11-04,League,Matchday 4,Liverpool,ENG,Real Madrid,ESP,1,0,0,0,FT
+2025/26,2025-11-05,League,Matchday 4,Pafos,CYP,Villarreal,ESP,1,0,0,0,FT
+2025/26,2025-11-05,League,Matchday 4,Qarabağ,AZE,Chelsea,ENG,2,2,2,1,FT
+2025/26,2025-11-05,League,Matchday 4,Inter,ITA,Kairat Almaty,KAZ,2,1,1,0,FT
+2025/26,2025-11-05,League,Matchday 4,Man City,ENG,Dortmund,GER,4,1,2,0,FT
+2025/26,2025-11-05,League,Matchday 4,Club Brugge,BEL,Barcelona,ESP,3,3,2,1,FT
+2025/26,2025-11-05,League,Matchday 4,Benfica,POR,Leverkusen,GER,0,1,0,0,FT
+2025/26,2025-11-05,League,Matchday 4,Marseille,FRA,Atalanta,ITA,0,1,0,0,FT
+2025/26,2025-11-05,League,Matchday 4,Ajax,NED,Galatasaray,TUR,0,3,0,0,FT
+2025/26,2025-11-05,League,Matchday 4,Newcastle,ENG,Athletic Club,ESP,2,0,1,0,FT
+2025/26,2025-11-25,League,Matchday 5,Ajax,NED,Benfica,POR,0,2,0,1,FT
+2025/26,2025-11-25,League,Matchday 5,Galatasaray,TUR,Union Saint-Gilloise,BEL,0,1,0,0,FT
+2025/26,2025-11-25,League,Matchday 5,Dortmund,GER,Villarreal,ESP,4,0,1,0,FT
+2025/26,2025-11-25,League,Matchday 5,Man City,ENG,Leverkusen,GER,0,2,0,1,FT
+2025/26,2025-11-25,League,Matchday 5,Bodø/Glimt,NOR,Juventus,ITA,2,3,1,0,FT
+2025/26,2025-11-25,League,Matchday 5,Marseille,FRA,Newcastle,ENG,2,1,0,1,FT
+2025/26,2025-11-25,League,Matchday 5,Slavia Prague,CZE,Athletic Club,ESP,0,0,0,0,FT
+2025/26,2025-11-25,League,Matchday 5,Napoli,ITA,Qarabağ,AZE,2,0,0,0,FT
+2025/26,2025-11-25,League,Matchday 5,Chelsea,ENG,Barcelona,ESP,3,0,1,0,FT
+2025/26,2025-11-26,League,Matchday 5,Pafos,CYP,Monaco,MCO,2,2,1,2,FT
+2025/26,2025-11-26,League,Matchday 5,Copenhagen,DEN,Kairat Almaty,KAZ,3,2,1,0,FT
+2025/26,2025-11-26,League,Matchday 5,Liverpool,ENG,PSV,NED,1,4,1,1,FT
+2025/26,2025-11-26,League,Matchday 5,PSG,FRA,Tottenham,ENG,5,3,1,1,FT
+2025/26,2025-11-26,League,Matchday 5,Eintracht Frankfurt,GER,Atalanta,ITA,0,3,0,0,FT
+2025/26,2025-11-26,League,Matchday 5,Sporting CP,POR,Club Brugge,BEL,3,0,2,0,FT
+2025/26,2025-11-26,League,Matchday 5,Arsenal,ENG,Bayern Munich,GER,3,1,1,1,FT
+2025/26,2025-11-26,League,Matchday 5,Olympiacos,GRE,Real Madrid,ESP,3,4,1,3,FT
+2025/26,2025-11-26,League,Matchday 5,Atlético Madrid,ESP,Inter,ITA,2,1,1,0,FT
+2025/26,2025-12-09,League,Matchday 6,Kairat Almaty,KAZ,Olympiacos,GRE,0,1,0,0,FT
+2025/26,2025-12-09,League,Matchday 6,Bayern Munich,GER,Sporting CP,POR,3,1,0,0,FT
+2025/26,2025-12-09,League,Matchday 6,Barcelona,ESP,Eintracht Frankfurt,GER,2,1,0,1,FT
+2025/26,2025-12-09,League,Matchday 6,PSV,NED,Atlético Madrid,ESP,2,3,1,1,FT
+2025/26,2025-12-09,League,Matchday 6,Union Saint-Gilloise,BEL,Marseille,FRA,2,3,1,2,FT
+2025/26,2025-12-09,League,Matchday 6,Tottenham,ENG,Slavia Prague,CZE,3,0,1,0,FT
+2025/26,2025-12-09,League,Matchday 6,Monaco,MCO,Galatasaray,TUR,1,0,0,0,FT
+2025/26,2025-12-09,League,Matchday 6,Atalanta,ITA,Chelsea,ENG,2,1,0,1,FT
+2025/26,2025-12-09,League,Matchday 6,Inter,ITA,Liverpool,ENG,0,1,0,0,FT
+2025/26,2025-12-10,League,Matchday 6,Villarreal,ESP,Copenhagen,DEN,2,3,0,1,FT
+2025/26,2025-12-10,League,Matchday 6,Qarabağ,AZE,Ajax,NED,2,4,1,1,FT
+2025/26,2025-12-10,League,Matchday 6,Dortmund,GER,Bodø/Glimt,NOR,2,2,1,1,FT
+2025/26,2025-12-10,League,Matchday 6,Athletic Club,ESP,PSG,FRA,0,0,0,0,FT
+2025/26,2025-12-10,League,Matchday 6,Leverkusen,GER,Newcastle,ENG,2,2,1,0,FT
+2025/26,2025-12-10,League,Matchday 6,Club Brugge,BEL,Arsenal,ENG,0,3,0,1,FT
+2025/26,2025-12-10,League,Matchday 6,Benfica,POR,Napoli,ITA,2,0,1,0,FT
+2025/26,2025-12-10,League,Matchday 6,Juventus,ITA,Pafos,CYP,2,0,0,0,FT
+2025/26,2025-12-10,League,Matchday 6,Real Madrid,ESP,Man City,ENG,1,2,1,2,FT
+2025/26,2026-01-20,League,Matchday 7,Kairat Almaty,KAZ,Club Brugge,BEL,1,4,0,2,FT
+2025/26,2026-01-20,League,Matchday 7,Bodø/Glimt,NOR,Man City,ENG,3,1,2,0,FT
+2025/26,2026-01-20,League,Matchday 7,Tottenham,ENG,Dortmund,GER,2,0,2,0,FT
+2025/26,2026-01-20,League,Matchday 7,Sporting CP,POR,PSG,FRA,2,1,0,0,FT
+2025/26,2026-01-20,League,Matchday 7,Olympiacos,GRE,Leverkusen,GER,2,0,2,0,FT
+2025/26,2026-01-20,League,Matchday 7,Villarreal,ESP,Ajax,NED,1,2,0,0,FT
+2025/26,2026-01-20,League,Matchday 7,Copenhagen,DEN,Napoli,ITA,1,1,0,1,FT
+2025/26,2026-01-20,League,Matchday 7,Real Madrid,ESP,Monaco,MCO,6,1,2,0,FT
+2025/26,2026-01-20,League,Matchday 7,Inter,ITA,Arsenal,ENG,1,3,1,2,FT
+2025/26,2026-01-21,League,Matchday 7,Qarabağ,AZE,Eintracht Frankfurt,GER,3,2,1,1,FT
+2025/26,2026-01-21,League,Matchday 7,Galatasaray,TUR,Atlético Madrid,ESP,1,1,1,1,FT
+2025/26,2026-01-21,League,Matchday 7,Marseille,FRA,Liverpool,ENG,0,3,0,1,FT
+2025/26,2026-01-21,League,Matchday 7,Slavia Prague,CZE,Barcelona,ESP,2,4,2,2,FT
+2025/26,2026-01-21,League,Matchday 7,Atalanta,ITA,Athletic Club,ESP,2,3,1,0,FT
+2025/26,2026-01-21,League,Matchday 7,Juventus,ITA,Benfica,POR,2,0,0,0,FT
+2025/26,2026-01-21,League,Matchday 7,Newcastle,ENG,PSV,NED,3,0,2,0,FT
+2025/26,2026-01-21,League,Matchday 7,Bayern Munich,GER,Union Saint-Gilloise,BEL,2,0,0,0,FT
+2025/26,2026-01-21,League,Matchday 7,Chelsea,ENG,Pafos,CYP,1,0,0,0,FT
+2025/26,2026-01-28,League,Matchday 8,Liverpool,ENG,Qarabağ,AZE,6,0,2,0,FT
+2025/26,2026-01-28,League,Matchday 8,Barcelona,ESP,Copenhagen,DEN,4,1,0,1,FT
+2025/26,2026-01-28,League,Matchday 8,Man City,ENG,Galatasaray,TUR,2,0,2,0,FT
+2025/26,2026-01-28,League,Matchday 8,Leverkusen,GER,Villarreal,ESP,3,0,2,0,FT
+2025/26,2026-01-28,League,Matchday 8,Arsenal,ENG,Kairat Almaty,KAZ,3,2,3,1,FT
+2025/26,2026-01-28,League,Matchday 8,Union Saint-Gilloise,BEL,Atalanta,ITA,1,0,0,0,FT
+2025/26,2026-01-28,League,Matchday 8,Club Brugge,BEL,Marseille,FRA,3,0,2,0,FT
+2025/26,2026-01-28,League,Matchday 8,Eintracht Frankfurt,GER,Tottenham,ENG,0,2,0,0,FT
+2025/26,2026-01-28,League,Matchday 8,Monaco,MCO,Juventus,ITA,0,0,0,0,FT
+2025/26,2026-01-28,League,Matchday 8,Atlético Madrid,ESP,Bodø/Glimt,NOR,1,2,1,1,FT
+2025/26,2026-01-28,League,Matchday 8,Athletic Club,ESP,Sporting CP,POR,2,3,2,1,FT
+2025/26,2026-01-28,League,Matchday 8,Ajax,NED,Olympiacos,GRE,1,2,0,0,FT
+2025/26,2026-01-28,League,Matchday 8,PSG,FRA,Newcastle,ENG,1,1,1,1,FT
+2025/26,2026-01-28,League,Matchday 8,Pafos,CYP,Slavia Prague,CZE,4,1,1,1,FT
+2025/26,2026-01-28,League,Matchday 8,PSV,NED,Bayern Munich,GER,1,2,0,0,FT
+2025/26,2026-01-28,League,Matchday 8,Napoli,ITA,Chelsea,ENG,2,3,2,1,FT
+2025/26,2026-01-28,League,Matchday 8,Benfica,POR,Real Madrid,ESP,4,2,2,1,FT
+2025/26,2026-01-28,League,Matchday 8,Dortmund,GER,Inter,ITA,0,2,0,0,FT
+2025/26,2026-02-17,Playoffs,Matchday 1,Galatasaray,TUR,Juventus,ITA,5,2,1,2,FT
+2025/26,2026-02-17,Playoffs,Matchday 1,Benfica,POR,Real Madrid,ESP,0,1,0,0,FT
+2025/26,2026-02-17,Playoffs,Matchday 1,Monaco,MCO,PSG,FRA,2,3,2,2,FT
+2025/26,2026-02-17,Playoffs,Matchday 1,Dortmund,GER,Atalanta,ITA,2,0,2,0,FT
+2025/26,2026-02-18,Playoffs,Matchday 1,Qarabağ,AZE,Newcastle,ENG,1,6,0,5,FT
+2025/26,2026-02-18,Playoffs,Matchday 1,Club Brugge,BEL,Atlético Madrid,ESP,3,3,0,2,FT
+2025/26,2026-02-18,Playoffs,Matchday 1,Olympiacos,GRE,Leverkusen,GER,0,2,0,0,FT
+2025/26,2026-02-18,Playoffs,Matchday 1,Bodø/Glimt,NOR,Inter,ITA,3,1,1,1,FT
+2025/26,2026-02-24,Playoffs,Matchday 2,Atlético Madrid,ESP,Club Brugge,BEL,4,1,1,1,FT
+2025/26,2026-02-24,Playoffs,Matchday 2,Newcastle,ENG,Qarabağ,AZE,3,2,2,0,FT
+2025/26,2026-02-24,Playoffs,Matchday 2,Leverkusen,GER,Olympiacos,GRE,0,0,0,0,FT
+2025/26,2026-02-24,Playoffs,Matchday 2,Inter,ITA,Bodø/Glimt,NOR,1,2,0,0,FT
+2025/26,2026-02-25,Playoffs,Matchday 2,Atalanta,ITA,Dortmund,GER,4,1,2,0,FT
+2025/26,2026-02-25,Playoffs,Matchday 2,Real Madrid,ESP,Benfica,POR,2,1,1,1,FT
+2025/26,2026-02-25,Playoffs,Matchday 2,PSG,FRA,Monaco,MCO,2,2,0,1,FT
+2025/26,2026-02-25,Playoffs,Matchday 2,Juventus,ITA,Galatasaray,TUR,3,2,,,AET
+2025/26,2026-03-10,Finals,Round of 16,Galatasaray,TUR,Liverpool,ENG,1,0,1,0,FT
+2025/26,2026-03-10,Finals,Round of 16,Atalanta,ITA,Bayern Munich,GER,1,6,0,3,FT
+2025/26,2026-03-10,Finals,Round of 16,Newcastle,ENG,Barcelona,ESP,1,1,0,0,FT
+2025/26,2026-03-10,Finals,Round of 16,Atlético Madrid,ESP,Tottenham,ENG,5,2,4,1,FT
+2025/26,2026-03-11,Finals,Round of 16,Leverkusen,GER,Arsenal,ENG,1,1,0,0,FT
+2025/26,2026-03-11,Finals,Round of 16,PSG,FRA,Chelsea,ENG,5,2,2,1,FT
+2025/26,2026-03-11,Finals,Round of 16,Real Madrid,ESP,Man City,ENG,3,0,3,0,FT
+2025/26,2026-03-11,Finals,Round of 16,Bodø/Glimt,NOR,Sporting CP,POR,3,0,2,0,FT
+2025/26,2026-03-17,Finals,Round of 16,Sporting CP,POR,Bodø/Glimt,NOR,5,0,,,AET
+2025/26,2026-03-17,Finals,Round of 16,Chelsea,ENG,PSG,FRA,0,3,0,2,FT
+2025/26,2026-03-17,Finals,Round of 16,Man City,ENG,Real Madrid,ESP,1,2,1,1,FT
+2025/26,2026-03-17,Finals,Round of 16,Arsenal,ENG,Leverkusen,GER,2,0,1,0,FT
+2025/26,2026-03-18,Finals,Round of 16,Barcelona,ESP,Newcastle,ENG,7,2,3,2,FT
+2025/26,2026-03-18,Finals,Round of 16,Liverpool,ENG,Galatasaray,TUR,4,0,1,0,FT
+2025/26,2026-03-18,Finals,Round of 16,Bayern Munich,GER,Atalanta,ITA,4,1,1,0,FT
+2025/26,2026-03-18,Finals,Round of 16,Tottenham,ENG,Atlético Madrid,ESP,3,2,1,0,FT
+2025/26,2026-04-07,Finals,Quarterfinals,Real Madrid,ESP,Bayern Munich,GER,1,2,0,1,FT
+2025/26,2026-04-07,Finals,Quarterfinals,Sporting CP,POR,Arsenal,ENG,0,1,0,0,FT
+2025/26,2026-04-08,Finals,Quarterfinals,PSG,FRA,Liverpool,ENG,2,0,1,0,FT
+2025/26,2026-04-08,Finals,Quarterfinals,Barcelona,ESP,Atlético Madrid,ESP,0,2,0,1,FT
+2025/26,2026-04-14,Finals,Quarterfinals,Liverpool,ENG,PSG,FRA,0,2,0,0,FT
+2025/26,2026-04-14,Finals,Quarterfinals,Atlético Madrid,ESP,Barcelona,ESP,1,2,1,2,FT
+2025/26,2026-04-15,Finals,Quarterfinals,Bayern Munich,GER,Real Madrid,ESP,4,3,2,3,FT
+2025/26,2026-04-15,Finals,Quarterfinals,Arsenal,ENG,Sporting CP,POR,0,0,0,0,FT
+2025/26,2026-04-28,Finals,Semifinals,PSG,FRA,Bayern Munich,GER,5,4,3,2,FT
+2025/26,2026-04-29,Finals,Semifinals,Atlético Madrid,ESP,Arsenal,ENG,1,1,0,1,FT
+2025/26,2026-05-05,Finals,Semifinals,Arsenal,ENG,Atlético Madrid,ESP,1,0,1,0,FT
+2025/26,2026-05-06,Finals,Semifinals,Bayern Munich,GER,PSG,FRA,1,1,0,1,FT
+2025/26,2026-05-30,Finals,Final,PSG,FRA,Arsenal,ENG,1,1,,,PEN 4-3
+2026/27,2026-09-08,League,Matchday 1,AEK Athens,GRE,LASK,AUT,1,0,,,FT
+2026/27,2026-09-08,League,Matchday 1,Club Brugge,BEL,Aston Villa,ENG,2,3,,,FT
+2026/27,2026-09-08,League,Matchday 1,Dortmund,GER,Villarreal,ESP,3,2,,,FT
+2026/27,2026-09-08,League,Matchday 1,Porto,POR,Man City,ENG,0,2,,,FT
+2026/27,2026-09-08,League,Matchday 1,Lille,FRA,Real Betis,ESP,2,3,,,FT
+2026/27,2026-09-08,League,Matchday 1,Real Madrid,ESP,Inter,ITA,2,1,,,FT
+2026/27,2026-09-09,League,Matchday 1,Barcelona,ESP,Feyenoord,NED,5,1,,,FT
+2026/27,2026-09-09,League,Matchday 1,Stuttgart,GER,Viking,NOR,3,1,,,FT
+2026/27,2026-09-09,League,Matchday 1,Liverpool,ENG,Atlético Madrid,ESP,2,1,,,FT
+2026/27,2026-09-09,League,Matchday 1,PSG,FRA,Slovan Bratislava,SVK,6,1,,,FT
+2026/27,2026-09-09,League,Matchday 1,Sporting CP,POR,Galatasaray,TUR,3,1,,,FT
+2026/27,2026-09-09,League,Matchday 1,Napoli,ITA,Arsenal,ENG,0,1,,,FT
+2026/27,2026-09-10,League,Matchday 1,Fenerbahçe,TUR,Roma,ITA,1,1,,,FT
+2026/27,2026-09-10,League,Matchday 1,PSV,NED,Shakhtar Donetsk,UKR,1,1,,,FT
+2026/27,2026-09-10,League,Matchday 1,Como,ITA,RB Leipzig,GER,4,1,,,FT
+2026/27,2026-09-10,League,Matchday 1,Bayern Munich,GER,Bodø/Glimt,NOR,5,0,,,FT
+2026/27,2026-09-10,League,Matchday 1,Man United,ENG,Sabah,AZE,4,0,,,FT
+2026/27,2026-09-10,League,Matchday 1,Slavia Prague,CZE,Lens,FRA,2,3,,,FT
+2026/27,2026-10-13,League,Matchday 2,Lens,FRA,Sporting CP,POR,0,2,,,FT
+2026/27,2026-10-13,League,Matchday 2,Sabah,AZE,Slavia Prague,CZE,2,0,,,FT
+2026/27,2026-10-13,League,Matchday 2,Arsenal,ENG,Lille,FRA,3,0,,,FT
+2026/27,2026-10-13,League,Matchday 2,Atlético Madrid,ESP,Man United,ENG,2,0,,,FT
+2026/27,2026-10-13,League,Matchday 2,Inter,ITA,Club Brugge,BEL,3,4,,,FT
+2026/27,2026-10-13,League,Matchday 2,Galatasaray,TUR,Barcelona,ESP,1,4,,,FT
+2026/27,2026-10-13,League,Matchday 2,RB Leipzig,GER,PSV,NED,1,0,,,FT
+2026/27,2026-10-13,League,Matchday 2,Viking,NOR,Bayern Munich,GER,3,3,,,FT
+2026/27,2026-10-13,League,Matchday 2,Villarreal,ESP,Napoli,ITA,3,1,,,FT
+2026/27,2026-10-14,League,Matchday 2,Feyenoord,NED,Como,ITA,3,2,,,FT
+2026/27,2026-10-14,League,Matchday 2,LASK,AUT,Liverpool,ENG,3,6,,,FT
+2026/27,2026-10-14,League,Matchday 2,Roma,ITA,Real Madrid,ESP,3,4,,,FT
+2026/27,2026-10-14,League,Matchday 2,Aston Villa,ENG,Fenerbahçe,TUR,6,0,,,FT
+2026/27,2026-10-14,League,Matchday 2,Shakhtar Donetsk,UKR,AEK Athens,GRE,3,1,,,FT
+2026/27,2026-10-14,League,Matchday 2,Bodø/Glimt,NOR,Dortmund,GER,1,0,,,FT
+2026/27,2026-10-14,League,Matchday 2,Man City,ENG,PSG,FRA,2,4,,,FT
+2026/27,2026-10-14,League,Matchday 2,Real Betis,ESP,Porto,POR,3,2,,,FT
+2026/27,2026-10-14,League,Matchday 2,Slovan Bratislava,SVK,Stuttgart,GER,0,3,,,FT
+2026/27,2026-10-20,League,Matchday 3,Fenerbahçe,TUR,Slavia Prague,CZE,2,2,,,FT
+2026/27,2026-10-20,League,Matchday 3,Sabah,AZE,Dortmund,GER,1,2,,,FT
+2026/27,2026-10-20,League,Matchday 3,Roma,ITA,Slovan Bratislava,SVK,4,0,,,FT
+2026/27,2026-10-20,League,Matchday 3,Porto,POR,PSV,NED,0,1,,,FT
+2026/27,2026-10-20,League,Matchday 3,Liverpool,ENG,Villarreal,ESP,4,3,,,FT
+2026/27,2026-10-20,League,Matchday 3,Man City,ENG,AEK Athens,GRE,5,1,,,FT
+2026/27,2026-10-20,League,Matchday 3,PSG,FRA,Barcelona,ESP,4,2,,,FT
+2026/27,2026-10-20,League,Matchday 3,Napoli,ITA,Bodø/Glimt,NOR,4,3,,,FT
+2026/27,2026-10-20,League,Matchday 3,Stuttgart,GER,Atlético Madrid,ESP,1,1,,,FT
+2026/27,2026-10-21,League,Matchday 3,Como,ITA,Man United,ENG,4,1,,,FT
+2026/27,2026-10-21,League,Matchday 3,Lille,FRA,Galatasaray,TUR,2,4,,,FT
+2026/27,2026-10-21,League,Matchday 3,Aston Villa,ENG,Viking,NOR,3,1,,,FT
+2026/27,2026-10-21,League,Matchday 3,Club Brugge,BEL,Lens,FRA,3,0,,,FT
+2026/27,2026-10-21,League,Matchday 3,Bayern Munich,GER,Arsenal,ENG,2,2,,,FT
+2026/27,2026-10-21,League,Matchday 3,Inter,ITA,Shakhtar Donetsk,UKR,1,0,,,FT
+2026/27,2026-10-21,League,Matchday 3,Real Madrid,ESP,RB Leipzig,GER,4,1,,,FT
+2026/27,2026-10-21,League,Matchday 3,Real Betis,ESP,Feyenoord,NED,1,0,,,FT
+2026/27,2026-10-21,League,Matchday 3,Sporting CP,POR,LASK,AUT,2,3,,,FT
+2026/27,2026-11-03,League,Matchday 4,Shakhtar Donetsk,UKR,Sporting CP,POR,0,1,,,FT
+2026/27,2026-11-03,League,Matchday 4,Galatasaray,TUR,Stuttgart,GER,2,0,,,FT
+2026/27,2026-11-03,League,Matchday 4,Atlético Madrid,ESP,Bayern Munich,GER,0,2,,,FT
+2026/27,2026-11-03,League,Matchday 4,Barcelona,ESP,Aston Villa,ENG,3,0,,,FT
+2026/27,2026-11-03,League,Matchday 4,Feyenoord,NED,Inter,ITA,0,3,,,FT
+2026/27,2026-11-03,League,Matchday 4,Bodø/Glimt,NOR,Lille,FRA,0,0,,,FT
+2026/27,2026-11-03,League,Matchday 4,LASK,AUT,Slovan Bratislava,SVK,4,0,,,FT
+2026/27,2026-11-03,League,Matchday 4,Man United,ENG,Roma,ITA,3,2,,,FT
+2026/27,2026-11-03,League,Matchday 4,Villarreal,ESP,PSG,FRA,0,6,,,FT
+2026/27,2026-11-04,League,Matchday 4,AEK Athens,GRE,Real Madrid,ESP,2,3,,,FT
+2026/27,2026-11-04,League,Matchday 4,Fenerbahçe,TUR,Liverpool,ENG,3,2,,,FT
+2026/27,2026-11-04,League,Matchday 4,Dortmund,GER,Real Betis,ESP,2,1,,,FT
+2026/27,2026-11-04,League,Matchday 4,Porto,POR,Napoli,ITA,4,1,,,FT
+2026/27,2026-11-04,League,Matchday 4,PSV,NED,Club Brugge,BEL,1,2,,,FT
+2026/27,2026-11-04,League,Matchday 4,RB Leipzig,GER,Man City,ENG,2,3,,,FT
+2026/27,2026-11-04,League,Matchday 4,Lens,FRA,Como,ITA,1,9,,,FT
+2026/27,2026-11-04,League,Matchday 4,Slavia Prague,CZE,Arsenal,ENG,1,2,,,FT
+2026/27,2026-11-04,League,Matchday 4,Viking,NOR,Sabah,AZE,4,1,,,FT
+2026/27,2026-11-24,League,Matchday 5,Bodø/Glimt,NOR,LASK,AUT,1,0,,,FT
+2026/27,2026-11-24,League,Matchday 5,Galatasaray,TUR,Aston Villa,ENG,1,0,,,FT
+2026/27,2026-11-24,League,Matchday 5,Arsenal,ENG,Dortmund,GER,1,1,,,FT
+2026/27,2026-11-24,League,Matchday 5,Como,ITA,AEK Athens,GRE,1,0,,,FT
+2026/27,2026-11-24,League,Matchday 5,Feyenoord,NED,Porto,POR,0,1,,,FT
+2026/27,2026-11-24,League,Matchday 5,Man City,ENG,Napoli,ITA,2,2,,,FT
+2026/27,2026-11-24,League,Matchday 5,RB Leipzig,GER,Lens,FRA,3,1,,,FT
+2026/27,2026-11-24,League,Matchday 5,Real Madrid,ESP,PSV,NED,5,1,,,FT
+2026/27,2026-11-24,League,Matchday 5,Slovan Bratislava,SVK,Real Betis,ESP,0,2,,,FT
+2026/27,2026-11-25,League,Matchday 5,Sabah,AZE,Barcelona,ESP,1,4,,,FT
+2026/27,2026-11-25,League,Matchday 5,Slavia Prague,CZE,Villarreal,ESP,0,1,,,FT
+2026/27,2026-11-25,League,Matchday 5,Atlético Madrid,ESP,Viking,NOR,2,0,,,FT
+2026/27,2026-11-25,League,Matchday 5,Club Brugge,BEL,Liverpool,ENG,0,3,,,FT
+2026/27,2026-11-25,League,Matchday 5,Inter,ITA,Stuttgart,GER,2,0,,,FT
+2026/27,2026-11-25,League,Matchday 5,Shakhtar Donetsk,UKR,Fenerbahçe,TUR,0,1,,,FT
+2026/27,2026-11-25,League,Matchday 5,Lille,FRA,Bayern Munich,GER,2,1,,,FT
+2026/27,2026-11-25,League,Matchday 5,PSG,FRA,Roma,ITA,2,2,,,FT
+2026/27,2026-11-25,League,Matchday 5,Sporting CP,POR,Man United,ENG,2,2,,,FT
+2026/27,2026-12-08,League,Matchday 6,Viking,NOR,Feyenoord,NED,3,2,,,FT
+2026/27,2026-12-08,League,Matchday 6,Villarreal,ESP,Sabah,AZE,4,2,,,FT
+2026/27,2026-12-08,League,Matchday 6,AEK Athens,GRE,Galatasaray,TUR,3,3,,,FT
+2026/27,2026-12-08,League,Matchday 6,Roma,ITA,Sporting CP,POR,0,0,,,FT
+2026/27,2026-12-08,League,Matchday 6,Aston Villa,ENG,PSG,FRA,1,1,,,FT
+2026/27,2026-12-08,League,Matchday 6,Barcelona,ESP,Man City,ENG,2,1,,,FT
+2026/27,2026-12-08,League,Matchday 6,Bayern Munich,GER,Slavia Prague,CZE,3,5,,,FT
+2026/27,2026-12-08,League,Matchday 6,Man United,ENG,RB Leipzig,GER,1,1,,,FT
+2026/27,2026-12-08,League,Matchday 6,Napoli,ITA,Club Brugge,BEL,2,1,,,FT

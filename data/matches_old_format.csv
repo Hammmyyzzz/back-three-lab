@@ -1,0 +1,376 @@
+season,stage,home,home_country,away,away_country,home_goals,away_goals,decided
+2021/22,Group,Man City,ENG,RB Leipzig,GER,6,3,FT
+2021/22,Group,Club Brugge,BEL,PSG,FRA,1,1,FT
+2021/22,Group,PSG,FRA,Man City,ENG,2,0,FT
+2021/22,Group,RB Leipzig,GER,Club Brugge,BEL,1,2,FT
+2021/22,Group,Club Brugge,BEL,Man City,ENG,1,5,FT
+2021/22,Group,PSG,FRA,RB Leipzig,GER,3,2,FT
+2021/22,Group,RB Leipzig,GER,PSG,FRA,2,2,FT
+2021/22,Group,Man City,ENG,Club Brugge,BEL,4,1,FT
+2021/22,Group,Man City,ENG,PSG,FRA,2,1,FT
+2021/22,Group,Club Brugge,BEL,RB Leipzig,GER,0,5,FT
+2021/22,Group,RB Leipzig,GER,Man City,ENG,2,1,FT
+2021/22,Group,PSG,FRA,Club Brugge,BEL,4,1,FT
+2021/22,Group,Atlético Madrid,ESP,Porto,POR,0,0,FT
+2021/22,Group,Liverpool,ENG,Milan,ITA,3,2,FT
+2021/22,Group,Porto,POR,Liverpool,ENG,1,5,FT
+2021/22,Group,Milan,ITA,Atlético Madrid,ESP,1,2,FT
+2021/22,Group,Atlético Madrid,ESP,Liverpool,ENG,2,3,FT
+2021/22,Group,Porto,POR,Milan,ITA,1,0,FT
+2021/22,Group,Milan,ITA,Porto,POR,1,1,FT
+2021/22,Group,Liverpool,ENG,Atlético Madrid,ESP,2,0,FT
+2021/22,Group,Liverpool,ENG,Porto,POR,2,0,FT
+2021/22,Group,Atlético Madrid,ESP,Milan,ITA,0,1,FT
+2021/22,Group,Porto,POR,Atlético Madrid,ESP,1,3,FT
+2021/22,Group,Milan,ITA,Liverpool,ENG,1,2,FT
+2021/22,Group,Beşiktaş,TUR,Dortmund,GER,1,2,FT
+2021/22,Group,Sporting CP,POR,Ajax,NED,1,5,FT
+2021/22,Group,Ajax,NED,Beşiktaş,TUR,2,0,FT
+2021/22,Group,Dortmund,GER,Sporting CP,POR,1,0,FT
+2021/22,Group,Beşiktaş,TUR,Sporting CP,POR,1,4,FT
+2021/22,Group,Ajax,NED,Dortmund,GER,4,0,FT
+2021/22,Group,Dortmund,GER,Ajax,NED,1,3,FT
+2021/22,Group,Sporting CP,POR,Beşiktaş,TUR,4,0,FT
+2021/22,Group,Beşiktaş,TUR,Ajax,NED,1,2,FT
+2021/22,Group,Sporting CP,POR,Dortmund,GER,3,1,FT
+2021/22,Group,Ajax,NED,Sporting CP,POR,4,2,FT
+2021/22,Group,Dortmund,GER,Beşiktaş,TUR,5,0,FT
+2021/22,Group,FC Sheriff,MDA,Shakhtar Donetsk,UKR,2,0,FT
+2021/22,Group,Inter,ITA,Real Madrid,ESP,0,1,FT
+2021/22,Group,Shakhtar Donetsk,UKR,Inter,ITA,0,0,FT
+2021/22,Group,Real Madrid,ESP,FC Sheriff,MDA,1,2,FT
+2021/22,Group,Shakhtar Donetsk,UKR,Real Madrid,ESP,0,5,FT
+2021/22,Group,Inter,ITA,FC Sheriff,MDA,3,1,FT
+2021/22,Group,Real Madrid,ESP,Shakhtar Donetsk,UKR,2,1,FT
+2021/22,Group,FC Sheriff,MDA,Inter,ITA,1,3,FT
+2021/22,Group,Inter,ITA,Shakhtar Donetsk,UKR,2,0,FT
+2021/22,Group,FC Sheriff,MDA,Real Madrid,ESP,0,3,FT
+2021/22,Group,Real Madrid,ESP,Inter,ITA,2,0,FT
+2021/22,Group,Shakhtar Donetsk,UKR,FC Sheriff,MDA,1,1,FT
+2021/22,Group,Barcelona,ESP,Bayern Munich,GER,0,3,FT
+2021/22,Group,Dinamo Kiev,UKR,Benfica,POR,0,0,FT
+2021/22,Group,Benfica,POR,Barcelona,ESP,3,0,FT
+2021/22,Group,Bayern Munich,GER,Dinamo Kiev,UKR,5,0,FT
+2021/22,Group,Barcelona,ESP,Dinamo Kiev,UKR,1,0,FT
+2021/22,Group,Benfica,POR,Bayern Munich,GER,0,4,FT
+2021/22,Group,Bayern Munich,GER,Benfica,POR,5,2,FT
+2021/22,Group,Dinamo Kiev,UKR,Barcelona,ESP,0,1,FT
+2021/22,Group,Dinamo Kiev,UKR,Bayern Munich,GER,1,2,FT
+2021/22,Group,Barcelona,ESP,Benfica,POR,0,0,FT
+2021/22,Group,Bayern Munich,GER,Barcelona,ESP,3,0,FT
+2021/22,Group,Benfica,POR,Dinamo Kiev,UKR,2,0,FT
+2021/22,Group,Young Boys,SUI,Man United,ENG,2,1,FT
+2021/22,Group,Villarreal,ESP,Atalanta,ITA,2,2,FT
+2021/22,Group,Atalanta,ITA,Young Boys,SUI,1,0,FT
+2021/22,Group,Man United,ENG,Villarreal,ESP,2,1,FT
+2021/22,Group,Man United,ENG,Atalanta,ITA,3,2,FT
+2021/22,Group,Young Boys,SUI,Villarreal,ESP,1,4,FT
+2021/22,Group,Atalanta,ITA,Man United,ENG,2,2,FT
+2021/22,Group,Villarreal,ESP,Young Boys,SUI,2,0,FT
+2021/22,Group,Villarreal,ESP,Man United,ENG,0,2,FT
+2021/22,Group,Young Boys,SUI,Atalanta,ITA,3,3,FT
+2021/22,Group,Man United,ENG,Young Boys,SUI,1,1,FT
+2021/22,Group,Atalanta,ITA,Villarreal,ESP,2,3,FT
+2021/22,Group,Sevilla FC,ESP,Salzburg,AUT,1,1,FT
+2021/22,Group,Lille,FRA,VfL Wolfsburg,GER,0,0,FT
+2021/22,Group,Salzburg,AUT,Lille,FRA,2,1,FT
+2021/22,Group,VfL Wolfsburg,GER,Sevilla FC,ESP,1,1,FT
+2021/22,Group,Salzburg,AUT,VfL Wolfsburg,GER,3,1,FT
+2021/22,Group,Lille,FRA,Sevilla FC,ESP,0,0,FT
+2021/22,Group,VfL Wolfsburg,GER,Salzburg,AUT,2,1,FT
+2021/22,Group,Sevilla FC,ESP,Lille,FRA,1,2,FT
+2021/22,Group,Lille,FRA,Salzburg,AUT,1,0,FT
+2021/22,Group,Sevilla FC,ESP,VfL Wolfsburg,GER,2,0,FT
+2021/22,Group,Salzburg,AUT,Sevilla FC,ESP,1,0,FT
+2021/22,Group,VfL Wolfsburg,GER,Lille,FRA,1,3,FT
+2021/22,Group,Chelsea,ENG,Zenit St. Petersburg,RUS,1,0,FT
+2021/22,Group,Malmö FF,SWE,Juventus,ITA,0,3,FT
+2021/22,Group,Zenit St. Petersburg,RUS,Malmö FF,SWE,4,0,FT
+2021/22,Group,Juventus,ITA,Chelsea,ENG,1,0,FT
+2021/22,Group,Zenit St. Petersburg,RUS,Juventus,ITA,0,1,FT
+2021/22,Group,Chelsea,ENG,Malmö FF,SWE,4,0,FT
+2021/22,Group,Malmö FF,SWE,Chelsea,ENG,0,1,FT
+2021/22,Group,Juventus,ITA,Zenit St. Petersburg,RUS,4,2,FT
+2021/22,Group,Chelsea,ENG,Juventus,ITA,4,0,FT
+2021/22,Group,Malmö FF,SWE,Zenit St. Petersburg,RUS,1,1,FT
+2021/22,Group,Zenit St. Petersburg,RUS,Chelsea,ENG,3,3,FT
+2021/22,Group,Juventus,ITA,Malmö FF,SWE,1,0,FT
+2021/22,Round of 16,Sporting CP,POR,Man City,ENG,0,5,FT
+2021/22,Round of 16,PSG,FRA,Real Madrid,ESP,1,0,FT
+2021/22,Round of 16,Salzburg,AUT,Bayern Munich,GER,1,1,FT
+2021/22,Round of 16,Inter,ITA,Liverpool,ENG,0,2,FT
+2021/22,Round of 16,Chelsea,ENG,Lille,FRA,2,0,FT
+2021/22,Round of 16,Villarreal,ESP,Juventus,ITA,1,1,FT
+2021/22,Round of 16,Benfica,POR,Ajax,NED,2,2,FT
+2021/22,Round of 16,Atlético Madrid,ESP,Man United,ENG,1,1,FT
+2021/22,Round of 16,Bayern Munich,GER,Salzburg,AUT,7,1,FT
+2021/22,Round of 16,Liverpool,ENG,Inter,ITA,0,1,FT
+2021/22,Round of 16,Man City,ENG,Sporting CP,POR,0,0,FT
+2021/22,Round of 16,Real Madrid,ESP,PSG,FRA,3,1,FT
+2021/22,Round of 16,Ajax,NED,Benfica,POR,0,1,FT
+2021/22,Round of 16,Man United,ENG,Atlético Madrid,ESP,0,1,FT
+2021/22,Round of 16,Lille,FRA,Chelsea,ENG,1,2,FT
+2021/22,Round of 16,Juventus,ITA,Villarreal,ESP,0,3,FT
+2021/22,Quarter-finals,Man City,ENG,Atlético Madrid,ESP,1,0,FT
+2021/22,Quarter-finals,Benfica,POR,Liverpool,ENG,1,3,FT
+2021/22,Quarter-finals,Chelsea,ENG,Real Madrid,ESP,1,3,FT
+2021/22,Quarter-finals,Villarreal,ESP,Bayern Munich,GER,1,0,FT
+2021/22,Quarter-finals,Real Madrid,ESP,Chelsea,ENG,2,3,AET
+2021/22,Quarter-finals,Bayern Munich,GER,Villarreal,ESP,1,1,FT
+2021/22,Quarter-finals,Atlético Madrid,ESP,Man City,ENG,0,0,FT
+2021/22,Quarter-finals,Liverpool,ENG,Benfica,POR,3,3,FT
+2021/22,Semi-finals,Man City,ENG,Real Madrid,ESP,4,3,FT
+2021/22,Semi-finals,Liverpool,ENG,Villarreal,ESP,2,0,FT
+2021/22,Semi-finals,Villarreal,ESP,Liverpool,ENG,2,3,FT
+2021/22,Semi-finals,Real Madrid,ESP,Man City,ENG,3,1,AET
+2021/22,Final,Liverpool,ENG,Real Madrid,ESP,0,1,FT
+2022/23,Group,Ajax,NED,Rangers FC,SCO,4,0,FT
+2022/23,Group,Napoli,ITA,Liverpool,ENG,4,1,FT
+2022/23,Group,Liverpool,ENG,Ajax,NED,2,1,FT
+2022/23,Group,Rangers FC,SCO,Napoli,ITA,0,3,FT
+2022/23,Group,Ajax,NED,Napoli,ITA,1,6,FT
+2022/23,Group,Liverpool,ENG,Rangers FC,SCO,2,0,FT
+2022/23,Group,Napoli,ITA,Ajax,NED,4,2,FT
+2022/23,Group,Rangers FC,SCO,Liverpool,ENG,1,7,FT
+2022/23,Group,Ajax,NED,Liverpool,ENG,0,3,FT
+2022/23,Group,Napoli,ITA,Rangers FC,SCO,3,0,FT
+2022/23,Group,Rangers FC,SCO,Ajax,NED,1,3,FT
+2022/23,Group,Liverpool,ENG,Napoli,ITA,2,0,FT
+2022/23,Group,Atlético Madrid,ESP,Porto,POR,2,1,FT
+2022/23,Group,Club Brugge,BEL,Leverkusen,GER,1,0,FT
+2022/23,Group,Leverkusen,GER,Atlético Madrid,ESP,2,0,FT
+2022/23,Group,Porto,POR,Club Brugge,BEL,0,4,FT
+2022/23,Group,Club Brugge,BEL,Atlético Madrid,ESP,2,0,FT
+2022/23,Group,Porto,POR,Leverkusen,GER,2,0,FT
+2022/23,Group,Atlético Madrid,ESP,Club Brugge,BEL,0,0,FT
+2022/23,Group,Leverkusen,GER,Porto,POR,0,3,FT
+2022/23,Group,Club Brugge,BEL,Porto,POR,0,4,FT
+2022/23,Group,Atlético Madrid,ESP,Leverkusen,GER,2,2,FT
+2022/23,Group,Porto,POR,Atlético Madrid,ESP,2,1,FT
+2022/23,Group,Leverkusen,GER,Club Brugge,BEL,0,0,FT
+2022/23,Group,Inter,ITA,Bayern Munich,GER,0,2,FT
+2022/23,Group,Barcelona,ESP,Viktoria Plzeň,CZE,5,1,FT
+2022/23,Group,Viktoria Plzeň,CZE,Inter,ITA,0,2,FT
+2022/23,Group,Bayern Munich,GER,Barcelona,ESP,2,0,FT
+2022/23,Group,Bayern Munich,GER,Viktoria Plzeň,CZE,5,0,FT
+2022/23,Group,Inter,ITA,Barcelona,ESP,1,0,FT
+2022/23,Group,Viktoria Plzeň,CZE,Bayern Munich,GER,2,4,FT
+2022/23,Group,Barcelona,ESP,Inter,ITA,3,3,FT
+2022/23,Group,Inter,ITA,Viktoria Plzeň,CZE,4,0,FT
+2022/23,Group,Barcelona,ESP,Bayern Munich,GER,0,3,FT
+2022/23,Group,Bayern Munich,GER,Inter,ITA,2,0,FT
+2022/23,Group,Viktoria Plzeň,CZE,Barcelona,ESP,2,4,FT
+2022/23,Group,Eintracht Frankfurt,GER,Sporting CP,POR,0,3,FT
+2022/23,Group,Tottenham,ENG,Marseille,FRA,2,0,FT
+2022/23,Group,Sporting CP,POR,Tottenham,ENG,2,0,FT
+2022/23,Group,Marseille,FRA,Eintracht Frankfurt,GER,0,1,FT
+2022/23,Group,Marseille,FRA,Sporting CP,POR,4,1,FT
+2022/23,Group,Eintracht Frankfurt,GER,Tottenham,ENG,0,0,FT
+2022/23,Group,Tottenham,ENG,Eintracht Frankfurt,GER,3,2,FT
+2022/23,Group,Sporting CP,POR,Marseille,FRA,0,2,FT
+2022/23,Group,Eintracht Frankfurt,GER,Marseille,FRA,2,1,FT
+2022/23,Group,Tottenham,ENG,Sporting CP,POR,1,1,FT
+2022/23,Group,Sporting CP,POR,Eintracht Frankfurt,GER,1,2,FT
+2022/23,Group,Marseille,FRA,Tottenham,ENG,1,2,FT
+2022/23,Group,Dinamo Zagreb,CRO,Chelsea,ENG,1,0,FT
+2022/23,Group,Salzburg,AUT,Milan,ITA,1,1,FT
+2022/23,Group,Milan,ITA,Dinamo Zagreb,CRO,3,1,FT
+2022/23,Group,Chelsea,ENG,Salzburg,AUT,1,1,FT
+2022/23,Group,Salzburg,AUT,Dinamo Zagreb,CRO,1,0,FT
+2022/23,Group,Chelsea,ENG,Milan,ITA,3,0,FT
+2022/23,Group,Milan,ITA,Chelsea,ENG,0,2,FT
+2022/23,Group,Dinamo Zagreb,CRO,Salzburg,AUT,1,1,FT
+2022/23,Group,Salzburg,AUT,Chelsea,ENG,1,2,FT
+2022/23,Group,Dinamo Zagreb,CRO,Milan,ITA,0,4,FT
+2022/23,Group,Milan,ITA,Salzburg,AUT,4,0,FT
+2022/23,Group,Chelsea,ENG,Dinamo Zagreb,CRO,2,1,FT
+2022/23,Group,Celtic,SCO,Real Madrid,ESP,0,3,FT
+2022/23,Group,RB Leipzig,GER,Shakhtar Donetsk,UKR,1,4,FT
+2022/23,Group,Shakhtar Donetsk,UKR,Celtic,SCO,1,1,FT
+2022/23,Group,Real Madrid,ESP,RB Leipzig,GER,2,0,FT
+2022/23,Group,RB Leipzig,GER,Celtic,SCO,3,1,FT
+2022/23,Group,Real Madrid,ESP,Shakhtar Donetsk,UKR,2,1,FT
+2022/23,Group,Celtic,SCO,RB Leipzig,GER,0,2,FT
+2022/23,Group,Shakhtar Donetsk,UKR,Real Madrid,ESP,1,1,FT
+2022/23,Group,Celtic,SCO,Shakhtar Donetsk,UKR,1,1,FT
+2022/23,Group,RB Leipzig,GER,Real Madrid,ESP,3,2,FT
+2022/23,Group,Real Madrid,ESP,Celtic,SCO,5,1,FT
+2022/23,Group,Shakhtar Donetsk,UKR,RB Leipzig,GER,0,4,FT
+2022/23,Group,Dortmund,GER,Copenhagen,DEN,3,0,FT
+2022/23,Group,Sevilla FC,ESP,Man City,ENG,0,4,FT
+2022/23,Group,Man City,ENG,Dortmund,GER,2,1,FT
+2022/23,Group,Copenhagen,DEN,Sevilla FC,ESP,0,0,FT
+2022/23,Group,Sevilla FC,ESP,Dortmund,GER,1,4,FT
+2022/23,Group,Man City,ENG,Copenhagen,DEN,5,0,FT
+2022/23,Group,Copenhagen,DEN,Man City,ENG,0,0,FT
+2022/23,Group,Dortmund,GER,Sevilla FC,ESP,1,1,FT
+2022/23,Group,Sevilla FC,ESP,Copenhagen,DEN,3,0,FT
+2022/23,Group,Dortmund,GER,Man City,ENG,0,0,FT
+2022/23,Group,Copenhagen,DEN,Dortmund,GER,1,1,FT
+2022/23,Group,Man City,ENG,Sevilla FC,ESP,3,1,FT
+2022/23,Group,PSG,FRA,Juventus,ITA,2,1,FT
+2022/23,Group,Benfica,POR,Maccabi Haifa,ISR,2,0,FT
+2022/23,Group,Juventus,ITA,Benfica,POR,1,2,FT
+2022/23,Group,Maccabi Haifa,ISR,PSG,FRA,1,3,FT
+2022/23,Group,Juventus,ITA,Maccabi Haifa,ISR,3,1,FT
+2022/23,Group,Benfica,POR,PSG,FRA,1,1,FT
+2022/23,Group,Maccabi Haifa,ISR,Juventus,ITA,2,0,FT
+2022/23,Group,PSG,FRA,Benfica,POR,1,1,FT
+2022/23,Group,Benfica,POR,Juventus,ITA,4,3,FT
+2022/23,Group,PSG,FRA,Maccabi Haifa,ISR,7,2,FT
+2022/23,Group,Juventus,ITA,PSG,FRA,1,2,FT
+2022/23,Group,Maccabi Haifa,ISR,Benfica,POR,1,6,FT
+2022/23,Round of 16,Milan,ITA,Tottenham,ENG,1,0,FT
+2022/23,Round of 16,PSG,FRA,Bayern Munich,GER,0,1,FT
+2022/23,Round of 16,Club Brugge,BEL,Benfica,POR,0,2,FT
+2022/23,Round of 16,Dortmund,GER,Chelsea,ENG,1,0,FT
+2022/23,Round of 16,Liverpool,ENG,Real Madrid,ESP,2,5,FT
+2022/23,Round of 16,Eintracht Frankfurt,GER,Napoli,ITA,0,2,FT
+2022/23,Round of 16,RB Leipzig,GER,Man City,ENG,1,1,FT
+2022/23,Round of 16,Inter,ITA,Porto,POR,1,0,FT
+2022/23,Round of 16,Benfica,POR,Club Brugge,BEL,5,1,FT
+2022/23,Round of 16,Chelsea,ENG,Dortmund,GER,2,0,FT
+2022/23,Round of 16,Bayern Munich,GER,PSG,FRA,2,0,FT
+2022/23,Round of 16,Tottenham,ENG,Milan,ITA,0,0,FT
+2022/23,Round of 16,Man City,ENG,RB Leipzig,GER,7,0,FT
+2022/23,Round of 16,Porto,POR,Inter,ITA,0,0,FT
+2022/23,Round of 16,Real Madrid,ESP,Liverpool,ENG,1,0,FT
+2022/23,Round of 16,Napoli,ITA,Eintracht Frankfurt,GER,3,0,FT
+2022/23,Quarter-finals,Benfica,POR,Inter,ITA,0,2,FT
+2022/23,Quarter-finals,Man City,ENG,Bayern Munich,GER,3,0,FT
+2022/23,Quarter-finals,Real Madrid,ESP,Chelsea,ENG,2,0,FT
+2022/23,Quarter-finals,Milan,ITA,Napoli,ITA,1,0,FT
+2022/23,Quarter-finals,Chelsea,ENG,Real Madrid,ESP,0,2,FT
+2022/23,Quarter-finals,Napoli,ITA,Milan,ITA,1,1,FT
+2022/23,Quarter-finals,Inter,ITA,Benfica,POR,3,3,FT
+2022/23,Quarter-finals,Bayern Munich,GER,Man City,ENG,1,1,FT
+2022/23,Semi-finals,Real Madrid,ESP,Man City,ENG,1,1,FT
+2022/23,Semi-finals,Milan,ITA,Inter,ITA,0,2,FT
+2022/23,Semi-finals,Inter,ITA,Milan,ITA,1,0,FT
+2022/23,Semi-finals,Man City,ENG,Real Madrid,ESP,4,0,FT
+2022/23,Final,Man City,ENG,Inter,ITA,1,0,FT
+2023/24,Group,Milan,ITA,Newcastle,ENG,0,0,FT
+2023/24,Group,Young Boys,SUI,RB Leipzig,GER,1,3,FT
+2023/24,Group,SS Lazio,ITA,Atlético Madrid,ESP,1,1,FT
+2023/24,Group,Feyenoord,NED,Celtic,SCO,2,0,FT
+2023/24,Group,PSG,FRA,Dortmund,GER,2,0,FT
+2023/24,Group,Man City,ENG,Red Star Belgrade,SRB,3,1,FT
+2023/24,Group,Barcelona,ESP,Royal Antwerp FC,BEL,5,0,FT
+2023/24,Group,Shakhtar Donetsk,UKR,Porto,POR,1,3,FT
+2023/24,Group,Real Madrid,ESP,1. FC Union Berlin,GER,1,0,FT
+2023/24,Group,Galatasaray,TUR,Copenhagen,DEN,2,2,FT
+2023/24,Group,Sevilla FC,ESP,Lens,FRA,1,1,FT
+2023/24,Group,Sporting Clube de Braga,POR,Napoli,ITA,1,2,FT
+2023/24,Group,Real Sociedad de Fútbol,ESP,Inter,ITA,1,1,FT
+2023/24,Group,Benfica,POR,Salzburg,AUT,0,2,FT
+2023/24,Group,Bayern Munich,GER,Man United,ENG,4,3,FT
+2023/24,Group,Arsenal,ENG,PSV,NED,4,0,FT
+2023/24,Group,1. FC Union Berlin,GER,Sporting Clube de Braga,POR,2,3,FT
+2023/24,Group,Salzburg,AUT,Real Sociedad de Fútbol,ESP,0,2,FT
+2023/24,Group,Napoli,ITA,Real Madrid,ESP,2,3,FT
+2023/24,Group,Inter,ITA,Benfica,POR,1,0,FT
+2023/24,Group,Copenhagen,DEN,Bayern Munich,GER,1,2,FT
+2023/24,Group,Man United,ENG,Galatasaray,TUR,2,3,FT
+2023/24,Group,Lens,FRA,Arsenal,ENG,2,1,FT
+2023/24,Group,PSV,NED,Sevilla FC,ESP,2,2,FT
+2023/24,Group,Atlético Madrid,ESP,Feyenoord,NED,3,2,FT
+2023/24,Group,Royal Antwerp FC,BEL,Shakhtar Donetsk,UKR,2,3,FT
+2023/24,Group,Celtic,SCO,SS Lazio,ITA,1,2,FT
+2023/24,Group,Dortmund,GER,Milan,ITA,0,0,FT
+2023/24,Group,Newcastle,ENG,PSG,FRA,4,1,FT
+2023/24,Group,Red Star Belgrade,SRB,Young Boys,SUI,2,2,FT
+2023/24,Group,RB Leipzig,GER,Man City,ENG,1,3,FT
+2023/24,Group,Porto,POR,Barcelona,ESP,0,1,FT
+2023/24,Group,Inter,ITA,Salzburg,AUT,2,1,FT
+2023/24,Group,Galatasaray,TUR,Bayern Munich,GER,1,3,FT
+2023/24,Group,1. FC Union Berlin,GER,Napoli,ITA,0,1,FT
+2023/24,Group,Sporting Clube de Braga,POR,Real Madrid,ESP,1,2,FT
+2023/24,Group,Benfica,POR,Real Sociedad de Fútbol,ESP,0,1,FT
+2023/24,Group,Man United,ENG,Copenhagen,DEN,1,0,FT
+2023/24,Group,Sevilla FC,ESP,Arsenal,ENG,1,2,FT
+2023/24,Group,Lens,FRA,PSV,NED,1,1,FT
+2023/24,Group,Feyenoord,NED,SS Lazio,ITA,3,1,FT
+2023/24,Group,Barcelona,ESP,Shakhtar Donetsk,UKR,2,1,FT
+2023/24,Group,Celtic,SCO,Atlético Madrid,ESP,2,2,FT
+2023/24,Group,PSG,FRA,Milan,ITA,3,0,FT
+2023/24,Group,Newcastle,ENG,Dortmund,GER,0,1,FT
+2023/24,Group,Young Boys,SUI,Man City,ENG,1,3,FT
+2023/24,Group,RB Leipzig,GER,Red Star Belgrade,SRB,3,1,FT
+2023/24,Group,Royal Antwerp FC,BEL,Porto,POR,1,4,FT
+2023/24,Group,Dortmund,GER,Newcastle,ENG,2,0,FT
+2023/24,Group,Shakhtar Donetsk,UKR,Barcelona,ESP,1,0,FT
+2023/24,Group,Atlético Madrid,ESP,Celtic,SCO,6,0,FT
+2023/24,Group,SS Lazio,ITA,Feyenoord,NED,1,0,FT
+2023/24,Group,Milan,ITA,PSG,FRA,2,1,FT
+2023/24,Group,Man City,ENG,Young Boys,SUI,3,0,FT
+2023/24,Group,Red Star Belgrade,SRB,RB Leipzig,GER,1,2,FT
+2023/24,Group,Porto,POR,Royal Antwerp FC,BEL,2,0,FT
+2023/24,Group,Napoli,ITA,1. FC Union Berlin,GER,1,1,FT
+2023/24,Group,Real Sociedad de Fútbol,ESP,Benfica,POR,3,1,FT
+2023/24,Group,Real Madrid,ESP,Sporting Clube de Braga,POR,3,0,FT
+2023/24,Group,Salzburg,AUT,Inter,ITA,0,1,FT
+2023/24,Group,Bayern Munich,GER,Galatasaray,TUR,2,1,FT
+2023/24,Group,Copenhagen,DEN,Man United,ENG,4,3,FT
+2023/24,Group,Arsenal,ENG,Sevilla FC,ESP,2,0,FT
+2023/24,Group,PSV,NED,Lens,FRA,1,0,FT
+2023/24,Group,SS Lazio,ITA,Celtic,SCO,2,0,FT
+2023/24,Group,Shakhtar Donetsk,UKR,Royal Antwerp FC,BEL,1,0,FT
+2023/24,Group,Feyenoord,NED,Atlético Madrid,ESP,1,3,FT
+2023/24,Group,Milan,ITA,Dortmund,GER,1,3,FT
+2023/24,Group,PSG,FRA,Newcastle,ENG,1,1,FT
+2023/24,Group,Young Boys,SUI,Red Star Belgrade,SRB,2,0,FT
+2023/24,Group,Man City,ENG,RB Leipzig,GER,3,2,FT
+2023/24,Group,Barcelona,ESP,Porto,POR,2,1,FT
+2023/24,Group,Galatasaray,TUR,Man United,ENG,3,3,FT
+2023/24,Group,Sevilla FC,ESP,PSV,NED,2,3,FT
+2023/24,Group,Sporting Clube de Braga,POR,1. FC Union Berlin,GER,1,1,FT
+2023/24,Group,Real Madrid,ESP,Napoli,ITA,4,2,FT
+2023/24,Group,Benfica,POR,Inter,ITA,3,3,FT
+2023/24,Group,Real Sociedad de Fútbol,ESP,Salzburg,AUT,0,0,FT
+2023/24,Group,Bayern Munich,GER,Copenhagen,DEN,0,0,FT
+2023/24,Group,Arsenal,ENG,Lens,FRA,6,0,FT
+2023/24,Group,PSV,NED,Arsenal,ENG,1,1,FT
+2023/24,Group,Lens,FRA,Sevilla FC,ESP,2,1,FT
+2023/24,Group,1. FC Union Berlin,GER,Real Madrid,ESP,2,3,FT
+2023/24,Group,Napoli,ITA,Sporting Clube de Braga,POR,2,0,FT
+2023/24,Group,Inter,ITA,Real Sociedad de Fútbol,ESP,0,0,FT
+2023/24,Group,Salzburg,AUT,Benfica,POR,1,3,FT
+2023/24,Group,Man United,ENG,Bayern Munich,GER,0,1,FT
+2023/24,Group,Copenhagen,DEN,Galatasaray,TUR,1,0,FT
+2023/24,Group,RB Leipzig,GER,Young Boys,SUI,2,1,FT
+2023/24,Group,Red Star Belgrade,SRB,Man City,ENG,2,3,FT
+2023/24,Group,Atlético Madrid,ESP,SS Lazio,ITA,2,0,FT
+2023/24,Group,Celtic,SCO,Feyenoord,NED,2,1,FT
+2023/24,Group,Newcastle,ENG,Milan,ITA,1,2,FT
+2023/24,Group,Dortmund,GER,PSG,FRA,1,1,FT
+2023/24,Group,Royal Antwerp FC,BEL,Barcelona,ESP,3,2,FT
+2023/24,Group,Porto,POR,Shakhtar Donetsk,UKR,5,3,FT
+2023/24,Round of 16,Copenhagen,DEN,Man City,ENG,1,3,FT
+2023/24,Round of 16,RB Leipzig,GER,Real Madrid,ESP,0,1,FT
+2023/24,Round of 16,PSG,FRA,Real Sociedad de Fútbol,ESP,2,0,FT
+2023/24,Round of 16,SS Lazio,ITA,Bayern Munich,GER,1,0,FT
+2023/24,Round of 16,Inter,ITA,Atlético Madrid,ESP,1,0,FT
+2023/24,Round of 16,PSV,NED,Dortmund,GER,1,1,FT
+2023/24,Round of 16,Porto,POR,Arsenal,ENG,1,0,FT
+2023/24,Round of 16,Napoli,ITA,Barcelona,ESP,1,1,FT
+2023/24,Round of 16,Real Sociedad de Fútbol,ESP,PSG,FRA,1,2,FT
+2023/24,Round of 16,Bayern Munich,GER,SS Lazio,ITA,3,0,FT
+2023/24,Round of 16,Man City,ENG,Copenhagen,DEN,3,1,FT
+2023/24,Round of 16,Real Madrid,ESP,RB Leipzig,GER,1,1,FT
+2023/24,Round of 16,Arsenal,ENG,Porto,POR,1,0,PEN 4-2
+2023/24,Round of 16,Barcelona,ESP,Napoli,ITA,3,1,FT
+2023/24,Round of 16,Atlético Madrid,ESP,Inter,ITA,2,1,PEN 3-2
+2023/24,Round of 16,Dortmund,GER,PSV,NED,2,0,FT
+2023/24,Quarter-finals,Arsenal,ENG,Bayern Munich,GER,2,2,FT
+2023/24,Quarter-finals,Real Madrid,ESP,Man City,ENG,3,3,FT
+2023/24,Quarter-finals,Atlético Madrid,ESP,Dortmund,GER,2,1,FT
+2023/24,Quarter-finals,PSG,FRA,Barcelona,ESP,2,3,FT
+2023/24,Quarter-finals,Dortmund,GER,Atlético Madrid,ESP,4,2,FT
+2023/24,Quarter-finals,Barcelona,ESP,PSG,FRA,1,4,FT
+2023/24,Quarter-finals,Bayern Munich,GER,Arsenal,ENG,1,0,FT
+2023/24,Quarter-finals,Man City,ENG,Real Madrid,ESP,1,1,PEN 3-4
+2023/24,Semi-finals,Bayern Munich,GER,Real Madrid,ESP,2,2,FT
+2023/24,Semi-finals,Dortmund,GER,PSG,FRA,1,0,FT
+2023/24,Semi-finals,PSG,FRA,Dortmund,GER,0,1,FT
+2023/24,Semi-finals,Real Madrid,ESP,Bayern Munich,GER,2,1,FT
+2023/24,Final,Dortmund,GER,Real Madrid,ESP,0,2,FT

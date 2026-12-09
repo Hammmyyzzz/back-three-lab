@@ -1,0 +1,55 @@
+matchday,date,home,hg,ag,away
+1,2026-09-08,AEK Athens,1,0,LASK
+1,2026-09-08,Club Brugge,2,3,Aston Villa
+1,2026-09-08,Borussia Dortmund,3,2,Villarreal
+1,2026-09-08,Porto,0,2,Manchester City
+1,2026-09-08,Lille,2,3,Real Betis
+1,2026-09-08,Real Madrid,2,1,Inter Milan
+1,2026-09-09,Barcelona,5,1,Feyenoord
+1,2026-09-09,VfB Stuttgart,3,1,Viking
+1,2026-09-09,Liverpool,2,1,Atlético Madrid
+1,2026-09-09,Paris Saint-Germain,6,1,Slovan Bratislava
+1,2026-09-09,Sporting CP,3,1,Galatasaray
+1,2026-09-09,Napoli,0,1,Arsenal
+1,2026-09-10,Fenerbahçe,1,1,Roma
+1,2026-09-10,PSV Eindhoven,1,1,Shakhtar Donetsk
+1,2026-09-10,Como,4,1,RB Leipzig
+1,2026-09-10,Bayern Munich,5,0,Bodø/Glimt
+1,2026-09-10,Manchester United,4,0,Sabah
+1,2026-09-10,Slavia Prague,2,3,Lens
+2,2026-10-13,Lens,0,2,Sporting CP
+2,2026-10-13,Sabah,2,0,Slavia Prague
+2,2026-10-13,Arsenal,3,0,Lille
+2,2026-10-13,Atlético Madrid,2,0,Manchester United
+2,2026-10-13,Inter Milan,3,4,Club Brugge
+2,2026-10-13,Galatasaray,1,4,Barcelona
+2,2026-10-13,RB Leipzig,1,0,PSV Eindhoven
+2,2026-10-13,Viking,3,3,Bayern Munich
+2,2026-10-13,Villarreal,3,1,Napoli
+2,2026-10-14,Feyenoord,3,2,Como
+2,2026-10-14,LASK,3,6,Liverpool
+2,2026-10-14,Roma,3,4,Real Madrid
+2,2026-10-14,Aston Villa,6,0,Fenerbahçe
+2,2026-10-14,Shakhtar Donetsk,3,1,AEK Athens
+2,2026-10-14,Bodø/Glimt,1,0,Borussia Dortmund
+2,2026-10-14,Manchester City,2,4,Paris Saint-Germain
+2,2026-10-14,Real Betis,3,2,Porto
+2,2026-10-14,Slovan Bratislava,0,3,VfB Stuttgart
+3,2026-10-20,Fenerbahçe,2,2,Slavia Prague
+3,2026-10-20,Sabah,1,2,Borussia Dortmund
+3,2026-10-20,Roma,4,0,Slovan Bratislava
+3,2026-10-20,Porto,0,1,PSV Eindhoven
+3,2026-10-20,Liverpool,4,3,Villarreal
+3,2026-10-20,Manchester City,5,1,AEK Athens
+3,2026-10-20,Paris Saint-Germain,4,2,Barcelona
+3,2026-10-20,Napoli,4,3,Bodø/Glimt
+3,2026-10-20,VfB Stuttgart,1,1,Atlético Madrid
+3,2026-10-21,Como,4,1,Manchester United
+3,2026-10-21,Lille,2,4,Galatasaray
+3,2026-10-21,Aston Villa,3,1,Viking
+3,2026-10-21,Club Brugge,3,0,Lens
+3,2026-10-21,Bayern Munich,2,2,Arsenal
+3,2026-10-21,Inter Milan,1,0,Shakhtar Donetsk
+3,2026-10-21,Real Madrid,4,1,RB Leipzig
+3,2026-10-21,Real Betis,1,0,Feyenoord
+3,2026-10-21,Sporting CP,2,3,LASK

@@ -1,0 +1,88 @@
+// Types for data/app_data.json, produced by pipeline/analyze.py and simulate.py.
+// Keep these in sync with the Python output: if a field changes there, change it here
+// and the compiler will show every component that needs updating.
+
+export type Season = "2024/25" | "2025/26" | "2026/27";
+export type Stage =
+  | "League phase" | "Knockout play-offs" | "Round of 16"
+  | "Quarter-finals" | "Semi-finals" | "Final" | "Winners" | "In progress";
+
+export interface Match {
+  season: Season;
+  date: string;            // YYYY-MM-DD
+  stage: Exclude<Stage, "Winners" | "In progress">;
+  round: string;           // "Matchday 3" in the league phase
+  home: string;
+  away: string;
+  hg: number;
+  ag: number;
+  ht: string;              // half-time score, "" after extra time
+  decided: string;         // "FT", "AET" or "PEN 4-3"
+  p_home_win: number;      // logistic model, pre-match
+  upset: boolean;
+  highlights: string;
+}
+
+export interface TeamSeason {
+  season: Season;
+  team: string;
+  country: string;
+  played: number; won: number; drawn: number; lost: number;
+  gf: number; ga: number; gd: number;
+  gf_pg: number; ga_pg: number;
+  clean_sheets: number; failed_to_score: number; comebacks: number;
+  win_pct: number;
+  league_pts: number; league_rank: number;
+  league_gf: number; league_ga: number; league_gd: number;
+  reached: Stage;
+  elo_end: number;
+  pts_expected: number; pts_vs_expected: number;
+  sos: number; sos_rank: number;
+  performance_index: number;
+}
+
+export type Position = "Forward" | "Midfielder" | "Defender";
+
+export interface Player2425 {
+  player: string; club: string; position: Position;
+  apps: number; goals: number; penalties: number; assists: number;
+}
+export interface Player2526 {
+  player: string; club: string; position: Position;
+  matches: number; goals: number | null; assists: number | null;
+}
+
+export interface SimTeam {
+  team: string; rating: number;
+  p_top8: number; p_playoff: number; p_out: number; p_first: number;
+  mean_pts: number; rank_median: number;
+  actual_rank: number; actual_pts: number; p_as_good: number;
+}
+export interface Simulation {
+  season: Season; mode: "luck" | "preseason" | "live"; sims: number; teams: SimTeam[];
+}
+
+/** Goals model from pipeline/predictor.py (walk-forward tested). */
+export interface PredictorTeam { att: number; def: number; elo: number; country: number }
+export interface Predictor {
+  model: string; features: string[]; rho: number; intercept: number;
+  coef: { home: number; elo?: number; country?: number };
+  teams: Record<string, PredictorTeam>;
+}
+
+export interface PoissonModel {
+  intercept: number; coef_diff_per_100: number; coef_home: number;
+  test_accuracy_3way: number; baseline_3way: number;
+}
+
+export interface AppData {
+  generated: string;
+  seasons: Record<Season, { matches: number; goals: number; goals_per_match: number; champion: string | null; final: string | null; last_date: string }>;
+  teams: TeamSeason[];
+  matches: Match[];
+  players: { "2024/25": Player2425[]; "2025/26": Player2526[] };
+  current_elo: Record<string, number>;
+  predictor: Predictor;
+  simulation: Record<string, Simulation>;
+  models: { poisson: PoissonModel; logistic: { test_accuracy: number; baseline_accuracy: number } };
+}

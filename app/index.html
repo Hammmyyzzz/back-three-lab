@@ -1,0 +1,754 @@
+<meta charset="utf-8">
+<title>Back Three Lab</title>
+<meta name="claude:search" content="Back Three Lab is an interactive Champions League statistics explorer covering every match since the 36-team league format began in 2024/25. Browse all-three-season team and player leaderboards, who gains most from the new format compared with the old one, live 10,000-run league simulations, league-by-league comparisons, a match predictor, player scoring and assist charts by position, a searchable match log with highlight links, and Elo and regression models that rate teams and predict results. It looks like the stats pages of a sports newspaper.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a sports desk stats page, dense and exact
+   IDEA the stats spread of a newspaper sports section on matchday
+   PICTURE the Elo rating race of every club across 378 matches, champion line in blue
+   COLOUR white ground, near-black ink, royal blue lead, coral for upsets, grass green for wins
+   TYPE Barlow Condensed (scoreboard lettering) + Inter
+   LAYOUT title and key figures across the top, full-width rating race beneath; tabs below; phone stacks title, chart, figures */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1117);--ink:light-dark(#111418,#eef1f6);--mute:light-dark(#5b6470,#9aa4b2);--rule:light-dark(#e3e6eb,#262c36);--panel:light-dark(#f4f6f9,#161b23);--blue:light-dark(#1d3fc4,#6f8cff);--coral:light-dark(#d9442b,#ff7a5c);--green:light-dark(#127a46,#45c47f);--faint:light-dark(#cfd5de,#323a47)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Impact,sans-serif;letter-spacing:-.01em;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800;max-width:22ch}
+h2{font-size:clamp(26px,3vw,34px);font-weight:700;margin-bottom:6px}
+h3{font-size:22px;font-weight:700}
+p{margin:.4em 0}
+.lede{color:var(--mute);max-width:68ch;margin-top:10px}
+.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px 18px;border-top:2px solid var(--ink);padding-top:12px}
+.fg .num{font-size:clamp(30px,3.4vw,40px);font-weight:700;white-space:nowrap}
+.fg small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.fig{position:relative;min-height:400px;margin-top:22px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.cap{color:var(--mute);font-size:13px;margin-top:8px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-block:1px solid var(--rule)}
+nav .in{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+nav a{flex:none;font:700 19px "Barlow Condensed",sans-serif;color:var(--mute);text-decoration:none;padding:12px 12px 10px;border-bottom:3px solid transparent;white-space:nowrap}
+nav a[aria-current=page]{color:var(--ink);border-color:var(--blue)}
+nav a:hover{color:var(--ink)}
+.brand{flex:none;font:800 19px "Barlow Condensed",sans-serif;color:var(--blue);padding:12px 14px 10px 0;margin-right:6px;border-right:1px solid var(--rule);white-space:nowrap}
+.kicker{font:700 18px "Barlow Condensed",sans-serif;color:var(--blue);margin:0 0 6px}
+tr.click{cursor:pointer}
+tr.sel td{background:color-mix(in srgb,var(--blue) 10%,transparent)}
+.detail{border:1px solid var(--rule);border-radius:12px;padding:18px;margin:0 0 20px}
+.detail .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:baseline}
+.close{font:600 14px Inter,sans-serif;background:none;border:1px solid var(--rule);color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;min-height:40px}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin:12px 0}
+.split div{background:var(--panel);border-radius:8px;padding:10px 12px}
+.split b{display:block;font:700 24px "Barlow Condensed",sans-serif}
+.split small{color:var(--mute);font-size:13px}
+.form{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.form span{width:26px;height:26px;border-radius:5px;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff}
+.form .W{background:var(--green)}.form .D{background:var(--mute)}.form .L{background:var(--coral)}
+.pred{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:32px;align-items:start}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+.pick label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.pick select{width:100%}
+.vs{font:800 22px "Barlow Condensed",sans-serif;color:var(--mute);padding-bottom:8px}
+.wdl{display:flex;height:56px;border-radius:8px;overflow:hidden;margin:16px 0 8px}
+.wdl div{display:grid;place-items:center;color:#fff;font:700 20px "Barlow Condensed",sans-serif;min-width:0;white-space:nowrap;overflow:hidden}
+.wdl .ph{background:var(--blue)}.wdl .pd{background:var(--mute)}.wdl .pa{background:var(--coral)}
+.leg{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:2.4em repeat(6,minmax(0,1fr));gap:3px;font-size:12px;margin-top:8px}
+.grid div{aspect-ratio:1.6;display:grid;place-items:center;border-radius:3px;font-variant-numeric:tabular-nums}
+.grid .ax{color:var(--mute);font-weight:600}
+.sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.sr{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.2em 7em;gap:10px;align-items:center;font-size:14px;padding:5px 0;border-bottom:1px solid var(--rule)}
+.sr .bar{display:flex;height:16px;border-radius:3px;overflow:hidden}
+.sr .bar i:nth-child(1){background:var(--blue)}.sr .bar i:nth-child(2){background:var(--faint)}.sr .bar i:nth-child(3){background:var(--coral)}
+.sr .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.sr .act{font-size:12px;color:var(--mute);white-space:nowrap}
+.sr .act b{color:var(--ink)}
+.sr .act .hot{color:var(--green)}.sr .act .cold{color:var(--coral)}
+.era{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:12px;margin-top:16px}
+.era div{border-top:2px solid var(--ink);padding-top:8px}
+.era b{font:700 30px "Barlow Condensed",sans-serif}
+.era small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.db{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.2em;gap:10px;align-items:center;font-size:14px;padding:5px 0;border-bottom:1px solid var(--rule)}
+.db .track{position:relative;height:18px}
+.db .track i{position:absolute;top:8px;height:2px;background:var(--faint)}
+.db .track b{position:absolute;top:3px;width:12px;height:12px;border-radius:50%;margin-left:-6px}
+.db .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up2{color:var(--green)}.dn2{color:var(--coral)}
+.mk{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:8px;margin-top:14px}
+.mk div{background:var(--panel);border-radius:8px;padding:8px 10px}
+.mk b{display:block;font:700 22px "Barlow Condensed",sans-serif}
+.mk small{color:var(--mute);font-size:12px}
+.h2h{font-size:14px;margin-top:10px}
+.h2h div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--rule);padding:6px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 18px}
+.chip{font:600 14px Inter,sans-serif;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:999px;padding:9px 14px;min-height:40px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+select,input[type=search]{font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--faint);border-radius:8px;padding:8px 10px;min-height:42px}
+input[type=search]{min-width:min(100%,260px)}
+.sep{width:1px;height:28px;background:var(--rule);margin:0 4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);border-bottom:2px solid var(--ink);padding:8px 6px;white-space:nowrap;cursor:pointer}
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+td{border-bottom:1px solid var(--rule);padding:8px 6px}
+tr:hover td{background:var(--panel)}
+.tm{font-weight:600;white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--panel);white-space:nowrap}
+.pill.w{background:var(--blue);color:#fff}
+.bars{display:grid;gap:6px}
+.br{display:grid;grid-template-columns:minmax(0,16em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:14px}
+.br .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.br .lab small{color:var(--mute)}
+.br .tr{height:18px;background:var(--panel);border-radius:3px;overflow:hidden}
+.br .tr i{display:block;height:100%;background:var(--blue);border-radius:3px}
+.br.mid .tr i{background:var(--green)}
+.br.def .tr i{background:var(--coral)}
+.br .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.panel{background:var(--panel);border-radius:10px;padding:18px}
+.note{font-size:14px;color:var(--mute);border-left:3px solid var(--faint);padding-left:12px;margin:14px 0}
+.ml{display:grid;gap:0}
+.mr{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.6em minmax(0,1fr) 9em 6.5em;gap:10px;align-items:center;border-bottom:1px solid var(--rule);padding:9px 0;font-size:14px}
+.mr .h{text-align:right;font-weight:600}
+.mr .a{font-weight:600}
+.mr .sc{font:700 22px "Barlow Condensed",sans-serif;text-align:center;white-space:nowrap}
+.mr .meta{color:var(--mute);font-size:12px;line-height:1.3}
+.mr .pb{height:8px;border-radius:4px;background:var(--faint);overflow:hidden;display:flex}
+.mr .pb i{background:var(--blue)}
+.mr .pt{font-size:12px;color:var(--mute);margin-top:3px;white-space:nowrap}
+.up{color:var(--coral);font-weight:700}
+.mr a{color:var(--blue);font-weight:600;font-size:13px;white-space:nowrap}
+.more{margin-top:14px}
+.mfig{position:relative;min-height:320px}
+.mfig>svg{position:absolute;inset:0;width:100%;height:100%}
+.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin:12px 0}
+.k .num{font-size:32px;font-weight:700}
+.k small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+footer{border-top:1px solid var(--rule);color:var(--mute);font-size:14px}
+footer a{color:var(--blue)}
+.loading{color:var(--mute);padding:40px 0}
+@media(max-width:900px){.pred{grid-template-columns:minmax(0,1fr)}.head{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.db{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 4.6em}.sr{grid-template-columns:minmax(0,8em) minmax(0,1fr) 3.4em}.sr .act{grid-column:1/-1}.mr{grid-template-columns:minmax(0,1fr) 4.2em minmax(0,1fr);row-gap:4px}.mr .meta{grid-column:1/-1;order:-1}.mr .pc{grid-column:1/3}.mr .lk{text-align:right}.br{grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3em}}
+@media(max-width:600px){.brand{display:none}table{font-size:13px}th,td{padding:6px 4px}.hide-s{display:none}.fig{min-height:320px}}
+@media(prefers-reduced-motion:no-preference){.br .tr i{transition:width .4s ease}}
+</style>
+
+<header class="band">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1 id="finding">Every Champions League match since the new format, rated</h1>
+        <p class="lede" id="heroLede">Every match of the 36-team format since September 2024. Ratings move after every result; the blue line is PSG.</p>
+      </div>
+      <div class="figs" id="figs"><div class="loading">Loading match data…</div></div>
+    </div>
+    <div class="fig" id="race"></div>
+    <p class="cap" id="raceCap">Elo rating after each match. Every club starts at 1500; wins against stronger teams and bigger margins move the rating more.</p>
+  </div>
+</header>
+
+<nav aria-label="Sections"><div class="in">
+  <span class="brand">Back Three Lab</span><a href="#teams">Teams</a><a href="#players">Players</a><a href="#benefit">Who benefits</a><a href="#simulate">Simulator</a><a href="#predict">Predictor</a><a href="#leagues">Leagues</a><a href="#matches">Matches</a><a href="#models">Models</a><a href="#about">Data</a>
+</div></nav>
+
+<main>
+  <section class="band" id="v-teams"><div class="wrap">
+    <h2 id="tTitle">Team leaderboard</h2>
+    <p class="lede" id="tLede"></p>
+    <div class="ctl" id="tCtl"></div>
+    <div id="tDetail"></div>
+    <div class="scroll"><table id="tTable"></table></div>
+    <p class="cap">Click any club to see its home and away split, form and full results.</p>
+    <p class="note">Performance index (0–100) blends goals scored per game (30%), goals conceded per game (30%), win rate (25%) and end-of-season Elo (15%), each as a percentile across both seasons. Expected points come from the linear model in Models.</p>
+  </div></section>
+
+  <section class="band" id="v-players" hidden><div class="wrap">
+    <h2 id="pTitle">Player leaders</h2>
+    <p class="lede" id="pLede"></p>
+    <div class="ctl" id="pCtl"></div>
+    <div class="bars" id="pBars"></div>
+    <p class="note" id="pNote"></p>
+  </div></section>
+
+  <section class="band" id="v-benefit" hidden><div class="wrap">
+    <h2 id="bTitle">Who benefits from the new format</h2>
+    <p class="lede" id="bLede"></p>
+    <div class="era" id="bEra"></div>
+    <h3 style="margin-top:26px">Clubs: points per game, old format → new format</h3>
+    <div class="ctl" id="bCtl"></div>
+    <div class="leg" style="justify-content:flex-start;gap:18px;margin-bottom:8px"><span><i class="dot" style="background:var(--faint)"></i>Old format, 2021/22–2023/24</span><span><i class="dot" style="background:var(--green)"></i>New format, better</span><span><i class="dot" style="background:var(--coral)"></i>New format, worse</span></div>
+    <div id="bRows"></div>
+    <div class="two" style="margin-top:28px">
+      <div><h3>Countries</h3><p class="lede">Points per game for each country’s clubs, old format against new.</p><div class="scroll"><table id="bNat"></table></div></div>
+      <div><h3>Players</h3><p class="lede" id="bPlay"></p><div class="bars" id="bPBars"></div></div>
+    </div>
+    <p class="note">The old format (32 clubs, six group games) is used here only as a comparison baseline; every other stat in the app is new-format only. Clubs need 12+ matches in each era. Rounds reached count a league-phase or play-off exit and an old group-stage exit the same, as “out before the last 16”.</p>
+  </div></section>
+
+  <section class="band" id="v-simulate" hidden><div class="wrap">
+    <h2 id="sTitle">10,000 simulated league phases</h2>
+    <p class="lede" id="sLede"></p>
+    <div class="ctl" id="sCtl"></div>
+    <div class="leg" style="justify-content:flex-start;gap:18px;margin-bottom:10px"><span><i class="sw" style="background:var(--blue)"></i>Top 8 (straight to last 16)</span><span><i class="sw" style="background:var(--faint)"></i>9th–24th (play-offs)</span><span><i class="sw" style="background:var(--coral)"></i>Out</span></div>
+    <div id="sRows"></div>
+    <p class="note" id="sNote"></p>
+  </div></section>
+
+  <section class="band" id="v-predict" hidden><div class="wrap">
+    <h2>Match predictor</h2>
+    <p class="lede" id="predLede">Pick any two clubs and a venue. The goals model rates every club’s attack and defence from all new-format matches, adds its Elo rating and its league’s strength, and turns them into expected goals for each side.</p>
+    <div class="pred">
+      <div>
+        <div class="pick">
+          <div><label for="pA">Club A</label><select id="pA"></select></div>
+          <div class="vs">v</div>
+          <div><label for="pB">Club B</label><select id="pB"></select></div>
+        </div>
+        <div class="ctl" id="venue"></div>
+        <div class="split" id="xg"></div>
+        <div class="mk" id="mkts"></div>
+        <h3 style="margin-top:20px">Head to head and form</h3>
+        <div class="h2h" id="h2h"></div>
+        <p class="note" id="predNote"></p>
+      </div>
+      <div>
+        <div class="wdl" id="wdl"></div>
+        <div class="leg" id="wdlLeg"></div>
+        <h3 style="margin-top:22px">Scoreline probabilities</h3>
+        <div class="grid" id="sgrid"></div>
+        <p class="cap" id="topScores"></p>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="band" id="v-leagues" hidden><div class="wrap">
+    <h2 id="lTitle">Which country's clubs win most</h2>
+    <p class="lede">Every match since 2024/25, grouped by each club's home league.</p>
+    <div class="bars" id="lBars"></div>
+    <div class="scroll" style="margin-top:22px"><table id="lTable"></table></div>
+  </div></section>
+
+  <section class="band" id="v-matches" hidden><div class="wrap">
+    <h2>Match log</h2>
+    <p class="lede">Every result with how it was decided and what the model gave the home side before kick-off; coral marks an upset and every match links to its highlights. Switch to Upcoming for the model’s forecast of each remaining 2026/27 fixture.</p>
+    <div class="ctl" id="mCtl"></div>
+    <div class="ml" id="mList"></div>
+    <button class="chip more" id="mMore" type="button">Show 40 more</button>
+  </div></section>
+
+  <section class="band" id="v-models" hidden><div class="wrap">
+    <h2>What predicts winning</h2>
+    <p class="lede">Two regressions on the match data, both tested on data they did not see where possible.</p>
+    <div class="two">
+      <div>
+        <h3>Logistic regression: home win probability</h3>
+        <p class="lede">Trained on 2024/25 from Matchday 3, tested on all of 2025/26, using only the Elo gap before kick-off.</p>
+        <div class="k" id="kLog"></div>
+        <div class="mfig" id="logFig"></div>
+      </div>
+      <div>
+        <h3>Linear regression: league-phase points</h3>
+        <p class="lede">League points from goals scored and conceded per game, fitted on all 72 team-seasons.</p>
+        <div class="k" id="kLin"></div>
+        <div class="mfig" id="linFig"></div>
+      </div>
+    </div>
+    <div class="two" style="margin-top:28px">
+      <div>
+        <h3>Poisson goals model: full scorelines</h3>
+        <p class="lede">Goals for each side from the Elo gap and home advantage. It powers the Predictor.</p>
+        <div class="k" id="kPois"></div>
+      </div>
+      <div>
+        <h3>Is the logistic model honest?</h3>
+        <p class="lede">Calibration on 2025/26: when the model says 60–80%, home sides should win about that often.</p>
+        <div class="scroll"><table id="calib"></table></div>
+      </div>
+    </div>
+    <h3 style="margin-top:28px">Building the goals model: what each stat adds</h3>
+    <p class="lede">Every candidate was fitted only on matches before each matchday, then scored on that matchday, for all of 2025/26. Lower is better for goals log loss and RPS. The winner was then checked on the 2026/27 matches it never saw.</p>
+    <div class="scroll"><table id="ablate"></table></div>
+    <p class="note" id="ablNote"></p>
+    <p class="note" id="mNote"></p>
+  </div></section>
+
+  <section class="band" id="v-about" hidden><div class="wrap">
+    <h2>About the data</h2>
+    <div class="two">
+      <div>
+        <p><b>Matches.</b> 2024/25 and 2025/26 (378 matches) come from the openfootball project (public domain), checked against each season's 189-match total. 2026/27 results and remaining fixtures come from UEFA.com's official fixtures page; Matchdays 1–3 were cross-checked against Wikipedia's league table and Matchday 5 points against a published table for all 36 clubs. Qualifying rounds are excluded. Extra-time scores count as the final score; shoot-outs count as draws for ratings; finals are treated as neutral venues.</p>
+        <p><b>Players.</b> 2024/25 scorers with assists, penalties and appearances come from MyFootballFacts (top 50, everyone with three or more goals). 2025/26 goals and assists come from ESPN's season leaderboards, checked against UEFA's official top scorers. 2026/27 comes from ESPN's leaderboards through Matchday 5. Position groups were added by hand.</p>
+      </div>
+      <div>
+        <p><b>Strength of schedule.</b> In the 36-team format every club plays eight different opponents, so schedules differ. SoS averages the end-of-season Elo of a club's league-phase opponents.</p>
+        <p><b>Not yet included.</b> Tackles, duels, dribbles, cards and goal-by-goal scorers need an event-data feed (Opta, StatsBomb or FBref exports). The pipeline is ready to load them as CSV.</p>
+        <p><b>Highlights.</b> Each match links to a video search for that fixture, so it always finds the broadcaster's official clip in your region.</p>
+        <p><b>Old format.</b> 2021/22–2023/24 (375 matches, openfootball) appear only in Who benefits, as a baseline.</p>
+        <p class="note">Built with Python (pandas, scikit-learn, SciPy). The pipeline (parse, analyze, predictor, simulate) rebuilds everything from the raw files.</p>
+      </div>
+    </div>
+  </div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+  Sources: <a href="https://github.com/openfootball/champions-league">openfootball</a> · <a href="https://www.uefa.com/uefachampionsleague/news/02a8-2174c9e9019d-f909a77bd77a-1000--2026-27-champions-league-all-the-league-phase-fixtures-a/">UEFA 2026/27 fixtures and results</a> · <a href="https://www.myfootballfacts.com/uefa/champions-league/seasons-champions-league/2024-25-uefa-champions-league-goalscorers/">MyFootballFacts</a> · <a href="https://www.uefa.com/uefachampionsleague/news/029d-1ec1670159ea-2d1882e6a430-1000--champions-league-top-scorers-kylian-mbappe-leads-harry-kan/">UEFA</a> · <a href="https://www.espn.com/soccer/stats/_/league/UEFA.CHAMPIONS">ESPN</a>. Back Three Lab is an unofficial project, not affiliated with UEFA.
+</div></footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D = null;
+const S = {sKey:'2026/27|live', bView:'ppg', p90:false, pAdvSeason:'2025/26', venue:'home', tTeam:null, view:'teams', tSeason:'all', tCat:'overall', tSort:null, pSeason:'all', pPos:'All', pMetric:'goals', mSeason:'All', mStage:'All', mUpset:false, mQ:'', mN:40};
+const STAR = ['PSG','Arsenal','Bayern Munich','Barcelona','Real Madrid','Inter','Liverpool'];
+
+function chipGroup(k, items) { return items.map(([v,l]) => `<button class="chip" type="button" data-k="${k}" data-v="${esc(v)}" aria-pressed="${String(S[k])===String(v)}">${esc(l)}</button>`).join(''); }
+
+/* ---------- header ---------- */
+function header() {
+  const S1 = D.seasons['2024/25'], s3 = D.seasons['2026/27'], FE = D.format_effect;
+  const n = D.matches.length, goals = D.matches.reduce((a,m) => a + m.hg + m.ag, 0);
+  const now = Object.entries(D.predictor.teams).sort((a,b) => b[1].elo - a[1].elo)[0];
+  $('#finding').textContent = now[0] === S1.champion ? `${S1.champion} won both completed titles of the new format and are still the top-rated club` : `${S1.champion} won both completed titles of the new format; ${now[0]} is the top-rated club today`;
+  $('#heroLede').textContent = `All ${n} matches of the 36-team format, from September 2024 to ${fmtDate(s3.last_date)}, across 2024/25, 2025/26 and the 2026/27 league phase so far. Ratings move after every result; the blue line is PSG.`;
+  $('#figs').innerHTML = [
+    [n, 'matches since Sep 2024'],
+    [goals, `goals, ${(goals/n).toFixed(2)} a match`],
+    [FE.new_league.goals_pg.toFixed(2), `goals a league-phase match, up from ${FE.old_group.goals_pg.toFixed(2)} in the old group stage`],
+    [Math.round(now[1].elo), `Elo now, ${now[0]}`]
+  ].map(([v,l]) => `<div class="fg"><div class="num">${esc(v)}</div><small>${esc(l)}</small></div>`).join('');
+}
+
+/* ---------- rating race ---------- */
+function race() {
+  const box = $('#race');
+  const draw = () => {
+    const W = box.clientWidth, H = box.clientHeight, narrow = W < 560;
+    const L = 44, R = narrow ? 108 : 150, T = 16, B = 34;
+    const n = D.match_dates.length, hist = D.elo_history;
+    let lo = 1350, hi = 1850;
+    const x = i => L + (i/(n-1)) * (W-L-R), y = v => T + (1-(v-lo)/(hi-lo)) * (H-T-B);
+    let g = '';
+    for (let v = 1400; v <= 1800; v += 100) g += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" fill="var(--mute)">${v}</text>`;
+    const ss = Object.entries(D.season_starts).sort((a,b) => a[1]-b[1]);
+    ss.forEach(([sn, st], k) => {
+      const end = k < ss.length-1 ? ss[k+1][1] : n;
+      if (k) g += `<line x1="${x(st)}" x2="${x(st)}" y1="${T}" y2="${H-B}" stroke="var(--faint)" stroke-dasharray="4 4"/>`;
+      g += `<text x="${x((st+end-1)/2)}" y="${H-10}" text-anchor="middle" fill="var(--mute)">${narrow ? sn.slice(2) : sn}${sn==='2026/27' && !narrow ? ' so far' : ''}</text>`;
+    });
+    const path = pts => pts.map(([i,v],k) => `${k?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+    Object.entries(hist).forEach(([t,pts]) => { if (!STAR.includes(t)) g += `<path d="${path(pts)}" fill="none" stroke="var(--faint)" stroke-width="1"/>`; });
+    const ends = [];
+    STAR.forEach(t => {
+      const pts = hist[t]; if (!pts) return;
+      const lead = t === 'PSG';
+      g += `<path d="${path(pts)}" fill="none" stroke="${lead?'var(--blue)':'var(--ink)'}" stroke-opacity="${lead?1:.55}" stroke-width="${lead?3:1.4}" stroke-linejoin="round"/>`;
+      const [li, lv] = pts[pts.length-1];
+      ends.push({t, x:x(li), y:y(lv), v:lv, lead});
+    });
+    ends.sort((a,b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i-1].y < 16) ends[i].y = ends[i-1].y + 16;
+    ends.forEach(e => { g += `<text x="${W-R+8}" y="${e.y+4}" ${e.lead?'fill="var(--blue)" font-weight="700"':''}>${esc(narrow && e.t.length>10 ? e.t.split(' ')[0] : e.t)} ${e.v}</text>`; });
+    box.innerHTML = `<svg role="img" aria-label="Elo rating of every club after each match">${g}</svg>`;
+  };
+  const ro = new ResizeObserver(draw); ro.observe(box);
+}
+
+/* ---------- teams ---------- */
+const TCATS = {
+  overall: {l:'Overall', key:'performance_index', dir:-1, lede:'Ranked by the performance index, which combines attack, defence, results and rating.'},
+  attack: {l:'Attack', key:'gf_pg', dir:-1, lede:'Goals scored per game across every match, league phase and knockouts.'},
+  defence: {l:'Defence', key:'ga_pg', dir:1, lede:'Fewest goals conceded per game. Clean sheets alongside.'},
+  table: {l:'League phase', key:'league_rank', dir:1, lede:'The eight-match league-phase table, with points the linear model expected from each side’s scoring and conceding.'},
+  schedule: {l:'Hardest schedule', key:'sos', dir:-1, lede:'The new format gives every club eight different opponents. SoS is the average end-of-season Elo of a club’s league-phase opponents.'},
+  grit: {l:'Comebacks', key:'comebacks', dir:-1, lede:'Matches won after trailing at half-time (90-minute games only).'},
+};
+const TCOLS = [
+  ['team','Team',0],['played','P',1],['won','W',1],['drawn','D',1],['lost','L',1],['gf','GF',1],['ga','GA',1],
+  ['gf_pg','GF/g',1],['ga_pg','GA/g',1],['clean_sheets','CS',1],['comebacks','CB',1],['league_pts','Pts',1],['pts_expected','xPts',1],['sos','SoS',1],['reached','Reached',0],['performance_index','Index',1]
+];
+const HIDE_S = new Set(['drawn','lost','gf','ga','clean_sheets','comebacks','pts_expected','sos']);
+function teamsCtl() {
+  $('#tCtl').innerHTML = chipGroup('tSeason', [['all','All three seasons'],['2026/27','2026/27'],['2025/26','2025/26'],['2024/25','2024/25']]) + (S.tSeason === 'all' ? '' : '<span class="sep"></span>' + chipGroup('tCat', Object.entries(TCATS).map(([k,v]) => [k,v.l])));
+}
+const ACOLS = [['team','Team',0],['seasons','Seasons',1],['played','P',1],['won','W',1],['drawn','D',1],['lost','L',1],['gf','GF',1],['ga','GA',1],['gd','GD',1],['ppg','Pts/g',1],['win_pct','Win %',1],['clean_sheets','CS',1],['titles','Titles',1],['best','Best',0],['elo_now','Elo now',1]];
+const AHIDE = new Set(['drawn','lost','gf','ga','clean_sheets','seasons']);
+function teamsAll() {
+  const sort = S.tSort || {key:'ppg', dir:-1};
+  const rows = D.all_teams.filter(t => t.played >= 15).sort((a,b) => (typeof a[sort.key] === 'string' ? a[sort.key].localeCompare(b[sort.key]) : a[sort.key]-b[sort.key]) * sort.dir || b.ppg - a.ppg);
+  $('#tTitle').textContent = 'All three seasons of the new format';
+  $('#tLede').textContent = `Every Champions League match since September 2024 added together, for the ${rows.length} clubs with 15 or more matches. ${rows[0].team} leads on points per game (${rows[0].ppg.toFixed(2)}).`;
+  const head = '<tr><th class="n">#</th>' + ACOLS.map(([k,l,n]) => `<th class="${n?'n':''} ${AHIDE.has(k)?'hide-s':''}" data-k="${k}">${l}${sort.key===k?(sort.dir<0?' ↓':' ↑'):''}</th>`).join('') + '</tr>';
+  const body = rows.map((t,i) => `<tr><td class="n">${i+1}</td>` + ACOLS.map(([k,,n]) => {
+    let v = t[k];
+    if (k === 'team') return `<td class="tm">${esc(v)}</td>`;
+    if (k === 'best') return `<td class="hide-s"><span class="pill ${v==='Winners'?'w':''}">${esc(v)}</span></td>`;
+    if (k === 'ppg') v = Number(v).toFixed(2);
+    return `<td class="${n?'n':''} ${AHIDE.has(k)?'hide-s':''}" ${k===sort.key?'style="font-weight:700"':''}>${esc(v)}</td>`;
+  }).join('') + '</tr>').join('');
+  $('#tTable').innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+  $('#tDetail').innerHTML = '';
+}
+function teams() {
+  if (S.tSeason === 'all') return teamsAll();
+  const cat = TCATS[S.tCat];
+  const sort = S.tSort || {key:cat.key, dir:cat.dir};
+  const rows = D.teams.filter(t => t.season === S.tSeason).sort((a,b) => (typeof a[sort.key] === 'string' ? a[sort.key].localeCompare(b[sort.key]) : a[sort.key]-b[sort.key]) * sort.dir || b.performance_index - a.performance_index);
+  $('#tTitle').textContent = `${cat.l}: ${S.tSeason}`;
+  const best = rows[0];
+  $('#tLede').textContent = `${cat.lede} Leader: ${best.team}.`;
+  const head = '<tr><th class="n">#</th>' + TCOLS.map(([k,l,n]) => `<th class="${n?'n':''} ${HIDE_S.has(k)?'hide-s':''}" data-k="${k}" aria-sort="${sort.key===k?(sort.dir<0?'descending':'ascending'):'none'}">${l}${sort.key===k?(sort.dir<0?' ↓':' ↑'):''}</th>`).join('') + '</tr>';
+  const body = rows.map((t,i) => `<tr class="click ${S.tTeam===t.team?'sel':''}" data-team="${esc(t.team)}" tabindex="0"><td class="n">${i+1}</td>` + TCOLS.map(([k,,n]) => {
+    let v = t[k];
+    if (k === 'team') return `<td class="tm">${esc(v)}</td>`;
+    if (k === 'reached') return `<td class="hide-s"><span class="pill ${v==='Winners'?'w':''}">${esc(v)}</span></td>`;
+    if (k === 'gf_pg' || k === 'ga_pg') v = Number(v).toFixed(2);
+    return `<td class="${n?'n':''} ${HIDE_S.has(k)?'hide-s':''}" ${k===sort.key?'style="font-weight:700"':''}>${esc(v)}</td>`;
+  }).join('') + '</tr>').join('');
+  $('#tTable').innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+}
+function openTeam(name) { S.tTeam = name; teams(); teamDetail(); $('#tDetail').scrollIntoView({block:'nearest'}); }
+$('#tTable').addEventListener('keydown', e => { const tr = e.target.closest('tr[data-team]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTeam(tr.dataset.team); } });
+function teamDetail() {
+  const box = $('#tDetail');
+  const t = D.teams.find(x => x.team === S.tTeam && x.season === S.tSeason);
+  if (!t) { box.innerHTML = ''; return; }
+  const ms = D.matches.filter(m => m.season === S.tSeason && (m.home === t.team || m.away === t.team));
+  const rec = side => { const g = ms.filter(m => (side==='h'?m.home:m.away) === t.team); const w = g.filter(m => side==='h'?m.hg>m.ag:m.ag>m.hg).length, d = g.filter(m => m.hg===m.ag).length; const gf = g.reduce((a,m)=>a+(side==='h'?m.hg:m.ag),0), ga = g.reduce((a,m)=>a+(side==='h'?m.ag:m.hg),0); return `${w}-${d}-${g.length-w-d}`+`<small> W-D-L · ${gf}-${ga} goals</small>`; };
+  const form = ms.map(m => { const us = m.home===t.team ? m.hg : m.ag, them = m.home===t.team ? m.ag : m.hg; const r = us>them?'W':us<them?'L':'D'; return `<span class="${r}" title="${esc(m.home)} ${m.hg}-${m.ag} ${esc(m.away)}">${r}</span>`; }).join('');
+  const rows = ms.slice().reverse().map(m => `<tr><td class="hide-s">${esc(fmtDate(m.date))}</td><td>${esc(m.stage==='League phase'?m.round:m.stage)}</td><td class="tm">${esc(m.home)} ${m.hg}–${m.ag} ${esc(m.away)}${m.decided.startsWith('PEN')?' <small>(pens '+esc(m.decided.split(' ')[1])+')</small>':''}</td><td><a href="${esc(m.highlights)}" target="_blank" rel="noopener">Highlights ↗</a></td></tr>`).join('');
+  box.innerHTML = `<div class="detail"><div class="top"><div><p class="kicker">${esc(t.season)} · ${esc(t.reached)}</p><h3 style="font-size:32px">${esc(t.team)}</h3></div><button class="close" type="button" id="tClose">Close</button></div>
+    <div class="split"><div><b>${rec('h')}</b><small>at home</small></div><div><b>${rec('a')}</b><small>away</small></div><div><b>${t.league_rank}<small> of 36</small></b><small>league phase, ${t.league_pts} pts (${t.pts_vs_expected>0?'+':''}${t.pts_vs_expected} vs expected)</small></div><div><b>${t.sos}</b><small>schedule strength, ${t.sos_rank} of 36 hardest</small></div><div><b>${t.elo_end}</b><small>Elo at season end</small></div></div>
+    <div class="form">${form}</div>
+    <div class="scroll" style="margin-top:14px"><table>${rows}</table></div></div>`;
+  $('#tClose').addEventListener('click', () => { S.tTeam = null; teams(); teamDetail(); });
+}
+$('#tTable').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-team]'); if (tr) { openTeam(tr.dataset.team); return; }
+  const th = e.target.closest('th[data-k]'); if (!th) return;
+  const k = th.dataset.k, cur = S.tSort || (S.tSeason === 'all' ? {key:'ppg', dir:-1} : {key:TCATS[S.tCat].key, dir:TCATS[S.tCat].dir});
+  S.tSort = {key:k, dir: cur.key === k ? -cur.dir : (k==='team'||k==='ga'||k==='ga_pg'||k==='lost'?1:-1)};
+  teams();
+});
+$('#tCtl').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S[b.dataset.k] = b.dataset.v; S.tSort = null; teamsCtl(); teams(); if (S.tSeason !== 'all') teamDetail(); });
+
+/* ---------- players ---------- */
+const PM = {ga:['Goals + assists', p => p.goals + p.assists], goals:['Goals', p => p.goals], assists:['Assists', p => p.assists], npg:['Non-penalty goals', p => p.goals - p.penalties], gpa:['Goals per appearance', p => +(p.goals/p.apps).toFixed(2)], gapa:['G+A per appearance', p => +((p.goals+p.assists)/p.apps).toFixed(2)]};
+function playersCtl() {
+  const seasons = [['all','All three seasons'],['2026/27','2026/27'],['2025/26','2025/26'],['2024/25','2024/25']];
+  if (D.players.advanced) seasons.unshift(['adv','Advanced stats']);
+  let h = chipGroup('pSeason', seasons);
+  if (S.pSeason === 'adv') {
+    // Only offer stats that have at least one value in the chosen season.
+    const keys = Object.keys(ADV).filter(k => D.players.advanced.some(p => p.season === S.pAdvSeason && p[k] != null));
+    if (!keys.includes(S.pMetric)) S.pMetric = keys[0];
+    h += '<span class="sep"></span>' + chipGroup('pPos', [['All','All'],['FW','Forwards'],['MF','Midfielders'],['DF','Defenders'],['GK','Keepers']]) + `<select id="pMetric" aria-label="Stat">${keys.map(k => [k, ADV[k]]).map(([k,l]) => `<option value="${k}" ${k===S.pMetric?'selected':''}>${l}</option>`).join('')}</select>` + chipGroup('p90', [[true,'Per 90']]) + `<select id="pAdvSeason" aria-label="Season">${['2026/27','2025/26','2024/25'].map(x => `<option ${x===S.pAdvSeason?'selected':''}>${x}</option>`).join('')}</select>`;
+  }
+  if (S.pSeason === '2025/26') h += '<span class="sep"></span>' + chipGroup('pPos', [['All','All'],['Forward','Forwards'],['Midfielder','Midfielders'],['Defender','Defenders']]) + '<span class="sep"></span>' + chipGroup('pMetric', [['goals','Goals'],['assists','Assists']]);
+  if (S.pSeason === '2024/25') h += '<span class="sep"></span>' + chipGroup('pPos', [['All','All'],['Forward','Forwards'],['Midfielder','Midfielders'],['Defender','Defenders']]) + `<select id="pMetric" aria-label="Stat">${Object.entries(PM).map(([k,[l]]) => `<option value="${k}" ${k===S.pMetric?'selected':''}>${l}</option>`).join('')}</select>`;
+  if (S.pSeason === '2026/27') h += '<span class="sep"></span>' + chipGroup('pMetric', [['goals','Goals'],['assists','Assists'],['ga','Goals + assists']]);
+  if (S.pSeason === 'all') h += '<span class="sep"></span>' + chipGroup('pPos', [['All','All'],['Forward','Forwards'],['Midfielder','Midfielders'],['Defender','Defenders']]) + '<span class="sep"></span>' + chipGroup('pMetric', [['goals','Goals'],['assists','Assists'],['ga','Goals + assists']]);
+  $('#pCtl').innerHTML = h;
+  const sel = $('#pMetric'); if (sel) sel.addEventListener('change', () => { S.pMetric = sel.value; players(); });
+  const ss = $('#pAdvSeason'); if (ss) ss.addEventListener('change', () => { S.pAdvSeason = ss.value; playersCtl(); players(); });
+}
+$('#pCtl').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  S[b.dataset.k] = b.dataset.k === 'p90' ? !S.p90 : b.dataset.v;
+  if (b.dataset.k === 'pSeason') { S.pMetric = S.pSeason === '2024/25' ? 'ga' : S.pSeason === 'adv' ? 'tackles_won' : 'goals'; S.pPos = 'All'; }
+  playersCtl(); players();
+});
+function barRows(list, val, label, cls) {
+  const max = Math.max(...list.map(val), 1);
+  return list.map(p => `<div class="br ${cls ? cls(p) : ''}"><div class="lab"><b>${esc(p.player)}</b> <small>${esc(p.club)}</small></div><div class="tr"><i style="width:${(100*val(p)/max).toFixed(1)}%"></i></div><div class="v">${esc(val(p))}</div></div>`).join('');
+}
+const ADV = {goals:'Goals', assists:'Assists', xg:'Expected goals (xG)', xag:'Expected assists (xAG)', shots_on_target:'Shots on target', key_passes:'Key passes', progressive_passes:'Progressive passes', progressive_carries:'Progressive carries', dribbles_completed:'Dribbles completed', tackles_won:'Tackles won', interceptions:'Interceptions', blocks:'Blocks', clearances:'Clearances', aerial_duels_won:'Aerial duels won', recoveries:'Ball recoveries', yellow:'Yellow cards', red:'Red cards', fouls:'Fouls committed', saves:'Saves', clean_sheets:'Clean sheets', save_pct:'Save %'};
+function players() {
+  const P = D.players, box = $('#pBars');
+  if (S.pSeason === 'adv') {
+    const k = S.pMetric, rate = S.p90 && !k.endsWith('_pct');
+    const val = p => rate ? +((p[k]||0) / (p.minutes/90)).toFixed(2) : (p[k] ?? 0);
+    const list = P.advanced.filter(p => p.season === S.pAdvSeason && p[k] != null && (S.pPos === 'All' || String(p.position||'').startsWith(S.pPos)) && (!rate || p.minutes >= 270) && (k !== 'save_pct' || p.minutes >= 450))
+      .map(p => ({...p, club: p.team})).sort((a,b) => val(b) - val(a)).slice(0, 20);
+    $('#pTitle').textContent = `${ADV[k]}${rate?' per 90':''}, ${S.pAdvSeason}`;
+    $('#pLede').textContent = list.length ? `${list[0].player} leads with ${val(list[0])}.` : 'No players in this group.';
+    box.innerHTML = barRows(list, val, null, p => String(p.position).startsWith('MF')?'mid':String(p.position).startsWith('DF')?'def':'');
+    $('#pNote').textContent = 'Advanced stats from FBref via the soccerdata package. Per-90 figures need at least 270 minutes.';
+    return;
+  }
+  if (S.pSeason === '2024/25') {
+    const [lab, f] = PM[S.pMetric];
+    let list = P['2024/25'].filter(p => S.pPos === 'All' || p.position === S.pPos);
+    if (S.pMetric.endsWith('pa')) list = list.filter(p => p.apps >= 6);
+    list = list.sort((a,b) => f(b)-f(a) || b.goals-a.goals).slice(0, 20);
+    $('#pTitle').textContent = `${lab}, 2024/25${S.pPos==='All'?'':' · '+S.pPos+'s'}`;
+    $('#pLede').textContent = `${list[0].player} leads with ${f(list[0])}. Bars are coloured by position: blue forwards, green midfielders, coral defenders.`;
+    box.innerHTML = barRows(list, f, null, p => p.position==='Midfielder'?'mid':p.position==='Defender'?'def':'');
+    $('#pNote').textContent = 'Covers the 50 players with three or more goals. Per-appearance stats need at least six appearances. Tackles, duels and dribbles need an event-data feed (see Data).';
+  } else if (S.pSeason === '2025/26') {
+    const k = S.pMetric === 'assists' ? 'assists' : 'goals';
+    const list = P['2025/26'].filter(p => p[k] != null && (S.pPos === 'All' || p.position === S.pPos)).sort((a,b) => b[k]-a[k] || a.matches-b.matches).slice(0, 20);
+    $('#pTitle').textContent = `${k==='goals'?'Goals':'Assists'}, 2025/26${S.pPos==='All'?'':' · '+S.pPos+'s'}`;
+    $('#pLede').textContent = list.length ? `${list[0].player} leads with ${list[0][k]} in ${list[0].matches} matches. Bars are coloured by position.` : 'No players in this group.';
+    box.innerHTML = barRows(list, p => p[k], null, p => p.position==='Midfielder'?'mid':p.position==='Defender'?'def':'');
+    $('#pNote').textContent = 'From ESPN’s season leaderboards (everyone with 3+ goals or 2+ assists); the top seven scorers match UEFA’s official list.';
+  } else if (S.pSeason === '2026/27') {
+    const k = ['assists','ga'].includes(S.pMetric) ? S.pMetric : 'goals', lab = {goals:'Goals', assists:'Assists', ga:'Goals + assists'}[k];
+    const val = p => k === 'ga' ? (p.goals||0) + (p.assists||0) : p[k];
+    const list = P['2026/27'].filter(p => k === 'ga' || p[k] != null).sort((a,b) => val(b) - val(a) || a.matches - b.matches).slice(0, 20);
+    $('#pTitle').textContent = `${lab}, 2026/27 league phase so far`;
+    $('#pLede').textContent = `${list[0].player} leads with ${val(list[0])} in ${list[0].matches} matches.`;
+    box.innerHTML = barRows(list, val);
+    $('#pNote').textContent = 'ESPN’s 2026/27 leaderboards through Matchday 5 (25 November 2026): everyone with 2+ goals or 1+ assists. Matchday 6 player stats are not out yet.';
+  } else {
+    const k = ['assists','ga'].includes(S.pMetric) ? S.pMetric : 'goals', lab = {goals:'Goals', assists:'Assists', ga:'Goals + assists'}[k];
+    const val = p => k === 'ga' ? p.goals + p.assists : p[k];
+    const list = P.all.filter(p => S.pPos === 'All' || p.position === S.pPos).sort((a,b) => val(b) - val(a) || b.goals - a.goals).slice(0, 20);
+    $('#pTitle').textContent = `${lab}, all three seasons of the new format${S.pPos==='All'?'':' · '+S.pPos+'s'}`;
+    $('#pLede').textContent = list.length ? `${list[0].player} leads with ${val(list[0])}. Hover a bar to see each season.` : 'No players in this group.';
+    box.innerHTML = list.map(p => { const mx = Math.max(...list.map(val), 1); const bs = Object.entries(p.by_season).map(([s,v]) => `${s}: ${v.g ?? '–'} g, ${v.a ?? '–'} a`).join(' · ');
+      return `<div class="br ${p.position==='Midfielder'?'mid':p.position==='Defender'?'def':''}" title="${esc(bs)}"><div class="lab"><b>${esc(p.player)}</b> <small>${esc(p.club)}</small></div><div class="tr"><i style="width:${(100*val(p)/mx).toFixed(1)}%"></i></div><div class="v">${val(p)}</div></div>`; }).join('');
+    $('#pNote').textContent = 'Sums each season’s published leaderboards: 2024/25 (3+ goals), 2025/26 (3+ goals or 2+ assists) and 2026/27 through Matchday 5. A season where a player fell below the cut adds nothing, so totals are “at least”. Positions come from the 2024/25 and 2025/26 lists.';
+  }
+}
+
+/* ---------- matches ---------- */
+function matchesCtl() {
+  const stages = ['All','League phase','Knockout play-offs','Round of 16','Quarter-finals','Semi-finals','Final'];
+  $('#mCtl').innerHTML = `<input type="search" id="mQ" placeholder="Search a club" aria-label="Search a club" value="${esc(S.mQ)}">`
+    + `<select id="mSeason" aria-label="Season">${['All','2026/27','2025/26','2024/25','Upcoming'].map(s => `<option ${s===S.mSeason?'selected':''}>${s}</option>`).join('')}</select>`
+    + `<select id="mStage" aria-label="Stage">${stages.map(s => `<option ${s===S.mStage?'selected':''}>${s}</option>`).join('')}</select>`
+    + chipGroup('mUpset', [[true,'Upsets only']]);
+  $('#mQ').addEventListener('input', e => { S.mQ = e.target.value; S.mN = 40; matches(); });
+  $('#mSeason').addEventListener('change', e => { S.mSeason = e.target.value; S.mN = 40; matches(); });
+  $('#mStage').addEventListener('change', e => { S.mStage = e.target.value; S.mN = 40; matches(); });
+}
+$('#mCtl').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.mUpset = !S.mUpset; b.setAttribute('aria-pressed', S.mUpset); S.mN = 40; matches(); });
+$('#mMore').addEventListener('click', () => { S.mN += 40; matches(); });
+function fmtDate(s) { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}); }
+function matches() {
+  const q = S.mQ.trim().toLowerCase();
+  if (S.mSeason === 'Upcoming') {
+    const up = D.upcoming.filter(u => !q || u.home.toLowerCase().includes(q) || u.away.toLowerCase().includes(q));
+    $('#mList').innerHTML = up.length ? up.map(u => `<div class="mr"><div class="meta">${esc(fmtDate(u.date))}<br>${esc(u.round)}</div><div class="h">${esc(u.home)}</div><div class="sc" style="color:var(--mute)">${esc(u.likely.replace('-','–'))}</div><div class="a">${esc(u.away)}</div><div class="pc"><div class="pb"><i style="width:${Math.round(u.p_home*100)}%"></i></div><div class="pt">${Math.round(u.p_home*100)}% · draw ${Math.round(u.p_draw*100)}% · ${Math.round(u.p_away*100)}%</div></div><div class="lk pt">xG ${u.xg_home.toFixed(1)}–${u.xg_away.toFixed(1)}</div></div>`).join('') : '<p class="note">No fixtures fit that search.</p>';
+    $('#mMore').hidden = true; return;
+  }
+  const list = D.matches.filter(m => (S.mSeason==='All'||m.season===S.mSeason) && (S.mStage==='All'||m.stage===S.mStage) && (!S.mUpset||m.upset) && (!q || m.home.toLowerCase().includes(q) || m.away.toLowerCase().includes(q))).slice().reverse();
+  $('#mList').innerHTML = list.length ? list.slice(0, S.mN).map(m => {
+    const p = Math.round(m.p_home_win*100), dec = m.decided === 'FT' ? (m.ht ? `HT ${m.ht}` : 'Full time') : m.decided === 'AET' ? 'After extra time' : `Pens ${m.decided.split(' ')[1]}`;
+    return `<div class="mr"><div class="meta">${esc(fmtDate(m.date))}<br>${esc(m.stage === 'League phase' ? m.round : m.stage)}</div>
+      <div class="h">${esc(m.home)}</div><div class="sc">${m.hg}–${m.ag}</div><div class="a">${esc(m.away)}</div>
+      <div class="pc"><div class="pb"><i style="width:${p}%"></i></div><div class="pt">Home win ${p}% · ${esc(dec)}${m.upset?' · <span class="up">Upset</span>':''}</div></div>
+      <div class="lk"><a href="${esc(m.highlights)}" target="_blank" rel="noopener">Highlights ↗</a></div></div>`;
+  }).join('') : '<p class="note">No matches fit those filters.</p>';
+  $('#mMore').hidden = list.length <= S.mN;
+}
+
+/* ---------- models ---------- */
+function models() {
+  const L = D.models.logistic, N = D.models.linear_points, P = D.models.linear_progress;
+  $('#kLog').innerHTML = [[`${(L.test_accuracy*100).toFixed(1)}%`, `test accuracy, vs ${(L.baseline_accuracy*100).toFixed(1)}% guessing the usual outcome`], [L.test_brier.toFixed(3), `Brier score, vs ${L.baseline_brier.toFixed(3)} baseline (lower is better)`], [`×${Math.exp(L.coef_per_100_elo).toFixed(2)}`, 'home-win odds per 100 Elo points']].map(([n,l]) => `<div><div class="num">${esc(n)}</div><small>${esc(l)}</small></div>`).join('');
+  $('#kLin').innerHTML = [[N.r2.toFixed(2), 'R² across 72 team-seasons'], [`+${N.coef_goal_scored_per_game.toFixed(1)}`, 'points per extra goal scored a game'], [N.coef_goal_conceded_per_game.toFixed(1), 'points per extra goal conceded a game']].map(([n,l]) => `<div><div class="num">${esc(n)}</div><small>${esc(l)}</small></div>`).join('');
+  const lf = $('#logFig'), nf = $('#linFig');
+  const drawLog = () => {
+    const W = lf.clientWidth, H = lf.clientHeight, l = 44, r = 16, t = 14, b = 40;
+    const x = d => l + (d+400)/800 * (W-l-r), y = p => t + (1-p) * (H-t-b);
+    let g = '';
+    [0,.25,.5,.75,1].forEach(p => g += `<line x1="${l}" x2="${W-r}" y1="${y(p)}" y2="${y(p)}" stroke="var(--rule)"/><text x="${l-8}" y="${y(p)+4}" text-anchor="end" fill="var(--mute)">${p*100}%</text>`);
+    [-400,-200,0,200,400].forEach(d => g += `<text x="${x(d)}" y="${H-20}" text-anchor="middle" fill="var(--mute)">${d>0?'+':''}${d}</text>`);
+    g += `<text x="${(l+W-r)/2}" y="${H-4}" text-anchor="middle" fill="var(--mute)">Home Elo minus away Elo</text>`;
+    D.matches.filter(m => m.season === '2025/26').forEach((m,i) => { const won = m.hg > m.ag; const d = Math.max(-400, Math.min(400, Math.log(m.p_home_win/(1-m.p_home_win)) - L.intercept) / (L.coef_per_100_elo/100)); g += `<circle cx="${x(d)}" cy="${y(won ? 1 : 0) + (won ? 6 : -6) + ((i*37)%9 - 4)}" r="2.6" fill="${won?'var(--blue)':'var(--coral)'}" fill-opacity=".45"/>`; });
+    g += `<path d="${L.curve.map((c,k) => `${k?'L':'M'}${x(c.elo_diff)},${y(c.p_home_win)}`).join('')}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+    g += `<text x="${x(-380)}" y="${y(1)+26}" fill="var(--blue)">Home wins, 2025/26</text><text x="${x(380)}" y="${y(0)-14}" text-anchor="end" fill="var(--coral)">Draws and away wins</text>`;
+    lf.innerHTML = `<svg role="img" aria-label="Logistic curve of home win probability against Elo difference">${g}</svg>`;
+  };
+  const drawLin = () => {
+    const W = nf.clientWidth, H = nf.clientHeight, l = 40, r = 16, t = 14, b = 40, lo = 0, hi = 25;
+    const x = v => l + (v-lo)/(hi-lo) * (W-l-r), y = v => t + (1-(v-lo)/(hi-lo)) * (H-t-b);
+    let g = '';
+    [0,5,10,15,20,25].forEach(v => g += `<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${l-8}" y="${y(v)+4}" text-anchor="end" fill="var(--mute)">${v}</text><text x="${x(v)}" y="${H-20}" text-anchor="middle" fill="var(--mute)">${v}</text>`);
+    g += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(25)}" y2="${y(25)}" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    g += `<text x="${(l+W-r)/2}" y="${H-4}" text-anchor="middle" fill="var(--mute)">Expected points</text>`;
+    const pts = N.points.map(p => ({...p, d: p.actual - p.expected}));
+    pts.forEach(p => g += `<circle cx="${x(p.expected)}" cy="${y(p.actual)}" r="4" fill="${Math.abs(p.d) >= 3 ? 'var(--coral)' : 'var(--blue)'}" fill-opacity=".75"/>`);
+    const placed = [];
+    pts.sort((a,b) => Math.abs(b.d) - Math.abs(a.d)).filter(p => { const px = x(p.expected), py = y(p.actual); if (placed.some(q => Math.abs(q[1]-py) < 18 && Math.abs(q[0]-px) < 150)) return false; placed.push([px,py]); return true; }).slice(0, W < 480 ? 2 : 4).forEach(p => g += `<text x="${x(p.expected) + (p.expected > 15 ? -8 : 8)}" y="${y(p.actual)+4}" text-anchor="${p.expected > 15 ? 'end' : 'start'}">${esc(p.team)} ${p.season.slice(2)} (${p.d>0?'+':''}${p.d.toFixed(1)})</text>`);
+    g += `<text x="${x(1)}" y="${y(24)}" fill="var(--mute)">Actual points ↑</text>`;
+    nf.innerHTML = `<svg role="img" aria-label="Actual versus expected league points">${g}</svg>`;
+  };
+  const ro1 = new ResizeObserver(drawLog); ro1.observe(lf);
+  const ro2 = new ResizeObserver(drawLin); ro2.observe(nf);
+  $('#mNote').textContent = `A third, simpler model: each extra goal of league-phase goal difference is worth about ${P.coef_per_goal.toFixed(2)} knockout rounds (R² ${P.r2.toFixed(2)}), so the league table explains a little over half of how far a team goes. Coral points beat or missed the linear model by three points or more.`;
+}
+
+/* ---------- simulator ---------- */
+const ord = n => n + (n%100>=11&&n%100<=13 ? 'th' : ({1:'st',2:'nd',3:'rd'}[n%10] || 'th'));
+function simCtl() {
+  $('#sCtl').innerHTML = chipGroup('sKey', [['2026/27|live','2026/27 live odds'],['2025/26|preseason','2025/26 pre-season odds'],['2025/26|luck','2025/26 luck check'],['2024/25|luck','2024/25 luck check']]);
+  $('#sCtl').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.sKey = b.dataset.v; $('#sCtl').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c===b)); sim(); });
+}
+function sim() {
+  const X = D.simulation[S.sKey], T = X.teams, pre = X.mode === 'preseason';
+  if (X.mode === 'live') {
+    const pc = v => `${Math.round(v*100)}%`, fav = T.slice().sort((a,b) => b.p_first - a.p_first)[0];
+    const bubble = T.filter(t => t.p_top8 > 0.25 && t.p_top8 < 0.75);
+    $('#sTitle').textContent = `${fav.team} are ${pc(fav.p_first)} to top the 2026/27 league phase`;
+    $('#sLede').textContent = `The real table after ${fmtDate(X.after)}, then the ${X.remaining} remaining fixtures played ${X.sims.toLocaleString()} times with the tested goals model. ${bubble.length ? bubble.map(t => t.team).join(', ') + (bubble.length > 1 ? ' are' : ' is') + ' on the top-8 bubble.' : ''}`;
+    $('#sRows').innerHTML = T.map(t => `<div class="sr"><div class="tm">${esc(t.team)}</div><div class="bar" title="Top 8 ${pc(t.p_top8)}, play-offs ${pc(t.p_playoff)}, out ${pc(t.p_out)}"><i style="width:${t.p_top8*100}%"></i><i style="width:${t.p_playoff*100}%"></i><i style="width:${t.p_out*100}%"></i></div><div class="v">${pc(t.p_top8)}</div><div class="act">Now: <b>${ord(t.rank_now)}</b>, ${t.pts_now} pts · proj. ${t.mean_pts}</div></div>`).join('');
+    $('#sNote').textContent = `Sorted by top-8 chance. "Proj." is average final points across ${X.sims.toLocaleString()} replays. Ratings stay fixed through the simulation. Rerun the pipeline after each matchday to update.`;
+    return;
+  }
+  const pc = v => `${Math.round(v*100)}%`;
+  const fav = T[0], shock = T.slice().sort((a,b) => a.p_as_good - b.p_as_good)[0];
+  const flop = T.slice().sort((a,b) => (b.actual_rank - b.rank_median) - (a.actual_rank - a.rank_median) || b.p_top8 - a.p_top8)[0];
+  if (pre) {
+    $('#sTitle').textContent = `Before 2025/26, ${fav.team} had a ${pc(fav.p_top8)} chance of a top-8 finish`;
+    $('#sLede').textContent = `Each club’s Elo going into the season, the real fixtures, and the Poisson model, replayed ${X.sims.toLocaleString()} times. ${shock.team} beat its odds the most: it finished ${ord(shock.actual_rank)}, which happened in only ${pc(shock.p_as_good)} of simulations.`;
+  } else {
+    $('#sTitle').textContent = `${flop.team} finished ${ord(flop.actual_rank)}, but at full strength the median replay had it ${ord(flop.rank_median)}`;
+    $('#sLede').textContent = `Ratings here are each club’s Elo at the end of ${X.season}, a measure of how good it really was. ${shock.team} was the luckiest: finishing ${ord(shock.actual_rank)} or better happened in only ${pc(shock.p_as_good)} of ${X.sims.toLocaleString()} replays.`;
+  }
+  $('#sRows').innerHTML = T.map(t => {
+    const d = t.rank_median - t.actual_rank, tag = d >= 5 ? 'hot' : d <= -5 ? 'cold' : '';
+    return `<div class="sr"><div class="tm">${esc(t.team)}</div><div class="bar" title="Top 8 ${pc(t.p_top8)}, play-offs ${pc(t.p_playoff)}, out ${pc(t.p_out)}"><i style="width:${t.p_top8*100}%"></i><i style="width:${t.p_playoff*100}%"></i><i style="width:${t.p_out*100}%"></i></div><div class="v">${pc(t.p_top8)}</div><div class="act">Real: <b class="${tag}">${ord(t.actual_rank)}</b> · sim ${ord(t.rank_median)}</div></div>`;
+  }).join('');
+  $('#sNote').textContent = `Sorted by top-8 chance. "Sim" is the median finish across ${X.sims.toLocaleString()} replays; green finished at least five places above it, coral five below. Ties are broken by goal difference, then goals scored. ${pre ? 'Clubs new to the competition start halfway between 1500 and the average 2024/25 rating of clubs from their league.' : 'End-of-season ratings include knockout results, so deep runs raise a club’s rating.'}`;
+}
+
+
+/* ---------- who benefits ---------- */
+function benefitCtl() {
+  $('#bCtl').innerHTML = chipGroup('bView', [['ppg','Points per game'],['depth','Rounds reached']]);
+  $('#bCtl').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.bView = b.dataset.v; $('#bCtl').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c===b)); benefit(); });
+}
+const DEPTH = ['', 'Out before last 16', 'Round of 16', 'Quarter-finals', 'Semi-finals', 'Final', 'Winners'];
+function benefit() {
+  const F = D.format_effect, o = F.old_group, nw = F.new_league;
+  const C = F.clubs.filter(c => c.old_matches >= 12 && c.new_matches >= 12);
+  const depth = S.bView === 'depth';
+  const val = c => depth ? [c.old_depth, c.new_depth] : [c.old_ppg, c.new_ppg];
+  const rows = C.filter(c => val(c)[0] != null && val(c)[1] != null).map(c => ({...c, d: val(c)[1] - val(c)[0]})).sort((a,b) => b.d - a.d);
+  const top = rows[0], bot = rows[rows.length-1];
+  $('#bTitle').textContent = `${top.team} gained most from the new format; ${bot.team} lost most`;
+  $('#bLede').textContent = depth
+    ? `Average round reached per season. ${top.team} went from ${top.old_depth.toFixed(1)} to ${top.new_depth.toFixed(1)}; ${bot.team} from ${bot.old_depth.toFixed(1)} to ${bot.new_depth.toFixed(1)}. Completed seasons only.`
+    : `Points per Champions League match. ${top.team} rose from ${top.old_ppg.toFixed(2)} to ${top.new_ppg.toFixed(2)}, while ${bot.team} fell from ${bot.old_ppg.toFixed(2)} to ${bot.new_ppg.toFixed(2)}. More games against a wider spread of opponents rewards depth and punishes slow starts.`;
+  const pct = (a,b) => `${a > b ? '+' : ''}${(a-b).toFixed(1)}`;
+  $('#bEra').innerHTML = [
+    [nw.goals_pg.toFixed(2), `goals a match in the league phase, vs ${o.goals_pg.toFixed(2)} in the old group stage`],
+    [`${nw.draw_pct}%`, `draws, vs ${o.draw_pct}% before (${pct(nw.draw_pct,o.draw_pct)} pts)`],
+    [`${nw.big_wins_pct}%`, `matches won by 3+ goals, vs ${o.big_wins_pct}%`],
+    [`${nw.home_win_pct}%`, `home wins, vs ${o.home_win_pct}%`],
+  ].map(([b,l]) => `<div><b>${esc(b)}</b><small>${esc(l)}</small></div>`).join('');
+  const all = rows.flatMap(val), lo = Math.min(...all), hi = Math.max(...all), X = v => 4 + 92 * (v - lo) / (hi - lo || 1);
+  $('#bRows').innerHTML = rows.map(c => { const [a,b] = val(c), good = c.d >= 0, l = Math.min(X(a),X(b)), w = Math.abs(X(b)-X(a));
+    return `<div class="db" title="${esc(c.team)}: ${c.old_matches} old-format matches, ${c.new_matches} new"><div class="tm">${esc(c.team)}</div><div class="track"><i style="left:${l}%;width:${w}%"></i><b style="left:${X(a)}%;background:var(--faint)"></b><b style="left:${X(b)}%;background:${good?'var(--green)':'var(--coral)'}"></b></div><div class="v ${good?'up2':'dn2'}">${good?'+':''}${c.d.toFixed(2)}</div></div>`; }).join('');
+  $('#bNat').innerHTML = '<thead><tr><th>Country</th><th class="n">Old</th><th class="n">New</th><th class="n">Change</th><th class="n hide-s">Clubs a season</th></tr></thead><tbody>' + F.countries.map(c => `<tr><td class="tm">${esc(NAT[c.country]||c.country)}</td><td class="n">${c.old_ppg.toFixed(2)}</td><td class="n">${c.new_ppg.toFixed(2)}</td><td class="n ${c.change>=0?'up2':'dn2'}" style="font-weight:700">${c.change>0?'+':''}${c.change.toFixed(2)}</td><td class="n hide-s">${c.old_clubs_per_season} → ${c.new_clubs_per_season}</td></tr>`).join('') + '</tbody>';
+  const pl = D.players.all.slice().sort((a,b) => b.goals - a.goals).slice(0, 8);
+  $('#bPlay').textContent = `Eight league games instead of six means more chances: ${pl[0].player} has at least ${pl[0].goals} Champions League goals across the three new-format seasons.`;
+  $('#bPBars').innerHTML = barRows(pl, p => p.goals);
+}
+
+/* ---------- predictor, new model ---------- */
+function lamPR(a, b, home) {
+  const P = D.predictor, A = P.teams[a], B = P.teams[b], c = P.coef;
+  return Math.exp(P.intercept + A.att + B.def + (c.home||0)*home + (c.elo||0)*(A.elo - B.elo)/100 + (c.country||0)*(A.country - B.country));
+}
+function dcGrid(la, lb, rho) {
+  const g = []; let tot = 0;
+  for (let i = 0; i <= 10; i++) { g[i] = []; for (let j = 0; j <= 10; j++) {
+    let q = pois(la,i)*pois(lb,j);
+    if (i===0 && j===0) q *= 1 - la*lb*rho; else if (i===0 && j===1) q *= 1 + la*rho; else if (i===1 && j===0) q *= 1 + lb*rho; else if (i===1 && j===1) q *= 1 - rho;
+    g[i][j] = q; tot += q; } }
+  return g.map(r => r.map(v => v/tot));
+}
+function formOf(t) {
+  return D.matches.filter(m => m.home === t || m.away === t).slice(-5).map(m => { const us = m.home===t?m.hg:m.ag, th = m.home===t?m.ag:m.hg; return {r: us>th?'W':us<th?'L':'D', m}; });
+}
+
+/* ---------- predictor (old helpers) ---------- */
+const fact = n => n <= 1 ? 1 : n * fact(n-1);
+const pois = (l, k) => Math.exp(-l) * l**k / fact(k);
+function predictorCtl() {
+  const P = D.predictor, clubs = Object.keys(P.teams).sort((a,b) => P.teams[b].elo - P.teams[a].elo);
+  const opts = sel => clubs.map(c => `<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');
+  $('#pA').innerHTML = opts('Arsenal'); $('#pB').innerHTML = opts('Real Madrid');
+  const venueChips = () => { const A = $('#pA').value, B = $('#pB').value; $('#venue').innerHTML = chipGroup('venue', [['home',`At ${A}`],['away',`At ${B}`],['neutral','Neutral venue']]); };
+  venueChips();
+  $('#pA').addEventListener('change', () => { venueChips(); predict(); }); $('#pB').addEventListener('change', () => { venueChips(); predict(); });
+  $('#venue').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.venue = b.dataset.v; $('#venue').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c===b)); predict(); });
+}
+function predict() {
+  const P = D.predictor, A = $('#pA').value, B = $('#pB').value, v = S.venue;
+  const la = lamPR(A, B, v === 'home' ? 1 : 0), lb = lamPR(B, A, v === 'away' ? 1 : 0);
+  const g = dcGrid(la, lb, P.rho);
+  let pw = 0, pd = 0, pl = 0, btts = 0, o15 = 0, o25 = 0, o35 = 0;
+  for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) { const q = g[i][j]; if (i>j) pw += q; else if (i===j) pd += q; else pl += q; if (i && j) btts += q; if (i+j>1) o15 += q; if (i+j>2) o25 += q; if (i+j>3) o35 += q; }
+  const csA = g.reduce((a,r) => a + r[0], 0), csB = g[0].reduce((a,q) => a + q, 0);
+  const pct = x => Math.round(x*100);
+  $('#wdl').innerHTML = `<div class="ph" style="width:${pw*100}%">${pct(pw)}%</div><div class="pd" style="width:${pd*100}%">${pct(pd)}%</div><div class="pa" style="width:${pl*100}%">${pct(pl)}%</div>`;
+  $('#wdlLeg').innerHTML = `<span>${esc(A)} win</span><span>Draw</span><span>${esc(B)} win</span>`;
+  const TA = P.teams[A], TB = P.teams[B];
+  $('#xg').innerHTML = `<div><b>${la.toFixed(2)}</b><small>expected goals, ${esc(A)}</small></div><div><b>${lb.toFixed(2)}</b><small>expected goals, ${esc(B)}</small></div><div><b>${Math.round(TA.elo)}</b><small>${esc(A)} Elo now</small></div><div><b>${Math.round(TB.elo)}</b><small>${esc(B)} Elo now</small></div>`;
+  $('#mkts').innerHTML = [[`${pct(btts)}%`,'both teams score'],[`${pct(o15)}%`,'over 1.5 goals'],[`${pct(o25)}%`,'over 2.5 goals'],[`${pct(o35)}%`,'over 3.5 goals'],[`${pct(csA)}%`,`${A} clean sheet`],[`${pct(csB)}%`,`${B} clean sheet`]].map(([b,l]) => `<div><b>${b}</b><small>${esc(l)}</small></div>`).join('');
+  const cells = []; for (let i = 0; i <= 5; i++) for (let j = 0; j <= 5; j++) cells.push([i,j,g[i][j]]);
+  const max = Math.max(...cells.map(x => x[2]));
+  let h = '<div class="ax"></div>' + [0,1,2,3,4,5].map(j => `<div class="ax">${j}</div>`).join('');
+  for (let i = 0; i <= 5; i++) { h += `<div class="ax">${i}</div>`; for (let j = 0; j <= 5; j++) { const q = g[i][j]; const col = i>j?'var(--blue)':i===j?'var(--mute)':'var(--coral)'; h += `<div style="background:color-mix(in srgb,${col} ${Math.round(8+80*q/max)}%,transparent)">${(q*100).toFixed(1)}</div>`; } }
+  $('#sgrid').innerHTML = h;
+  const top = cells.slice().sort((a,b) => b[2]-a[2]).slice(0,3).map(([i,j,q]) => `${i}–${j} (${(q*100).toFixed(0)}%)`).join(', ');
+  $('#topScores').textContent = `Rows are ${A} goals, columns ${B} goals, in percent, with the Dixon–Coles adjustment for low scores. Most likely: ${top}.`;
+  const meets = P.h2h[[A,B].sort().join('|')] || [];
+  const aw = meets.filter(m => (m.home===A?m.hg:m.ag) > (m.home===A?m.ag:m.hg)).length, bw = meets.filter(m => (m.home===B?m.hg:m.ag) > (m.home===B?m.ag:m.hg)).length;
+  const fA = formOf(A).map(x => `<span class="${x.r}" title="${esc(x.m.home)} ${x.m.hg}-${x.m.ag} ${esc(x.m.away)}">${x.r}</span>`).join(''), fB = formOf(B).map(x => `<span class="${x.r}" title="${esc(x.m.home)} ${x.m.hg}-${x.m.ag} ${esc(x.m.away)}">${x.r}</span>`).join('');
+  $('#h2h').innerHTML = `<div><span><b>${esc(A)}</b> last 5</span><span class="form" style="margin:0">${fA}</span></div><div><span><b>${esc(B)}</b> last 5</span><span class="form" style="margin:0">${fB}</span></div>`
+    + (meets.length ? `<div><span>Meetings since 2024: ${esc(A)} ${aw} · draws ${meets.length-aw-bw} · ${esc(B)} ${bw}</span></div>` + meets.slice().reverse().map(m => `<div><span>${esc(fmtDate(m.date))}</span><span class="tm">${esc(m.home)} ${m.hg}–${m.ag} ${esc(m.away)}</span></div>`).join('') : '<div><span>No meetings in the new format yet.</span></div>');
+  const H = P.report.holdout;
+  $('#predNote').textContent = A === B ? 'Pick two different clubs.' : `Tested match by match on ${P.report.holdout_matches} 2026/27 games it never saw: it picked the right result ${(H.chosen.accuracy_1x2*100).toFixed(1)}% of the time and was off by ${H.chosen.goals_mae.toFixed(2)} goals per team on average, beating the previous Elo-only model (${(H.elo_only.accuracy_1x2*100).toFixed(1)}%, ${H.elo_only.goals_mae.toFixed(2)}) on goals. Head-to-head is shown for context; in testing it did not make predictions more accurate.`;
+}
+
+/* ---------- leagues ---------- */
+const NAT = {ENG:'England',ESP:'Spain',GER:'Germany',ITA:'Italy',FRA:'France',POR:'Portugal',NED:'Netherlands',BEL:'Belgium',SCO:'Scotland',AUT:'Austria',SUI:'Switzerland',CZE:'Czechia',CRO:'Croatia',SRB:'Serbia',SVK:'Slovakia',UKR:'Ukraine',MCO:'Monaco',TUR:'Türkiye',NOR:'Norway',GRE:'Greece',DEN:'Denmark',KAZ:'Kazakhstan',AZE:'Azerbaijan',CYP:'Cyprus'};
+function leagues() {
+  const N = D.nations.filter(n => n.matches >= 20);
+  $('#lTitle').textContent = `${NAT[N[0].nation]||N[0].nation}'s clubs win ${N[0].win_pct}% of their matches, the most of any country`;
+  $('#lBars').innerHTML = barRows(N.map(n => ({player: NAT[n.nation]||n.nation, club: `${n.clubs} clubs`, v: n.win_pct})), p => p.v);
+  $('#lTable').innerHTML = '<thead><tr><th>Country</th><th class="n">Clubs</th><th class="n">Matches</th><th class="n">Win %</th><th class="n">GF/g</th><th class="n">GA/g</th><th>Best finish</th></tr></thead><tbody>' + D.nations.map(n => `<tr><td class="tm">${esc(NAT[n.nation]||n.nation)}</td><td class="n">${n.clubs}</td><td class="n">${n.matches}</td><td class="n">${n.win_pct}</td><td class="n">${n.gf_pg.toFixed(2)}</td><td class="n">${n.ga_pg.toFixed(2)}</td><td><span class="pill ${n.best==='Winners'?'w':''}">${esc(n.best)}</span></td></tr>`).join('') + '</tbody>';
+}
+
+/* ---------- extra model panels ---------- */
+function ablation() {
+  const R = D.predictor.report, H = R.holdout, best = D.predictor.model;
+  $('#ablate').innerHTML = '<thead><tr><th>Model</th><th class="n">Goals log loss</th><th class="n">RPS</th><th class="n">Right result</th><th class="n hide-s">Settings</th></tr></thead><tbody>' + R.candidates.map(c => `<tr ${c.model===best?'style="font-weight:700"':''}><td>${esc(c.model)}${c.model===best?' ✓':''}</td><td class="n">${c.tune.goals_logloss.toFixed(4)}</td><td class="n">${c.tune.rps.toFixed(4)}</td><td class="n">${(c.tune.accuracy_1x2*100).toFixed(1)}%</td><td class="n hide-s">${c.alpha ? 'α ' + c.alpha + (c.half_life_days ? ', half-life ' + c.half_life_days + 'd' : '') : '–'}</td></tr>`).join('') + '</tbody>';
+  $('#ablNote').textContent = `Chosen: ${best}. On the ${R.holdout_matches} held-out 2026/27 matches it scored goals log loss ${H.chosen.goals_logloss.toFixed(3)}, RPS ${H.chosen.rps.toFixed(3)} and ${(H.chosen.accuracy_1x2*100).toFixed(1)}% right results, against ${H.elo_only.goals_logloss.toFixed(3)}, ${H.elo_only.rps.toFixed(3)} and ${(H.elo_only.accuracy_1x2*100).toFixed(1)}% for the Elo-only model and ${H.baseline.rps.toFixed(3)} RPS for a no-information baseline. When two models tie, the simpler one wins, so old-format records and head-to-head did not make the cut.`;
+}
+function modelsExtra() {
+  ablation();
+  const P = D.models.poisson, C = D.models.logistic.calibration;
+  $('#kPois').innerHTML = [[`${(P.test_accuracy_3way*100).toFixed(1)}%`, `3-way result accuracy, vs ${(P.baseline_3way*100).toFixed(1)}% baseline`], [`×${Math.exp(P.coef_home).toFixed(2)}`, 'goals for the home side'], [`×${Math.exp(P.coef_diff_per_100).toFixed(2)}`, 'goals per 100 Elo points of advantage']].map(([n,l]) => `<div><div class="num">${esc(n)}</div><small>${esc(l)}</small></div>`).join('');
+  $('#calib').innerHTML = '<thead><tr><th>Predicted</th><th class="n">Matches</th><th class="n">Model said</th><th class="n">Home won</th></tr></thead><tbody>' + C.map(c => `<tr><td>${esc(c.bin)}</td><td class="n">${c.n}</td><td class="n">${(c.predicted*100).toFixed(0)}%</td><td class="n">${(c.actual*100).toFixed(0)}%</td></tr>`).join('') + '</tbody>';
+}
+
+/* ---------- routing ---------- */
+const VIEWS = ['teams','players','benefit','simulate','predict','leagues','matches','models','about'];
+function route() {
+  const h = location.hash.slice(1); S.view = VIEWS.includes(h) ? h : 'teams';
+  VIEWS.forEach(v => { $('#v-'+v).hidden = v !== S.view; });
+  document.querySelectorAll('nav a').forEach(a => { if (a.getAttribute('href') === '#'+S.view) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+}
+window.addEventListener('hashchange', () => { route(); if (VIEWS.includes(location.hash.slice(1))) document.querySelector('nav').scrollIntoView({block:'start'}); });
+
+fetch('app_data.json').then(r => r.json()).then(d => {
+  D = d; header(); race(); teamsCtl(); teams(); benefitCtl(); benefit(); playersCtl(); players(); simCtl(); sim(); predictorCtl(); predict(); leagues(); matchesCtl(); matches(); models(); modelsExtra(); route();
+}).catch(() => { $('#figs').innerHTML = '<div class="loading">The match data could not be loaded. Reload the page to try again.</div>'; });
+}
+</script>

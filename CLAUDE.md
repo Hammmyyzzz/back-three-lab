@@ -1,0 +1,37 @@
+# CLAUDE.md: Back Three Lab
+
+Champions League analytics app by Hamza Malik (with Huzaim). Stats from the 36-team
+format only: 2024/25, 2025/26 and 2026/27 (in progress). The old format (2021/22-2023/24)
+is parsed only as a baseline for the "Who benefits" comparison.
+
+## Layout
+- `data/raw/` openfootball match files (CC0) and `cl_2026-27_uefa.csv` (UEFA.com results + fixtures).
+  `data/players_*.csv` player stats.
+- `pipeline/parse_matches.py` → `data/matches.csv`, `data/fixtures.csv`, `data/matches_old_format.csv`
+  (asserts 189 matches per complete season; 2026/27 checked against published tables)
+- `pipeline/analyze.py` → `data/app_data.json` (team tables, Elo, regressions, all-seasons, format effect)
+- `pipeline/predictor.py` → `data/predictor.json` (goals model chosen by walk-forward testing)
+- `pipeline/simulate.py` → adds simulations, 2026/27 live odds, fixture forecasts and the predictor to `app_data.json`
+- `pipeline/fetch_fbref.py` advanced player stats via soccerdata (run locally; FBref blocks servers)
+- `app/index.html` the original single-file prototype (reads `app/app_data.json`)
+- `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`
+- `.github/workflows/deploy.yml` builds data + site and publishes to GitHub Pages
+
+## Commands (Windows)
+- Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy soccerdata`
+- Rebuild data: run parse_matches, analyze, predictor, simulate in that order, then copy `data/app_data.json` to `app/` and `web/public/`
+- After each matchday: add the new results to `data/raw/cl_2026-27_uefa.csv` (status "played") and rebuild
+- Web app: `cd web`, `npm install`, `npm run dev` (http://localhost:5173), `npm run build`
+
+## Rules
+- Only real, sourced data. Never invent stats; if a source is missing, leave the field empty and say so.
+- Only seasons from 2024/25 onward.
+- Keep the goals-model maths identical in `predictor.py`, `simulate.py`, `app/index.html` and `web/src/data.ts`.
+- A new model feature only goes in if it improves the walk-forward test in `predictor.py`.
+- When a field changes in `app_data.json`, update `web/src/types.ts` in the same change.
+- Run `npm run build` (type-check) and the Python scripts before committing.
+- No UEFA logos or branding; the name is Back Three Lab.
+
+## Next up (see web/README.md)
+Port the rating race, players, match log, leagues and models views from `app/index.html`
+to React; add routing; run `fetch_fbref.py`; then knockout simulation and live 2026/27 data.

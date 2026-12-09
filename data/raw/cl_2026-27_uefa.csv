@@ -1,0 +1,145 @@
+matchday,date,home,home_goals,away_goals,away,status
+1,2026-09-08,AEK Athens,1,0,LASK,played
+1,2026-09-08,Club Brugge,2,3,Aston Villa,played
+1,2026-09-08,Borussia Dortmund,3,2,Villarreal,played
+1,2026-09-08,Porto,0,2,Manchester City,played
+1,2026-09-08,Lille,2,3,Real Betis,played
+1,2026-09-08,Real Madrid,2,1,Inter,played
+1,2026-09-09,Barcelona,5,1,Feyenoord,played
+1,2026-09-09,Stuttgart,3,1,Viking,played
+1,2026-09-09,Liverpool,2,1,Atlético de Madrid,played
+1,2026-09-09,Paris Saint-Germain,6,1,Slovan Bratislava,played
+1,2026-09-09,Sporting CP,3,1,Galatasaray,played
+1,2026-09-09,Napoli,0,1,Arsenal,played
+1,2026-09-10,Fenerbahçe,1,1,Roma,played
+1,2026-09-10,PSV Eindhoven,1,1,Shakhtar Donetsk,played
+1,2026-09-10,Como,4,1,Leipzig,played
+1,2026-09-10,Bayern München,5,0,Bodø/Glimt,played
+1,2026-09-10,Manchester United,4,0,Sabah,played
+1,2026-09-10,Slavia Praha,2,3,Lens,played
+2,2026-10-13,Lens,0,2,Sporting CP,played
+2,2026-10-13,Sabah,2,0,Slavia Praha,played
+2,2026-10-13,Arsenal,3,0,Lille,played
+2,2026-10-13,Atlético de Madrid,2,0,Manchester United,played
+2,2026-10-13,Inter,3,4,Club Brugge,played
+2,2026-10-13,Galatasaray,1,4,Barcelona,played
+2,2026-10-13,Leipzig,1,0,PSV Eindhoven,played
+2,2026-10-13,Viking,3,3,Bayern München,played
+2,2026-10-13,Villarreal,3,1,Napoli,played
+2,2026-10-14,Feyenoord,3,2,Como,played
+2,2026-10-14,LASK,3,6,Liverpool,played
+2,2026-10-14,Roma,3,4,Real Madrid,played
+2,2026-10-14,Aston Villa,6,0,Fenerbahçe,played
+2,2026-10-14,Shakhtar Donetsk,3,1,AEK Athens,played
+2,2026-10-14,Bodø/Glimt,1,0,Borussia Dortmund,played
+2,2026-10-14,Manchester City,2,4,Paris Saint-Germain,played
+2,2026-10-14,Real Betis,3,2,Porto,played
+2,2026-10-14,Slovan Bratislava,0,3,Stuttgart,played
+3,2026-10-20,Fenerbahçe,2,2,Slavia Praha,played
+3,2026-10-20,Sabah,1,2,Borussia Dortmund,played
+3,2026-10-20,Roma,4,0,Slovan Bratislava,played
+3,2026-10-20,Porto,0,1,PSV Eindhoven,played
+3,2026-10-20,Liverpool,4,3,Villarreal,played
+3,2026-10-20,Manchester City,5,1,AEK Athens,played
+3,2026-10-20,Paris Saint-Germain,4,2,Barcelona,played
+3,2026-10-20,Napoli,4,3,Bodø/Glimt,played
+3,2026-10-20,Stuttgart,1,1,Atlético de Madrid,played
+3,2026-10-21,Como,4,1,Manchester United,played
+3,2026-10-21,Lille,2,4,Galatasaray,played
+3,2026-10-21,Aston Villa,3,1,Viking,played
+3,2026-10-21,Club Brugge,3,0,Lens,played
+3,2026-10-21,Bayern München,2,2,Arsenal,played
+3,2026-10-21,Inter,1,0,Shakhtar Donetsk,played
+3,2026-10-21,Real Madrid,4,1,Leipzig,played
+3,2026-10-21,Real Betis,1,0,Feyenoord,played
+3,2026-10-21,Sporting CP,2,3,LASK,played
+4,2026-11-03,Shakhtar Donetsk,0,1,Sporting CP,played
+4,2026-11-03,Galatasaray,2,0,Stuttgart,played
+4,2026-11-03,Atlético de Madrid,0,2,Bayern München,played
+4,2026-11-03,Barcelona,3,0,Aston Villa,played
+4,2026-11-03,Feyenoord,0,3,Inter,played
+4,2026-11-03,Bodø/Glimt,0,0,Lille,played
+4,2026-11-03,LASK,4,0,Slovan Bratislava,played
+4,2026-11-03,Manchester United,3,2,Roma,played
+4,2026-11-03,Villarreal,0,6,Paris Saint-Germain,played
+4,2026-11-04,AEK Athens,2,3,Real Madrid,played
+4,2026-11-04,Fenerbahçe,3,2,Liverpool,played
+4,2026-11-04,Borussia Dortmund,2,1,Real Betis,played
+4,2026-11-04,Porto,4,1,Napoli,played
+4,2026-11-04,PSV Eindhoven,1,2,Club Brugge,played
+4,2026-11-04,Leipzig,2,3,Manchester City,played
+4,2026-11-04,Lens,1,9,Como,played
+4,2026-11-04,Slavia Praha,1,2,Arsenal,played
+4,2026-11-04,Viking,4,1,Sabah,played
+5,2026-11-24,Bodø/Glimt,1,0,LASK,played
+5,2026-11-24,Galatasaray,1,0,Aston Villa,played
+5,2026-11-24,Arsenal,1,1,Borussia Dortmund,played
+5,2026-11-24,Como,1,0,AEK Athens,played
+5,2026-11-24,Feyenoord,0,1,Porto,played
+5,2026-11-24,Manchester City,2,2,Napoli,played
+5,2026-11-24,Leipzig,3,1,Lens,played
+5,2026-11-24,Real Madrid,5,1,PSV Eindhoven,played
+5,2026-11-24,Slovan Bratislava,0,2,Real Betis,played
+5,2026-11-25,Sabah,1,4,Barcelona,played
+5,2026-11-25,Slavia Praha,0,1,Villarreal,played
+5,2026-11-25,Atlético de Madrid,2,0,Viking,played
+5,2026-11-25,Club Brugge,0,3,Liverpool,played
+5,2026-11-25,Inter,2,0,Stuttgart,played
+5,2026-11-25,Shakhtar Donetsk,0,1,Fenerbahçe,played
+5,2026-11-25,Lille,2,1,Bayern München,played
+5,2026-11-25,Paris Saint-Germain,2,2,Roma,played
+5,2026-11-25,Sporting CP,2,2,Manchester United,played
+6,2026-12-08,Viking,3,2,Feyenoord,played
+6,2026-12-08,Villarreal,4,2,Sabah,played
+6,2026-12-08,AEK Athens,3,3,Galatasaray,played
+6,2026-12-08,Roma,0,0,Sporting CP,played
+6,2026-12-08,Aston Villa,1,1,Paris Saint-Germain,played
+6,2026-12-08,Barcelona,2,1,Manchester City,played
+6,2026-12-08,Bayern München,3,5,Slavia Praha,played
+6,2026-12-08,Manchester United,1,1,Leipzig,played
+6,2026-12-08,Napoli,2,1,Club Brugge,played
+6,2026-12-09,Real Betis,,,Como,scheduled
+6,2026-12-09,Slovan Bratislava,,,Shakhtar Donetsk,scheduled
+6,2026-12-09,Arsenal,,,Real Madrid,scheduled
+6,2026-12-09,Borussia Dortmund,,,Inter,scheduled
+6,2026-12-09,LASK,,,Fenerbahçe,scheduled
+6,2026-12-09,Liverpool,,,Porto,scheduled
+6,2026-12-09,Lens,,,Bodø/Glimt,scheduled
+6,2026-12-09,PSV Eindhoven,,,Atlético de Madrid,scheduled
+6,2026-12-09,Stuttgart,,,Lille,scheduled
+7,2027-01-19,Bodø/Glimt,,,Atlético de Madrid,scheduled
+7,2027-01-19,Galatasaray,,,Feyenoord,scheduled
+7,2027-01-19,AEK Athens,,,Roma,scheduled
+7,2027-01-19,Aston Villa,,,Borussia Dortmund,scheduled
+7,2027-01-19,Inter,,,Liverpool,scheduled
+7,2027-01-19,Porto,,,Slavia Praha,scheduled
+7,2027-01-19,Lille,,,Slovan Bratislava,scheduled
+7,2027-01-19,Real Madrid,,,LASK,scheduled
+7,2027-01-19,Stuttgart,,,Club Brugge,scheduled
+7,2027-01-20,Fenerbahçe,,,Villarreal,scheduled
+7,2027-01-20,Sabah,,,Napoli,scheduled
+7,2027-01-20,Como,,,Paris Saint-Germain,scheduled
+7,2027-01-20,Manchester United,,,Bayern München,scheduled
+7,2027-01-20,Leipzig,,,Shakhtar Donetsk,scheduled
+7,2027-01-20,Lens,,,Manchester City,scheduled
+7,2027-01-20,Real Betis,,,Arsenal,scheduled
+7,2027-01-20,Sporting CP,,,Barcelona,scheduled
+7,2027-01-20,Viking,,,PSV Eindhoven,scheduled
+8,2027-01-27,Arsenal,,,Sabah,scheduled
+8,2027-01-27,Roma,,,Lille,scheduled
+8,2027-01-27,Atlético de Madrid,,,Fenerbahçe,scheduled
+8,2027-01-27,Borussia Dortmund,,,AEK Athens,scheduled
+8,2027-01-27,Club Brugge,,,Bodø/Glimt,scheduled
+8,2027-01-27,Bayern München,,,Real Betis,scheduled
+8,2027-01-27,Barcelona,,,Como,scheduled
+8,2027-01-27,Shakhtar Donetsk,,,Real Madrid,scheduled
+8,2027-01-27,Feyenoord,,,Leipzig,scheduled
+8,2027-01-27,LASK,,,Porto,scheduled
+8,2027-01-27,Liverpool,,,Lens,scheduled
+8,2027-01-27,Manchester City,,,Sporting CP,scheduled
+8,2027-01-27,Paris Saint-Germain,,,Galatasaray,scheduled
+8,2027-01-27,PSV Eindhoven,,,Stuttgart,scheduled
+8,2027-01-27,Slavia Praha,,,Aston Villa,scheduled
+8,2027-01-27,Napoli,,,Viking,scheduled
+8,2027-01-27,Villarreal,,,Manchester United,scheduled
+8,2027-01-27,Slovan Bratislava,,,Inter,scheduled
