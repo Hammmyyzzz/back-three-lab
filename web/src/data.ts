@@ -76,6 +76,9 @@ export const FBREF_TEAM: Record<string, string> = {
   "Frankfurt": "Eintracht Frankfurt", "Pafos FC": "Pafos", "Union SG": "Union Saint-Gilloise",
 };
 export const clubName = (fbref: string) => FBREF_TEAM[fbref] ?? fbref;
+/** Full club names for running text, where the data uses a short form. */
+const FULL_NAME: Record<string, string> = { "Man City": "Manchester City", "Man United": "Manchester United" };
+export const fullName = (team: string) => FULL_NAME[team] ?? team;
 
 export const teamHref = (team: string) => `#team/${encodeURIComponent(team)}`;
 export const playerHref = (player: string) => `#player/${encodeURIComponent(player)}`;

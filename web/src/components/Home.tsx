@@ -1,5 +1,5 @@
 import type { AppData } from "../types";
-import { fmtDate, pct } from "../data";
+import { fmtDate, fullName, pct } from "../data";
 import { Dumbbell, Figure } from "./charts";
 
 const SECTIONS: [string, string, string][] = [
@@ -18,6 +18,10 @@ export function Home({ data }: { data: AppData }) {
   const rows = F.clubs.filter((c) => c.old_matches >= 12 && c.new_matches >= 12)
     .map((c) => ({ ...c, d: c.new_ppg - c.old_ppg })).sort((a, b) => b.d - a.d);
   const top = rows[0], bot = rows[rows.length - 1];
+  // The chart shows both ends of the ranking: the eight biggest gainers and the five biggest decliners.
+  const ends = rows.length > 13 ? [...rows.slice(0, 8), ...rows.slice(-5)] : rows;
+  const tones: Record<string, "accent" | "support"> = { [top.team]: "accent" };
+  ends.forEach((c) => { if (c.d < 0) tones[c.team] = "support"; });
   const H = data.predictor.report.holdout.chosen, n = data.predictor.report.holdout_matches;
   const first = data.match_dates[0], last = data.seasons["2026/27"].last_date;
   // Wording follows the data, so it stays true after future updates.
@@ -29,16 +33,18 @@ export function Home({ data }: { data: AppData }) {
         <p className="kicker">The new format, three seasons in</p>
         <h1>{top.team} gained most from the new format, rising from {top.old_ppg.toFixed(2)} to {top.new_ppg.toFixed(2)} points a match</h1>
         <p className="standfirst">
-          Set every Champions League match of the last three old-format seasons (2021/22 to 2023/24) against
-          the 36-team format since, and {top.team} improved by {top.d.toFixed(2)} points a match, more than any
-          other club with at least 12 matches in each format. {bot.team} fell furthest, from {bot.old_ppg.toFixed(2)} to {bot.new_ppg.toFixed(2)}.
+          Comparing the last three old-format seasons (2021/22 to 2023/24) with the 36-team format since,
+          {" "}{fullName(top.team)} improved by {top.d.toFixed(2)} points a match, more than any other club with at
+          least 12 matches in each format. {fullName(bot.team)} fell furthest, from {bot.old_ppg.toFixed(2)} to {bot.new_ppg.toFixed(2)}.
         </p>
         <div className="hero-chart">
-          <Figure caption={<>Points per Champions League match (three for a win, one for a draw; a shoot-out counts as a draw) for the {rows.length} clubs with at least 12 matches in each format, old format 2021/22 to 2023/24 against new format {fmtDate(first)} to {fmtDate(last)}. Click a club for its report. Source: openfootball, UEFA.com.</>}>
+          <Figure caption="Points per Champions League match. Clubs with at least 12 matches in each format.">
             <Dumbbell
-              rows={rows.map((c) => ({ key: c.team, label: c.team, a: c.old_ppg, b: c.new_ppg, link: true }))}
+              rows={ends.map((c) => ({ key: c.team, label: c.team, a: c.old_ppg, b: c.new_ppg, link: true }))}
               fmt={(v) => v.toFixed(2)} changeFmt={(d) => `${d >= 0 ? "+" : ""}${d.toFixed(2)}`}
-              axisTitle="Points per match" mode="highlight" highlight={{ [top.team]: "accent", [bot.team]: "support" }}
+              axisTitle="Points per match" mode="highlight" highlight={tones} labelled={[top.team, bot.team]}
+              gapAfter={ends.length < rows.length ? 7 : undefined}
+              tickValues={[1, 1.5, 2, 2.5]} tickFmt={(v) => v.toFixed(1)}
               oldLabel="Old format" newLabel="New format" />
           </Figure>
         </div>

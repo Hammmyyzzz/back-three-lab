@@ -36,22 +36,32 @@ export interface DumbbellRow { key: string; label: string; a: number; b: number;
  * for the new. mode "highlight" colours only the named rows (rest muted); mode "direction"
  * colours each new dot by whether it went up (accent) or down (support).
  */
-export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, oldLabel, newLabel, changeFmt }: {
+export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, labelled, oldLabel, newLabel, changeFmt, gapAfter, tickValues, tickFmt }: {
   rows: DumbbellRow[]; fmt: (v: number) => string; axisTitle: string;
   mode: "highlight" | "direction"; highlight?: Record<string, "accent" | "support">;
+  /** Rows whose two values are written beside the dots (highlight mode); default: every highlighted row. */
+  labelled?: string[];
   oldLabel: string; newLabel: string; changeFmt: (d: number) => string;
+  /** Leave a small gap after this row index, to separate two groups (e.g. top and bottom of a ranking). */
+  gapAfter?: number;
+  /** Fixed axis ticks instead of computed ones, and how to write them. */
+  tickValues?: number[]; tickFmt?: (v: number) => string;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const narrow = width < 560;
-  const labelW = narrow ? 104 : 150, changeW = narrow ? 48 : 64, rowH = 28, top = 34, bottom = 46;
+  const labelW = narrow ? 104 : 150, changeW = narrow ? 42 : 64, rowH = 28, top = 34, bottom = 46;
   // Highlight mode writes values beside the highlighted dots, so leave room for them either side.
-  const pad = mode === "highlight" ? 40 : 0;
+  const pad = mode === "highlight" ? (narrow ? 32 : 40) : 0;
   const plotL = labelW + 10 + pad, plotR = width - changeW - 10 - pad;
   const all = rows.flatMap((r) => [r.a, r.b]);
-  const t = ticks(Math.min(...all), Math.max(...all), narrow ? 4 : 6);
+  const t = tickValues ? { values: tickValues } : ticks(Math.min(...all), Math.max(...all), narrow ? 4 : 6);
   const lo = Math.min(t.values[0], ...all), hi = Math.max(t.values[t.values.length - 1], ...all);
   const x = (v: number) => plotL + ((v - lo) / (hi - lo || 1)) * (plotR - plotL);
-  const height = top + rows.length * rowH + bottom;
+  const gap = gapAfter != null && gapAfter < rows.length - 1 ? 22 : 0;
+  const rowY = (i: number) => top + i * rowH + rowH / 2 + (gapAfter != null && i > gapAfter ? gap : 0);
+  const height = top + rows.length * rowH + gap + bottom;
+  const axisY = height - bottom + 4;
+  const show = new Set(labelled ?? Object.keys(highlight));
   const tone = (r: DumbbellRow) => (mode === "direction" ? (r.b >= r.a ? "accent" : "support") : highlight[r.key]);
 
   return (
@@ -60,15 +70,17 @@ export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, oldLabel,
         aria-label={`${axisTitle}: ${rows.map((r) => `${r.label} ${fmt(r.a)} to ${fmt(r.b)}`).join("; ")}`}>
         {t.values.map((v) => (
           <g key={v}>
-            <line className="grid" x1={x(v)} x2={x(v)} y1={top - 8} y2={height - bottom + 4} />
-            <text x={x(v)} y={height - bottom + 20} textAnchor="middle">{fmt(v)}</text>
+            <line className="grid" x1={x(v)} x2={x(v)} y1={top - 8} y2={axisY} />
+            <line className="axis-line" x1={x(v)} x2={x(v)} y1={axisY} y2={axisY + 5} />
+            <text x={x(v)} y={axisY + 20} textAnchor="middle">{(tickFmt ?? fmt)(v)}</text>
           </g>
         ))}
+        <line className="axis-line" x1={plotL} x2={plotR} y1={axisY} y2={axisY} />
         <text className="axis-title" x={(plotL + plotR) / 2} y={height - 6} textAnchor="middle">{axisTitle}</text>
         <text className="axis-title" x={width} y={top - 14} textAnchor="end">Change</text>
         {rows.map((r, i) => {
-          const y = top + i * rowH + rowH / 2, c = tone(r), xa = x(r.a), xb = x(r.b);
-          const label = <text className={`lab${c && mode === "highlight" ? " strong" : ""}`} x={labelW} y={y + 4.5} textAnchor="end">{r.label}</text>;
+          const y = rowY(i), c = tone(r), xa = x(r.a), xb = x(r.b), named = !!c && mode === "highlight" && show.has(r.key);
+          const label = <text className={`lab${named ? " strong" : ""}`} x={labelW} y={y + 4.5} textAnchor="end">{r.label}</text>;
           return (
             <g key={r.key}>
               {r.link ? <a href={href(r.key)}>{label}</a> : label}
@@ -82,7 +94,7 @@ export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, oldLabel,
                   <text x={xb} y={y - 12} textAnchor={xa < xb ? "start" : "end"} className={c ? `${c}` : undefined}>{newLabel}</text>
                 </>
               )}
-              {c && mode === "highlight" && (
+              {named && (
                 <>
                   <text x={xa + (xa < xb ? -9 : 9)} y={y + 4.5} textAnchor={xa < xb ? "end" : "start"}>{fmt(r.a)}</text>
                   <text className={c} x={xb + (xa < xb ? 10 : -10)} y={y + 4.5} textAnchor={xa < xb ? "start" : "end"}>{fmt(r.b)}</text>
