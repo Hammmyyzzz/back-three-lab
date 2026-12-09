@@ -280,3 +280,5 @@ footer.site p { margin: 0 0 6px; }
   .pred-detail { grid-template-columns: minmax(0, 1fr); }
   .pred-detail > div + div { margin-top: 26px; }
 }
+
+.summary .sources { font-size: 14px; color: var(--mute); border-top: 1px solid var(--rule); padding-top: 10px; }

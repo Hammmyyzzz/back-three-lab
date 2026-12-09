@@ -10,6 +10,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/parse_matches.py` → `data/matches.csv`, `data/fixtures.csv`, `data/matches_old_format.csv`
   (asserts 189 matches per complete season; 2026/27 checked against published tables)
 - `pipeline/analyze.py` → `data/app_data.json` (team tables, Elo, regressions, all-seasons, format effect)
+  and `players.coverage` (how far each player source runs in 2026/27). When `players_2026-27.csv` is refreshed,
+  update `LEADERBOARD_THROUGH` in analyze.py to the matchday the leaderboards cover; FBref's is worked out from minutes
 - `pipeline/predictor.py` → `data/predictor.json` (goals model chosen by walk-forward testing)
 - `pipeline/simulate.py` → adds simulations, 2026/27 live odds, fixture forecasts and the predictor to `app_data.json`
 - `pipeline/availability.py` → adds `availability` (absences from `data/availability_2026-27.csv`, filled by hand,

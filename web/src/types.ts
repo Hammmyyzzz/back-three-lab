@@ -62,6 +62,14 @@ export interface PlayerAll {
   seasons: number; matches: number; goals: number; assists: number;
   by_season: Partial<Record<Season, { g: number | null; a: number | null }>>;
 }
+/** How far each player source runs in the season in progress (completed seasons are complete
+ *  in both). FBref's per-club figure is worked out from the club's total minutes. */
+export interface Through { matchday: number; date: string }
+export interface SourceCoverage {
+  season: Season;
+  leaderboards: Through;
+  fbref: Record<string, Through & { matches: number }>;   // by club, app names
+}
 /** FBref stats from data/players_advanced.csv. Position is FBref's code, e.g. "FW", "MFDF". */
 export interface PlayerAdvanced {
   season: Season; team: string; player: string; position: string | null;
@@ -192,6 +200,7 @@ export interface AppData {
   players: {
     "2024/25": Player2425[]; "2025/26": Player2526[]; "2026/27": Player2627[];
     all: PlayerAll[]; advanced?: PlayerAdvanced[];
+    coverage: SourceCoverage;
   };
   format_effect: FormatEffect;
   upcoming: Upcoming[];

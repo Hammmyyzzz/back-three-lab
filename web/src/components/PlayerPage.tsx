@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { AppData, PlayerAdvanced, Season } from "../types";
-import { clubName, plural, teamHref } from "../data";
+import { clubName, fmtDate, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 
@@ -95,6 +95,22 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
 
   const clubs = [...new Set(board.length ? board.map((b) => b.club) : fb.map((f) => clubName(f.team)))];
   const current = Object.keys(data.seasons).sort().slice(-1)[0];
+  // The two sources stop at different points in the season in progress; say where, so a
+  // leaderboard total and an FBref total that disagree by a match are explained.
+  const cov = P.coverage;
+  const lb = board.some((b) => b.season === cov.season) ? cov.leaderboards : null;
+  const fbNow = fb.find((f) => f.season === cov.season);
+  const fbClub = fbNow ? clubName(fbNow.team) : null;
+  const fbThrough = fbClub ? cov.fbref[fbClub] : undefined;
+  const parts = [
+    lb && `the leaderboards run through Matchday ${lb.matchday} (${fmtDate(lb.date)})`,
+    fbThrough && `FBref runs through Matchday ${fbThrough.matchday} for ${fbClub} (${fmtDate(fbThrough.date)})`,
+  ].filter((x): x is string => !!x);
+  const differ = lb && fbThrough && lb.matchday !== fbThrough.matchday;
+  const sources = parts.length
+    ? `For ${cov.season}, ${parts.join(" and ")}${differ ? ", so the two sources’ figures for this season can differ" : ""}.`
+    : null;
+
   const head = total
     ? { value: total.goals, label: `Champions League goals in the new format, with ${plural(total.assists, "assist")}` }
     : { value: fbMinutes.toLocaleString(), label: `Champions League minutes in the new format, from FBref` };
@@ -123,6 +139,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
           <p>{player} is on the {andList(board.map((x) => x.season))} leaderboard{board.length > 1 ? "s" : ""} for {andList(clubs)}.</p>
         )}
         {latest && <p>{seasonSentence(latest, current, clubs.length > 1)}</p>}
+        {sources && <p className="sources">{sources}</p>}
       </div>
 
       {board.length > 0 && (
@@ -141,7 +158,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
               </tbody>
             </table>
           </Scroll>
-          <p className="note">Published scorer and assist leaderboards: MyFootballFacts for 2024/25 (players with 3+ goals), ESPN for 2025/26 (3+ goals or 2+ assists) and 2026/27 (2+ goals or 1+ assists, through Matchday 5). A dash means the player was below that list's cut for the stat, so totals are “at least”.</p>
+          <p className="note">Published scorer and assist leaderboards: MyFootballFacts for 2024/25 (players with 3+ goals), ESPN for 2025/26 (3+ goals or 2+ assists) and 2026/27 (2+ goals or 1+ assists, through Matchday {P.coverage.leaderboards.matchday}). A dash means the player was below that list's cut for the stat, so totals are “at least”.</p>
         </section>
       )}
 

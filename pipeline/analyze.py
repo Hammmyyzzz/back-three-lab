@@ -433,6 +433,31 @@ if adv_path.exists():
     players["advanced"] = json.loads(adv.to_json(orient="records"))
     print(f"Loaded {len(adv)} advanced player-seasons")
 
+# ---------- How far each player source runs in the season in progress ----------
+# The published leaderboards (ESPN) for 2026/27 were taken after Matchday 5; that is
+# recorded here by hand because the leaderboard file has no date of its own.
+LEADERBOARD_THROUGH = {CURRENT: "Matchday 5"}
+lm = m[(m.season == CURRENT) & (m["round"] == LEADERBOARD_THROUGH[CURRENT])]
+coverage = {"season": CURRENT,
+            "leaderboards": {"matchday": int(LEADERBOARD_THROUGH[CURRENT].split()[-1]), "date": lm.date.max()},
+            "fbref": {}}
+# FBref only publishes season totals, so the matches it covers for a club are worked out
+# from the club's total minutes: eleven players times 90 minutes a match (no extra time in
+# the league phase). The Nth match a club played gives the matchday and date FBref runs to.
+FBREF_CLUB = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
+              "Sabah FK": "Sabah", "Shakhtar D.": "Shakhtar Donetsk"}
+if adv_path.exists():
+    cur = adv[adv.season == CURRENT].assign(club=lambda d: d.team.map(lambda t: FBREF_CLUB.get(t, t)))
+    mc = m[m.season == CURRENT]
+    for club, mins in cur.groupby("club").minutes.sum().items():
+        played = mc[(mc.home == club) | (mc.away == club)].sort_values("date")
+        n = int(round(mins / 990))
+        assert abs(mins / 990 - n) < 0.3 and 0 < n <= len(played), f"FBref minutes for {club} do not fit {len(played)} matches"
+        last = played.iloc[n - 1]
+        coverage["fbref"][club] = {"matches": n, "matchday": int(last["round"].split()[-1]), "date": last.date}
+players["coverage"] = coverage
+print("FBref coverage:", sorted({(v["matchday"]) for v in coverage["fbref"].values()}), "matchdays; leaderboards through", LEADERBOARD_THROUGH[CURRENT])
+
 out = {
     "generated": pd.Timestamp.now().strftime("%Y-%m-%d"),
     "seasons": seasons, "teams": tdf.to_dict("records"), "matches": matches_out,

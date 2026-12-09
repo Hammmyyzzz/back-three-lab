@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { AppData, PlayerAdvanced, Player2425, Position, Season } from "../types";
+import { fmtDate } from "../data";
 import { Bars, type BarItem } from "./Bars";
 
 type View = "adv" | "all" | Season;
@@ -59,7 +60,10 @@ export function Players({ players }: { players: AppData["players"] }) {
     title = `${ADV[k]}${rate ? " per 90" : ""}, ${advSeason}`;
     lede = list.length ? `${list[0].player} leads with ${val(list[0])}.` : "No players in this group.";
     items = list.map((p) => ({ key: p.team + p.player, player: p.player, club: p.team, value: val(p) }));
-    note = "Advanced stats from FBref via the soccerdata package. Per-90 figures need at least 270 minutes; save % needs 450.";
+    {
+      const md = [...new Set(Object.values(players.coverage.fbref).map((c) => c.matchday))].sort((x, y) => x - y);
+      note = `Advanced stats from FBref via the soccerdata package. Per-90 figures need at least 270 minutes; save % needs 450.${advSeason === players.coverage.season && md.length ? ` FBref’s ${advSeason} totals run through Matchday ${md.join(" or ")}, depending on the club.` : ""}`;
+    }
   } else if (view === "2024/25") {
     const [lab, f] = PM_2425[metric] ?? PM_2425.ga;
     let list = players["2024/25"].filter((p) => pos === "All" || p.position === pos);
@@ -85,7 +89,7 @@ export function Players({ players }: { players: AppData["players"] }) {
     title = `${SIMPLE[k]}, 2026/27 league phase so far`;
     lede = list.length ? `${list[0].player} leads with ${val(list[0])} in ${list[0].matches} matches.` : "No players yet.";
     items = list.map((p) => ({ key: p.player, player: p.player, club: p.club, value: val(p) }));
-    note = "ESPN’s 2026/27 leaderboards through Matchday 5 (25 November 2026): everyone with 2+ goals or 1+ assists. Matchday 6 player stats are not out yet.";
+    note = `ESPN’s 2026/27 leaderboards through Matchday ${players.coverage.leaderboards.matchday} (${fmtDate(players.coverage.leaderboards.date)}): everyone with 2+ goals or 1+ assists.`;
   } else {
     const k: Simple = metric in SIMPLE ? (metric as Simple) : "goals";
     const val = (p: { goals: number; assists: number }) => (k === "ga" ? p.goals + p.assists : p[k]);
@@ -97,7 +101,7 @@ export function Players({ players }: { players: AppData["players"] }) {
       key: p.player, player: p.player, club: p.club, value: val(p),
       title: Object.entries(p.by_season).map(([s, v]) => `${s}: ${v?.g ?? "–"} g, ${v?.a ?? "–"} a`).join(" · "),
     }));
-    note = "Sums each season’s published leaderboards: 2024/25 (3+ goals), 2025/26 (3+ goals or 2+ assists) and 2026/27 through Matchday 5. A season where a player fell below the cut adds nothing, so totals are “at least”. Positions come from the 2024/25 and 2025/26 lists.";
+    note = `Sums each season’s published leaderboards: 2024/25 (3+ goals), 2025/26 (3+ goals or 2+ assists) and 2026/27 through Matchday ${players.coverage.leaderboards.matchday}. A season where a player fell below the cut adds nothing, so totals are “at least”. Positions come from the 2024/25 and 2025/26 lists.`;
   }
 
   const views: [View, string][] = [
