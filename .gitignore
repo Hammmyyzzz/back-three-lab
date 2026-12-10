@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 .env
 *.tsbuildinfo
+
+# Browser-driver lock files soccerdata leaves while fetching
+pipeline/downloaded_files/

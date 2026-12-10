@@ -203,6 +203,70 @@ for k, (_, direction, a) in STATS.items():
 sp = (100 * tot.saves / tot.shots_on_target_against).where(tot.shots_on_target_against > 0)
 raw["save_pct"] = rated["save_pct"] = sp
 
+# ---------- 5. big games: matches against each season's top 8 clubs by end-of-season Elo ----------
+# Elo starts every club at 1500 in 2024/25, so kick-off ratings early that season say little;
+# end-of-season Elo (Elo to date for the season in progress) is what strength of schedule uses too.
+TOP_N, MIN_BIG = 8, 270
+ranked = {}
+for t in app["teams"]:
+    ranked.setdefault(t["season"], []).append((t["elo_end"], t["team"]))
+top = {s: [n for _, n in sorted(v, reverse=True)[:TOP_N]] for s, v in sorted(ranked.items())}
+pm_file = DATA / "players_matches.csv"
+big_rows = None
+if pm_file.exists():
+    pm = pd.read_csv(pm_file)
+    # Match reports spell clubs in full ("Paris Saint-Germain"), the schedule short ("Paris SG").
+    # Learn full -> short from matches where one report name equals a schedule name (the other name
+    # is then the other side), then apply it everywhere; every pairing must be the same each time.
+    games = [(gid, g.home_team.iat[0], g.away_team.iat[0], list(dict.fromkeys(g.team))) for gid, g in pm.groupby("game_id")]
+    assert all(len(n) == 2 for *_, n in games), "a match without exactly two clubs"
+    full = {}
+    for gid, h, a, names in games:
+        for x, y in [(h, a), (a, h)]:
+            if x in names:
+                other = next(n for n in names if n != x)
+                assert full.get(other, y) == y, f"{other} is both {full[other]} and {y}"
+                full[other] = y
+    for n in set(pm.team):
+        full.setdefault(n, n)
+    for gid, h, a, names in games:
+        assert {full[n] for n in names} == {h, a}, f"match {gid}: {names} do not map onto {h} v {a}"
+    pm["team"] = pm.team.map(full)
+    for c in ["team", "home_team", "away_team"]:
+        pm[c] = pm[c].map(lambda t: FBREF_CLUB.get(t, t))
+    assert ((pm.team == pm.home_team) | (pm.team == pm.away_team)).all(), "player rows whose club is not in the match"
+    pm["opp"] = np.where(pm.team == pm.home_team, pm.away_team, pm.home_team)
+    unknown = {(s, o) for s, o in zip(pm.season, pm.opp)} - {(t["season"], t["team"]) for t in app["teams"]}
+    assert not unknown, f"FBref opponents not in the team tables: {sorted(unknown)[:5]}"
+    pm["np_goals"] = pm.goals - pm.penalties
+    # FBref's clean sheet, as its season totals count it: every keeper who played in a match his club
+    # did not concede in, substitutes included (Neuer 57 min + Urbig 33 min v Leverkusen both get one).
+    team_ga = pm.groupby(["game_id", "team"]).goals_against.transform(lambda s: s.sum(min_count=1))
+    pm["clean_sheets"] = np.where(pm.goals_against.notna(), (team_ga == 0).astype(float), np.nan)
+    # Check the match reports add up to FBref's season totals (complete seasons must match exactly).
+    chk = ["minutes", "goals", "assists", "shots", "tackles_won", "interceptions", "fouls", "fouled", "crosses", "saves", "clean_sheets"]
+    msum = pm.groupby(["season", "player"])[chk].sum(min_count=1)
+    ssum = adv.groupby(["season", "player"])[chk].sum(min_count=1)
+    both = msum.join(ssum, lsuffix="_m", rsuffix="_s", how="inner")
+    for s in sorted(both.index.get_level_values(0).unique()):
+        b = both.loc[s]
+        off = {c: int(((b[c + "_m"].fillna(0) - b[c + "_s"].fillna(0)).abs() > 0).sum()) for c in chk}
+        off = {c: n for c, n in off.items() if n}
+        print(f"Match reports vs season totals {s}: {len(b)} players, "
+              + (f"differ on {off}" if off else "all agree"))
+    pm["big"] = [o in top[s] for s, o in zip(pm.season, pm.opp)]
+    big_rows = pm[pm.big & (pm.minutes > 0)]
+    big_tot = big_rows.groupby("player").agg({**{k: "sum" for k in counts}, "minutes": "sum", "game_id": "nunique"})
+    big_has = big_rows.groupby("player")[counts].apply(lambda d: d.notna().any())
+    big_raw = pd.DataFrame(index=big_tot.index)
+    for k in counts:
+        if k in STATS and k not in RATE:
+            big_raw[k] = (big_tot[k] / (big_tot.minutes / 90)).where(big_has[k])
+    big_raw["save_pct"] = (100 * big_tot.saves / big_tot.shots_on_target_against).where(big_tot.shots_on_target_against > 0)
+    big_ok = set(big_tot.index[big_tot.minutes >= MIN_BIG])
+else:
+    print("No data/players_matches.csv: big-game split left empty (run fetch_match_logs.py)")
+
 players = []
 pop = {g: tot.index[tot.main == g] for g in GROUPS}
 score_pop = {}
@@ -210,6 +274,25 @@ for g in GROUPS:   # composite scores of each position's own players, for the 0-
     P = pd.DataFrame({k: pct_against(rated.loc[pop[g], k], rated.loc[pop[g], k], STATS[k][1]) for k in FEATURES[g]})
     w = np.array([weights[g]["used"][k] for k in FEATURES[g]])
     score_pop[g] = (P[FEATURES[g]] / 100) @ w
+def big_for(name: str):
+    """Raw per-90 against top-8 opponents, with percentiles among the same position's rated
+    players who have MIN_BIG+ such minutes. None without match reports; zeros if he never faced one."""
+    if big_rows is None:
+        return None
+    if name not in big_tot.index:
+        return {"minutes": 0, "matches": 0, "per90": {k: None for k in STATS}, "pct": {}}
+    r = tot.loc[name]
+    pct = {}
+    if name in big_ok:
+        for g in dict.fromkeys([r.main] + ([r.alt] if r.alt in GROUPS and r.alt != r.main else [])):
+            peers = [p for p in pop[g] if p in big_ok]
+            pct[g] = {k: (None if math.isnan(v := pct_against(pd.Series([big_raw.at[name, k]]), big_raw.loc[peers, k], STATS[k][1])[0])
+                          else round(float(v), 1)) for k in FEATURES[g]}
+    return {"minutes": int(big_tot.at[name, "minutes"]), "matches": int(big_tot.at[name, "game_id"]),
+            "per90": {k: None if pd.isna(big_raw.at[name, k]) else round(float(big_raw.at[name, k]), 3) for k in STATS},
+            "pct": pct}
+
+
 for name, r in tot.iterrows():
     groups = {}
     for g in dict.fromkeys([r.main] + ([r.alt] if r.alt in GROUPS and r.alt != r.main else [])):
@@ -226,6 +309,7 @@ for name, r in tot.iterrows():
         "opp_elo": round(float(r.opp_elo)),
         "per90": {k: None if pd.isna(raw.at[name, k]) else round(float(raw.at[name, k]), 3) for k in STATS},
         "groups": groups,
+        "big": big_for(name),
     })
 
 app["player_ratings"] = {
@@ -234,6 +318,12 @@ app["player_ratings"] = {
     "features": FEATURES, "weights": weights,
     "opponent": {"elo_coef": round(elo_coef, 4), "mean_opp_elo": round(mean_opp)},
     "team_of_season": tots.to_dict(orient="records"),
+    "big_games": None if big_rows is None else {
+        "top_n": TOP_N, "min_minutes": MIN_BIG, "clubs": top,
+        "peers": {g: sum(p in big_ok for p in pop[g]) for g in GROUPS},
+        "matches": int(pm.game_id.nunique()),
+        "through": {s: str(d) for s, d in pm.groupby("season").date.max().items()},
+    },
     "players": players,
 }
 (DATA / "app_data.json").write_text(json.dumps(app, ensure_ascii=False), encoding="utf-8")

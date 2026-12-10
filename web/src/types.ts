@@ -98,6 +98,16 @@ export interface RatedPlayer {
   main: PosGroup; alt: PosGroup | null; opp_elo: number;
   per90: Record<string, number | null>;               // raw per-90 (save_pct is a percentage)
   groups: Partial<Record<PosGroup, RatedGroup>>;      // main group, plus the second role if any
+  // Against each season's top-8 Elo clubs, from FBref match reports; null when those were not fetched.
+  // pct only for groups where he has big_games.min_minutes+ such minutes.
+  big: BigGames | null;
+}
+export interface BigGames { minutes: number; matches: number; per90: Record<string, number | null>; pct: Partial<Record<PosGroup, Record<string, number | null>>> }
+export interface BigGamesInfo {
+  top_n: number; min_minutes: number;
+  clubs: Record<Season, string[]>;              // each season's top clubs by end-of-season Elo (to date for 2026/27)
+  peers: Record<PosGroup, number>;              // rated players per group with min_minutes+ big-game minutes
+  matches: number; through: Record<Season, string>;
 }
 export interface TeamOfSeasonPick { season: Season; uefa_name: string; fbref_name: string; club: string; uefa_position: string; source_url: string }
 export interface PlayerRatings {
@@ -107,6 +117,7 @@ export interface PlayerRatings {
   weights: Record<PosGroup, RatingWeights>;
   opponent: { elo_coef: number; mean_opp_elo: number };
   team_of_season: TeamOfSeasonPick[];
+  big_games: BigGamesInfo | null;
   players: RatedPlayer[];
 }
 

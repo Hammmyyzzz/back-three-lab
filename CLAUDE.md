@@ -23,6 +23,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/update_live.py` fetches 2026/27 results from football-data.org (key `FOOTBALL_DATA_KEY` in `.env`),
   stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
 - `pipeline/fetch_fbref.py` advanced player stats via soccerdata (run locally; FBref blocks servers)
+- `pipeline/fetch_match_logs.py` per-match player stats from FBref match reports → `data/players_matches.csv`
+  (run locally after each matchday; ratings.py uses it for the Compare page's "vs top-8 Elo" line and checks it against season totals)
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)
 - `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`
 - `.github/workflows/deploy.yml` builds data + site and publishes to GitHub Pages

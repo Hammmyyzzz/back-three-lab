@@ -36,6 +36,11 @@ function Side({ p, group, setGroup, tone, data }: {
       </div>
       <p className="cmp-rating"><b>{r?.rating == null ? "–" : Math.round(r.rating)}</b>
         <span>statistical rating among {population(data, group).length} {GROUP_PLURAL[group]}, 0 to 100</span></p>
+      <dl className="cmp-mins">
+        <div><dt>All matches</dt><dd>{p.minutes.toLocaleString()} min</dd></div>
+        <div><dt>Vs top-{data.big_games?.top_n ?? 8} Elo</dt>
+          <dd>{p.big == null ? "–" : `${p.big.minutes.toLocaleString()} min, ${p.big.matches} ${p.big.matches === 1 ? "match" : "matches"}`}</dd></div>
+      </dl>
     </div>
   );
 }
@@ -53,6 +58,7 @@ export function Compare({ data, args }: { data: PlayerRatings; args: string[] })
   // Keep the pair in the address so it can be shared, without the jump to the top a hash change makes.
   useEffect(() => { history.replaceState(null, "", compareHref(a, b)); }, [a, b]);
 
+  const topN = data.big_games?.top_n ?? 8, minBig = data.big_games?.min_minutes ?? 270;
   const keys = [...new Set([...data.features[ga], ...data.features[gb]])];
   const ra = A.groups[ga]?.rating, rb = B.groups[gb]?.rating;
   const same = ga === gb;
@@ -68,7 +74,8 @@ export function Compare({ data, args }: { data: PlayerRatings; args: string[] })
       <h1>{title}</h1>
       <p className="lede">
         Per-90 figures from FBref across every new-format season, each set against players of the same position with
-        {" "}{data.min_minutes}+ minutes. The bar is the percentile: 90 means better than 90% of that group.
+        {" "}{data.min_minutes}+ minutes. The bar is the percentile: 90 means better than 90% of that group. Each stat shows all
+        matches and, below, only matches against the {topN} strongest clubs by Elo: how a player does in big games.
       </p>
       <div className="controls">
         <Picker label="First player" value={a} names={names} onPick={setA} />
@@ -83,14 +90,22 @@ export function Compare({ data, args }: { data: PlayerRatings; args: string[] })
       <div className="cmp-rows" role="table" aria-label={`${a} and ${b}, per 90 minutes and percentile`}>
         {keys.map((k) => {
           const s = data.stats[k];
+          const line = (tag: string, v: number | null | undefined, pc: number | null | undefined, inGroup: boolean, why?: string) => (
+            <div className="cmp-line">
+              <span className="k">{tag}</span>
+              <span className="v">{fmtStat(k, v ?? null)}</span>
+              <span className="track">{inGroup && pc != null && <i style={{ width: `${pc}%` }} />}</span>
+              <span className="p">{!inGroup ? "not in this role" : pc == null ? (why ?? "–") : ordinal(Math.round(pc))}</span>
+            </div>
+          );
           const cell = (p: RatedPlayer, g: PosGroup, tone: "a" | "b") => {
-            const pc = p.groups[g]?.pct[k];
             const inGroup = data.features[g].includes(k);
+            const big = p.big;
+            const short = big != null && big.minutes < minBig;
             return (
               <div className={`cmp-side ${tone}`} role="cell">
-                <span className="v">{fmtStat(k, p.per90[k])}</span>
-                <span className="track">{inGroup && pc != null && <i style={{ width: `${pc}%` }} />}</span>
-                <span className="p">{!inGroup ? "not in this role" : pc == null ? "–" : ordinal(Math.round(pc))}</span>
+                {line("All", p.per90[k], p.groups[g]?.pct[k], inGroup)}
+                {line(`Top ${topN}`, big?.per90[k], big?.pct[g]?.[k], inGroup, big?.minutes === 0 ? `no top-${topN} matches` : short ? `under ${minBig} min` : undefined)}
               </div>
             );
           };
@@ -110,6 +125,15 @@ export function Compare({ data, args }: { data: PlayerRatings; args: string[] })
         two roles can be switched to the second. The per-90 figures here are raw; the statistical rating also adjusts for
         opponent strength (see <a href="#methods">Methods</a>). FBref has no passing, carrying, aerial or clearance data, so those
         parts of the game are missing, which matters most for deep midfielders and centre-backs.
+      </p>
+      <p className="note">
+        {data.big_games == null
+          ? "Big-game figures need FBref match reports, which have not been fetched, so they show a dash."
+          : <>Top {topN}: matches against each season's {topN} highest clubs by Elo at the end of the season (Elo to date for
+            2026/27), from {data.big_games.matches} FBref match reports. Its percentile is against the same position's rated
+            players with {minBig}+ such minutes ({same ? `${data.big_games.peers[ga]} ${GROUP_PLURAL[ga]}` : `${data.big_games.peers[ga]} ${GROUP_PLURAL[ga]} and ${data.big_games.peers[gb]} ${GROUP_PLURAL[gb]}`});
+            {" "}below that the per-90 is shown without one. A player's own club never counts as his opponent, so a player at a
+            top-{topN} club faces fewer of them. The clubs: {Object.entries(data.big_games.clubs).map(([s, c]) => `${s} ${c.map(clubName).join(", ")}`).join("; ")}.</>}
       </p>
     </section>
   );

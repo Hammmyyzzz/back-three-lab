@@ -152,11 +152,22 @@ export function Methods({ data }: { data: AppData }) {
           (goalkeeper, defender, midfielder, forward). A percentile of 80 means the player beats 80% of that group.
         </p>
         <p>
-          <b>Opponent strength.</b> FBref publishes season totals, not match-by-match lines, so each player is credited with his
+          <b>Opponent strength.</b> The rating is built from season totals, so each player is credited with his
           club's average pre-match opponent Elo that season. Goals, assists and shots are scaled by the goals model's own Elo
           effect ({Math.exp(PR.opponent.elo_coef).toFixed(3)} times per 100 points), so the same output against stronger opponents
           counts for more; a keeper's goals against is scaled the other way. Tackles, interceptions, crosses, fouls and save % are
           left as they are. The average opponent was rated {PR.opponent.mean_opp_elo}.
+        </p>
+        <p>
+          <b>Big games.</b>{" "}
+          {PR.big_games == null
+            ? "The Compare page's big-game line needs FBref match reports, which have not been fetched, so it shows a dash."
+            : <>The Compare page also splits each stat by opponent, from {PR.big_games.matches} FBref match reports (one line per
+              player per match); added up, they equal FBref's season totals for every player and stat. &ldquo;Top {PR.big_games.top_n}&rdquo; means the {PR.big_games.top_n} highest clubs by Elo at the end of
+              that season, Elo to date for 2026/27. End-of-season Elo is used because every club starts the new format at 1500, so
+              kick-off ratings early in 2024/25 tell little. Those figures are raw per-90s, not opponent-adjusted, and their
+              percentile is against the same position's rated players with {PR.big_games.min_minutes}+ such minutes. They are not
+              part of the rating. Match reports run through {Object.entries(PR.big_games.through).map(([s, d]) => `${d} (${s})`).join(", ")}.</>}
         </p>
         <p>
           <b>Weights.</b> For each position a logistic regression learned which stats separate UEFA's official Champions League
