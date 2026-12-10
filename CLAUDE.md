@@ -27,6 +27,12 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - 90% ranges: ratings.py bootstraps every player per-90 (all matches and v top 8) and the rating by match from
   `data/players_matches.csv`; `pipeline/team_ranges.py` → `team_ranges` (club goals for/against per match, for the
   Predictor). 2,000 resamples, seed 20261210. "Clear edge" only when ranges do not overlap. Run team_ranges after ratings
+- `pipeline/fetch_api_football.py` 2024/25 per-match player stats from API-Football (`fixtures/players`; free plan covers
+  seasons 2022-2024 only, 100 requests a day reset 00:00 UTC, key `API_FOOTBALL_KEY` in `.env`). Raw responses go to
+  `data/raw/api_football/` (gitignored; resumes, never re-fetches) and `--extract` writes `data/api_football_2024-25.csv`. Local only
+- `pipeline/passing.py` → `passing` (the 2024/25 passing view on Compare and By position, kept out of the rating). Names are
+  matched by club plus name; unmatched ones go to `data/api_football_unmatched.csv`, and `data/api_football_aliases.csv` holds
+  only pairs the user has confirmed. Published only when all 189 matches are in. Run after team_ranges
 - `tests/test_predictions_log.py` fails if any committed row of the log changes (needs full git history)
 - `pipeline/readme_results.py` → rewrites the README Results table (between `<!-- results:start/end -->`) from `predictor.json`
 - `pipeline/update_live.py` fetches 2026/27 results from football-data.org (key `FOOTBALL_DATA_KEY` in `.env`),
@@ -45,7 +51,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
 
 ## Commands (Windows)
 - Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy soccerdata`
-- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, team_ranges, track_record, readme_results in that order, then copy `data/app_data.json` to `app/` and `web/public/`
+- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, team_ranges, passing, track_record, readme_results in that order, then copy `data/app_data.json` to `app/` and `web/public/`
 - After each matchday: results, the whole pipeline (ratings included) and the deploy run automatically in the
   scheduled workflow (`update_live.py`; `--dry-run` to only check, `--pipeline-only` to rebuild without fetching).
   If it reports a conflict, fix the CSV by hand from UEFA.com. FBref is the one manual step: run `.\update_local.ps1`

@@ -112,8 +112,8 @@ export default function App() {
             {route.page === "home" && <Home data={data} />}
             {route.page === "teams" && <TeamTable teams={data.teams} />}
             {route.page === "players" && <Players players={data.players} />}
-            {route.page === "compare" && <Compare data={data.player_ratings} generated={data.generated} args={"args" in route ? route.args ?? [] : []} />}
-            {route.page === "ratings" && <Ratings data={data.player_ratings} args={"args" in route ? route.args ?? [] : []} />}
+            {route.page === "compare" && <Compare data={data.player_ratings} passing={data.passing} generated={data.generated} args={"args" in route ? route.args ?? [] : []} />}
+            {route.page === "ratings" && <Ratings data={data.player_ratings} passing={data.passing} args={"args" in route ? route.args ?? [] : []} />}
             {route.page === "benefit" && <Benefit effect={data.format_effect} players={data.players.all} />}
             {route.page === "simulator" && <Simulator sims={data.simulation} />}
             {route.page === "predictor" && <Predictor generated={data.generated} args={"args" in route ? route.args ?? [] : []} model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} />}
@@ -137,6 +137,7 @@ export default function App() {
               Matches 2021/22 to 2025/26: <a href="https://github.com/openfootball/champions-league">openfootball</a> (public domain).{" "}
               2026/27 results and fixtures: UEFA.com, updated through the <a href="https://www.football-data.org">football-data.org</a> API.{" "}
               Player minutes, shots, tackles and saves: <a href="https://fbref.com">FBref</a>.{" "}
+              2024/25 passes, key passes, dribbles and duels: <a href="https://www.api-football.com">API-Football</a>.{" "}
               Scorer and assist leaderboards: MyFootballFacts (2024/25) and ESPN (2025/26, 2026/27).
             </p>
             <p><a href="#methods">How the numbers are made</a></p>

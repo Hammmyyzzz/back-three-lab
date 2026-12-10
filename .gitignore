@@ -8,3 +8,9 @@ __pycache__/
 
 # Browser-driver lock files soccerdata leaves while fetching
 pipeline/downloaded_files/
+
+# API-Football raw responses: saved so nothing is fetched twice; the deploy reads data/api_football_2024-25.csv
+data/raw/api_football/
+
+# Local preview of a partial API-Football season (passing.py with PASSING_PREVIEW=1); never deployed
+web/preview/

@@ -1,0 +1,47 @@
+club,api_name,api_player_id,api_minutes,api_matches,closest_fbref,fbref_minutes,similarity
+Aston Villa,Emiliano Buendía,19071,33,3,Emi Buendía,114,0.81
+Atalanta,Éderson,10097,450,5,Éderson Silva,739,0.7
+Bayern Munich,Min-jae Kim,2897,513,6,Kim Min-jae,1066,0.64
+Benfica,Anatoliy Trubin,675,450,5,Anatolii Trubin,1080,0.93
+Benfica,Leandro Barreiro,25918,25,3,Leandro Barreiro Martins,267,0.8
+Bologna,Charalampos Lykogiannīs,30553,236,3,Babis Lykogiannis,369,0.7
+Brest,Mama Baldé,41323,225,5,Mama Samba Baldé,451,0.77
+Celtic,Luis Palma,27760,16,1,Luis Enrique Palma,35,0.71
+Dortmund,Giovanni Reyna,161921,28,1,Gio Reyna,278,0.78
+Feyenoord,In-Beom Hwang,2901,449,5,Hwang In-beom,568,0.54
+Feyenoord,Chris-Kévin Nadje,275268,49,2,Chris Nadje,90,0.79
+Girona,Viktor Tsygankov,2182,190,3,Viktor Tsyhankov,325,0.94
+Girona,Min-su Kim,397941,11,1,Kim Minsu,13,0.53
+Inter,Yann Bisseck,24953,407,6,Yann Aurel Bisseck,701,0.8
+Juventus,Juan Cabal,125674,158,2,Juan David Cabal,157,0.77
+Juventus,Bremer,30497,96,2,Gleison Bremer,95,0.6
+Leverkusen,Alejandro Grimaldo,563,519,6,Álex Grimaldo,865,0.77
+Leverkusen,Victor Okoh Boniface,39071,218,3,Victor Boniface,240,0.86
+Lille,Matias Fernandez,340077,231,5,Matias Fernandez-Pardo,263,0.84
+Lille,Mohamed Bayo,24288,75,2,Mohamed Lamine Bayo,137,0.77
+Lille,Hakon Arnar Haraldsson,67889,20,2,Hákon Haraldsson,306,0.84
+Liverpool,Andrew Robertson,289,277,5,Andy Robertson,550,0.87
+Liverpool,Konstantinos Tsimikas,1600,263,4,Kostas Tsimikas,443,0.83
+Man City,Savinho,266657,302,4,Sávio,576,0.83
+Man City,Ederson,617,270,3,Ederson Moraes,720,0.67
+Milan,Emerson Royal,1566,305,5,Emerson,317,0.7
+PSG,Fabián Ruiz,328,327,6,Fabián Ruiz Peña,1145,0.81
+PSG,Kang-in Lee,927,323,6,Lee Kang-in,468,0.64
+PSG,Matvey Safonov,2068,180,2,Matvei Safonov,180,0.93
+PSV,Richard Ledezma,102851,157,5,Richy Ledezma,574,0.86
+RB Leipzig,Eljif Elmas,1358,46,3,Elif Elmas,36,0.95
+Real Madrid,Daniel Carvajal,733,180,2,Dani Carvajal,180,0.93
+Red Star Belgrade,Timi Max Elšnik,17789,450,5,Timi Elšnik,720,0.85
+Red Star Belgrade,Young-woo Seol,197985,450,5,Seol Young-woo,700,0.64
+Red Star Belgrade,Silas Katompa Mvumpa,20617,380,5,Silas Katompa,618,0.79
+Shakhtar Donetsk,Valeriy Bondar,676,540,6,Valerii Bondar,720,0.93
+Shakhtar Donetsk,Georgiy Sudakov,161945,529,6,Heorhiy Sudakov,700,0.87
+Shakhtar Donetsk,Lassina Traoré,555,96,4,Lassina Franck Traoré,146,0.8
+Shakhtar Donetsk,Newerton Palmares,415151,81,3,Newerton,88,0.64
+Slovan Bratislava,Danylo Ignatenko,105321,331,5,Danylo Ihnatenko,329,0.94
+Sporting CP,Maximiliano Araújo,51776,321,6,Maxi Araújo,624,0.76
+Sporting CP,Jeremiah St. Juste,37148,170,4,Jerry St. Juste,291,0.77
+Sturm Graz,Emanuel Aiwu,7719,450,5,Emanuel Aiwum,540,0.96
+Sturm Graz,Daniil Khudyakov,281989,180,2,Daniil Khudiakov,180,0.94
+Young Boys,Mohamed Camara,942,270,3,Mohamed Aly Camara,495,0.88
+Young Boys,Meschack Elia,3034,109,4,Meschak Elia,142,0.96

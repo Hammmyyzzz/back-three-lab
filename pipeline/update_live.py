@@ -9,7 +9,7 @@
 3. Writes the newly finished results (status "played") and any moved kick-off
    dates of matches still to play into the CSV.
 4. Reruns the full pipeline (parse_matches, analyze, predictor, simulate,
-   availability, ratings, team_ranges, track_record, readme_results) and
+   availability, ratings, team_ranges, passing, track_record, readme_results) and
    copies data/app_data.json to app/ and web/public/. With --log-predictions
    (the scheduled workflow), log_predictions.py appends forecasts for fixtures
    not yet logged to data/predictions_log.csv right after simulate.py.
@@ -44,7 +44,7 @@ API_URL = "https://api.football-data.org/v4/competitions/CL/matches?season=2026"
 LOCAL_TZ = ZoneInfo("Europe/Paris")
 FIELDS = ["matchday", "date", "home", "home_goals", "away_goals", "away", "status"]
 PIPELINE = ["parse_matches.py", "analyze.py", "predictor.py", "simulate.py", "availability.py",
-            "ratings.py", "team_ranges.py", "track_record.py", "readme_results.py"]
+            "ratings.py", "team_ranges.py", "passing.py", "track_record.py", "readme_results.py"]
 
 # football-data.org club names -> the UEFA.com spellings used in the CSV.
 # A club missing here stops the update rather than guessing.

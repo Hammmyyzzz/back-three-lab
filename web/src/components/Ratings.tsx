@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
-import type { PlayerRatings, PosGroup, RatedPlayer } from "../types";
-import { clubName, playerHref } from "../data";
+import type { Passing, PlayerRatings, PosGroup, RatedPlayer } from "../types";
+import { clubName, passingShown, playerHref } from "../data";
+import { PassingTable, PassingTag, fmtPass } from "./Passing";
+import { ModeChips } from "./Compare";
 import { Scroll } from "./Scroll";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { GROUPS, GROUP_PLURAL, cap, compareHref, fmtStat } from "./ratingUtil";
 
 interface Row { p: RatedPlayer; rating: number | null; second: boolean }
 
-export function Ratings({ data, args }: { data: PlayerRatings; args: string[] }) {
+export function Ratings({ data, args, passing }: { data: PlayerRatings; args: string[]; passing?: Passing }) {
   const [group, setGroup] = useState<PosGroup>(() => (GROUPS.includes(args[0] as PosGroup) ? (args[0] as PosGroup) : "MF"));
   const [withSecond, setWithSecond] = useState(false);
-  useEffect(() => { history.replaceState(null, "", `#ratings/${group}`); }, [group]);
+  // "#ratings/MF/passing": the 2024/25 passing view, shown once that season is complete.
+  const show = passingShown(passing);
+  const [mode, setMode] = useState<"rating" | "passing">(() => (show && args[1] === "passing" ? "passing" : "rating"));
+  useEffect(() => { history.replaceState(null, "", `#ratings/${group}${mode === "passing" ? "/passing" : ""}`); }, [group, mode]);
+  const groupChips = GROUPS.map((g) => <button key={g} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>{cap(GROUP_PLURAL[g])}</button>);
 
   const rows = useMemo<Row[]>(() => data.players
     .filter((p) => p.main === group || (withSecond && p.alt === group))
@@ -32,6 +38,32 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
   const top = ranked[0], w = data.weights[group];
   const leader = ranked[0]?.p.player;
 
+  if (mode === "passing" && show) {
+    const P = passing!;
+    const mine = P.players.filter((x) => x.position === group);
+    const most = mine.slice().sort((x, y) => (y.per90.passes ?? 0) - (x.per90.passes ?? 0))[0];
+    return (
+      <section>
+        <p className="kicker">{P.season} passing by position</p>
+        <h1>{most ? `${most.player} made the most passes per 90 among ${GROUP_PLURAL[group]} in ${P.season}: ${fmtPass("passes", most.per90.passes)}` : `${P.season} passing: ${GROUP_PLURAL[group]}`}</h1>
+        <ModeChips mode={mode} setMode={setMode} />
+        <PassingTag p={P} />
+        <p className="lede">
+          The {mine.length} {GROUP_PLURAL[group]} with {P.min_minutes}+ minutes of detailed {P.season} match statistics from
+          API-Football: passes, pass accuracy, key passes, successful dribbles and duels won. Raw figures, not adjusted for
+          opponents, and not part of the three-season rating. Hover a figure for its 90% range.
+        </p>
+        <div className="controls">{groupChips}</div>
+        <PassingTable p={P} group={group} compareLink={(a, b) => `${compareHref(a, b)}/passing`} />
+        <p className="note">
+          Positions are FBref's for {P.season}, at the club where the player played most. Pass % is accurate passes over all
+          passes; the others are per 90 minutes of matches with detailed stats. Names are matched to FBref by club; how empty
+          fields and unmatched names are handled is on <a href="#methods">Methods</a>.
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section>
       <p className="kicker">Statistical rating by position</p>
@@ -44,8 +76,9 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
           ? `The weights were learned from UEFA's Team of the Season picks and beat equal weights when tested on a season they had not seen.`
           : `Every stat counts the same: weights learned from UEFA's Team of the Season did no better than equal weights when tested.`}
       </p>
+      {show && <ModeChips mode={mode} setMode={setMode} />}
       <div className="controls">
-        {GROUPS.map((g) => <button key={g} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>{cap(GROUP_PLURAL[g])}</button>)}
+        {groupChips}
         <span className="sep" />
         <button className="chip" aria-pressed={withSecond} onClick={() => setWithSecond(!withSecond)}>Include second-role players</button>
       </div>

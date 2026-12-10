@@ -269,9 +269,37 @@ export interface SeasonSummary {
   champion: string | null; final: string | null; last_date: string; biggest_win: string;
 }
 
+/** From pipeline/passing.py: 2024/25 passing, dribbles and duels from API-Football (fixtures/players).
+ *  One season only, kept out of the statistical rating. Published only when all `of` matches are in;
+ *  until then `complete` is false and `players` is empty, so the view stays hidden. */
+export type PassingKey = "passes" | "pass_pct" | "key_passes" | "dribbles_won" | "duels_won";
+export interface PassingPlayer {
+  player: string;                // FBref name, matched by club plus name
+  clubs: string[]; position: PosGroup | null;   // FBref 2024/25 position
+  matches: number; minutes: number;             // matches and minutes with detailed stats recorded
+  minutes_all: number;                          // all 2024/25 minutes in API-Football
+  per90: Record<PassingKey, number | null>;     // pass_pct: accurate passes / passes, %
+  pct: Record<PassingKey, number | null>;       // among the same position's players with min_minutes+
+  ci: { matches: number; per90: Record<PassingKey, Range | null>; pct: Record<PassingKey, Range | null> };
+}
+export interface Passing {
+  source: "API-Football"; season: Season; of: number; min_minutes: number;
+  stats: Record<PassingKey, { label: string; per90: boolean }>;
+  complete: boolean; matches: number;
+  players: PassingPlayer[];
+  /** Set only in a local preview file (web/preview/, gitignored): a partial season, never deployed. */
+  preview?: boolean;
+  rounds?: Record<string, number>;
+  coverage?: { player_matches: number; recorded: number; minutes: number; minutes_recorded: number };
+  names?: { api_players: number; matched: number; aliases: number; unmatched: number; unmatched_minutes: number };
+  peers?: Record<PosGroup, number>;
+  bootstrap?: Bootstrap;
+}
+
 export interface AppData {
   generated: string;             // YYYY-MM-DD the pipeline last ran
   player_ratings: PlayerRatings;
+  passing?: Passing;
   track_record: TrackRecord;
   team_ranges: TeamRanges;
   seasons: Record<Season, SeasonSummary>;

@@ -39,7 +39,7 @@ export function Methods({ data }: { data: AppData }) {
       </p>
       <ul className="toc">
         {[["elo", "Elo ratings"], ["poisson", "The goals model"], ["dc", "Dixon-Coles"], ["walk", "Walk-forward testing"],
-          ["results", "Test results"], ["mc", "Monte Carlo"], ["rating", "Statistical player rating"], ["ranges", "Confidence ranges"], ["limits", "Limitations"]].map(([id, t]) => (
+          ["results", "Test results"], ["mc", "Monte Carlo"], ["rating", "Statistical player rating"], ["ranges", "Confidence ranges"], ["passing", "2024/25 passing"], ["limits", "Limitations"]].map(([id, t]) => (
           <li key={id}><a href={`#methods`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView(); }}>{t}</a></li>
         ))}
       </ul>
@@ -243,6 +243,41 @@ export function Methods({ data }: { data: AppData }) {
           does not record still has no figure and no range.
         </p>
 
+        <h3 id="passing">2024/25 passing (API-Football)</h3>
+        <p>
+          FBref publishes no passing data for these matches, so passes, pass accuracy, key passes, dribbles and duels come
+          from <a href="https://www.api-football.com">API-Football</a>'s statistics for each player in each match. Its free plan
+          covers 2024/25 but not later seasons, so this is a <b>separate view for 2024/25 only</b>, on <a href="#compare">Compare</a>
+          {" "}and <a href="#ratings">By position</a>. It is kept out of the three-season statistical rating, which needs the same
+          stats for every season.
+        </p>
+        <p>
+          <b>Empty fields.</b> API-Football leaves a count empty when it has nothing recorded, so empty can mean 0 or missing.
+          The rule: in a match where the player has minutes <i>and</i> at least one detailed stat recorded (passes, shots,
+          tackles, duels, dribbles or fouls), an empty count is 0. Where he has minutes but none of those, every stat from that
+          match is treated as missing, and those minutes are left out of his per-90s.
+        </p>
+        <p>
+          <b>Names.</b> Each API-Football player is matched to FBref by club plus name. Accents, capitals, dots and hyphens are
+          ignored, but nothing else is guessed. A player whose name does not match is not used and is not dropped silently: every
+          one is listed with his club and minutes for a confirmed alias, and only confirmed aliases are added.
+          {data.passing?.complete && data.passing.names && <> Of {data.passing.names.api_players.toLocaleString()} names,
+            {" "}{data.passing.names.matched.toLocaleString()} are matched ({data.passing.names.aliases} by confirmed alias) and
+            {" "}{data.passing.names.unmatched} are not ({data.passing.names.unmatched_minutes.toLocaleString()} minutes).</>}
+        </p>
+        <p>
+          <b>Figures.</b> Pass accuracy is accurate passes over all passes; the others are per 90 minutes. A player needs
+          {" "}{data.passing?.min_minutes ?? 450}+ minutes with detailed stats in 2024/25, and percentiles are against players of the
+          same FBref 2024/25 position. The 90% ranges and verdicts work as above, resampling his 2024/25 matches. The figures are raw:
+          unlike the rating, they are not adjusted for opponent strength.
+        </p>
+        <p>
+          <b>Only with the whole season.</b> The view appears only once all {data.passing?.of ?? 189} matches are in. The free plan
+          allows 100 requests a day, so the season is fetched over two days, and the first half is nearly all league phase.
+          {data.passing && !data.passing.complete && <> At the moment {data.passing.matches} of {data.passing.of} matches are in, so
+            it is hidden.</>}
+        </p>
+
         <h3 id="limits">Limitations</h3>
         <ul>
           <li><b>League phase only, so far.</b> The live simulation stops at the end of the league phase; the play-offs and knockout rounds are not simulated yet.</li>
@@ -252,7 +287,7 @@ export function Methods({ data }: { data: AppData }) {
           <li><b>Hand-set Elo.</b> The rating's K and home advantage were chosen, not fitted.</li>
           <li><b>Leaderboard players only.</b> Season scorer lists have cut-offs, so a player's goals across seasons are a minimum, not an exact total.</li>
           <li><b>Formats differ.</b> The old-format comparison sets six group games against eight league games and a different set of opponents; it describes what happened, not what caused it.</li>
-          <li><b>The player rating sees only what FBref publishes.</b> There is no passing, progressive carrying, chance creation beyond assists, aerial duels, clearances, blocks or pressing data, so deep-lying midfielders and centre-backs are judged on a thin slice of their game, and the midfielder rating leans towards attacking midfielders.</li>
+          <li><b>The player rating sees only what FBref publishes.</b> There is no passing, progressive carrying, chance creation beyond assists, aerial duels, clearances, blocks or pressing data, so deep-lying midfielders and centre-backs are judged on a thin slice of their game, and the midfielder rating leans towards attacking midfielders. The <a href="#passing">2024/25 passing figures</a> from API-Football are shown separately and are not part of it.</li>
           <li><b>Tiny training set.</b> The weights rest on {PR.team_of_season.length} UEFA picks across two seasons ({GROUPS.map((g) => `${PR.weights[g].picks} ${GROUP_PLURAL[g]}`).join(", ")}). They also reflect what UEFA's observers value, which is not the same as what wins matches. Several picks are in the rated group too, so their own high ratings are partly what the weights were fitted to.</li>
           <li><b>Club-level opponent strength.</b> A player who missed the hardest games is credited with his club's full schedule; keeper goals against and clean sheets depend heavily on the defence in front of him.</li>
           <li><b>Highlight links are searches.</b> Each match links to a video search, not to a specific clip.</li>

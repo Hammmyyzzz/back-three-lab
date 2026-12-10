@@ -3,8 +3,19 @@ import type { AppData, Predictor } from "./types";
 export async function loadData(): Promise<AppData> {
   const res = await fetch("./app_data.json");
   if (!res.ok) throw new Error(`Could not load data (${res.status})`);
-  return res.json() as Promise<AppData>;
+  const data = (await res.json()) as AppData;
+  // Local development only (removed from the build): while the 2024/25 passing season is incomplete,
+  // show the partial figures from web/preview/ (gitignored), labelled as a preview on the page.
+  if (import.meta.env.DEV && !data.passing?.complete) {
+    const pre = await fetch("./preview/passing_PREVIEW_partial.json").catch(() => null);
+    if (pre?.ok && pre.headers.get("content-type")?.includes("json")) data.passing = { ...(await pre.json()), preview: true };
+  }
+  return data;
 }
+
+/** The 2024/25 passing view shows only with the full season, or as a labelled preview in local development. */
+export const passingShown = (p: AppData["passing"]): p is NonNullable<AppData["passing"]> =>
+  !!p && p.players.length > 0 && (p.complete || p.preview === true);
 
 const factorial = (n: number): number => (n <= 1 ? 1 : n * factorial(n - 1));
 const poisson = (lambda: number, k: number) => (Math.exp(-lambda) * lambda ** k) / factorial(k);
@@ -94,11 +105,14 @@ export const slug = (name: string) => encodeURIComponent(name.replace(/ /g, "-")
 /** The name a link part stands for: an exact name (older "%20" links) or its hyphen form. No two names share one. */
 export function fromSlug(part: string | undefined, names: Iterable<string>): string | undefined {
   if (!part) return undefined;
-  const want = part.toLowerCase();
+  // Case and accents are ignored, so a hand-typed "Ilkay-Gundogan" finds "İlkay Gündoğan".
+  const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i").toLowerCase();
+  const want = plain(part);
   let hit: string | undefined;
+  // An exact spelling wins; folding is only the fallback, since sources spell some names both ways.
   for (const n of names) {
-    if (n === part) return n;
-    if (!hit && n.replace(/ /g, "-").toLowerCase() === want) hit = n;
+    if (n === part || n.replace(/ /g, "-") === part) return n;
+    if (!hit && plain(n.replace(/ /g, "-")) === want) hit = n;
   }
   return hit;
 }

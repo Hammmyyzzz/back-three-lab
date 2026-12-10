@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import type { PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
-import { clubName, fmtDate, fromSlug, ordinal, playerHref } from "../data";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Passing, PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
+import { clubName, fmtDate, fromSlug, ordinal, passingShown, playerHref } from "../data";
+import { PassingCompare, PassingTag, fmtPass, passingVerdicts } from "./Passing";
 import { GROUP_ONE, GROUP_PLURAL, compareHref, fmtRange, fmtStat, groupsOf, population, verdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
@@ -65,7 +66,17 @@ function Freshness({ data, topN }: { data: PlayerRatings; topN: number }) {
   );
 }
 
-export function Compare({ data, args, generated }: { data: PlayerRatings; args: string[]; generated: string }) {
+/** The two views: the three-season FBref rating, and 2024/25 passing (shown once that season is complete). */
+export function ModeChips({ mode, setMode }: { mode: "rating" | "passing"; setMode: (m: "rating" | "passing") => void }) {
+  return (
+    <div className="controls tight">
+      <button className="chip" aria-pressed={mode === "rating"} onClick={() => setMode("rating")}>Three seasons, FBref</button>
+      <button className="chip" aria-pressed={mode === "passing"} onClick={() => setMode("passing")}>2024/25 passing, API-Football</button>
+    </div>
+  );
+}
+
+export function Compare({ data, args, generated, passing }: { data: PlayerRatings; args: string[]; generated: string; passing?: Passing }) {
   const byName = new Map(data.players.map((p) => [p.player, p]));
   const names = [...byName.keys()].sort((x, y) => x.localeCompare(y));
   const pick = (n: string | undefined, fallback: string) => fromSlug(n, names) ?? (byName.has(fallback) ? fallback : names[0]);
@@ -78,10 +89,19 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   const firstA = useRef(A), firstB = useRef(B);
   useEffect(() => { if (A !== firstA.current) setGa(A.main); firstA.current = A; }, [A]);
   useEffect(() => { if (B !== firstB.current) setGb(B.main); firstB.current = B; }, [B]);
+  // 2024/25 passing: its own picks, since it covers players a three-season rating may not.
+  const show = passingShown(passing);
+  const pNames = useMemo(() => (show ? passing!.players.map((x) => x.player).sort((x, y) => x.localeCompare(y)) : []), [show, passing]);
+  const [mode, setMode] = useState<"rating" | "passing">(() => (show && args.at(-1) === "passing" ? "passing" : "rating"));
+  // A named player is kept even without passing figures (the page then says so), never swapped for another.
+  const pPick = (n: string | undefined, fallback: string) => fromSlug(n, pNames) ?? fromSlug(n, names) ?? fallback;
+  const [pa, setPa] = useState(() => pPick(mode === "passing" ? args[0] : a, "Vitinha"));
+  const [pb, setPb] = useState(() => pPick(mode === "passing" ? args[1] : b, "Declan Rice"));
   // Keep the exact view in the address so it can be shared, without the jump to the top a hash change makes.
   useEffect(() => {
-    history.replaceState(null, "", compareHref(a, b, ga === A.main && gb === B.main ? undefined : [ga, gb]));
-  }, [a, b, ga, gb, A, B]);
+    history.replaceState(null, "", mode === "passing" ? `${compareHref(pa, pb)}/passing`
+      : compareHref(a, b, ga === A.main && gb === B.main ? undefined : [ga, gb]));
+  }, [mode, pa, pb, a, b, ga, gb, A, B]);
 
   const topN = data.big_games?.top_n ?? 8, minBig = data.big_games?.min_minutes ?? 270;
   const keys = [...new Set([...data.features[ga], ...data.features[gb]])];
@@ -124,11 +144,58 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
     };
   };
 
+  if (mode === "passing" && show) {
+    const P = passing!;
+    const vs = passingVerdicts(P, pa, pb);
+    const edges = (side: "a" | "b") => vs?.filter((x) => x.v.edge === side).map((x) => P.stats[x.k].label.toLowerCase()) ?? [];
+    const ea = edges("a"), eb = edges("b");
+    const ptitle = !vs ? `${pa} and ${pb}: ${P.season} passing`
+      : ea.length + eb.length === 0 ? `${pa} v ${pb}, ${P.season} passing: too close to call on all ${vs.length}`
+      : `${pa} v ${pb}, ${P.season} passing: ${[ea.length ? `clear edge to ${pa} on ${ea.join(", ")}` : "",
+          eb.length ? `clear edge to ${pb} on ${eb.join(", ")}` : ""].filter(Boolean).join("; ")}`;
+    const pcard = (): CardSpec => {
+      const pair = (x: string, y: string) => [{ text: x, tone: "a" as const }, { text: " v ", tone: "mute" as const }, { text: y, tone: "b" as const }];
+      const pick = (vs ?? []).slice().sort((x, y) => Number(!!y.v.edge) - Number(!!x.v.edge)).slice(0, 4);
+      const plain = (t: string) => { const x = t.replace(/ \(.*\)$/, ""); return x.charAt(0).toLowerCase() + x.slice(1); };
+      return {
+        kicker: `Compare players · ${P.season} only, source: API-Football`,
+        headline: ptitle,
+        stats: pick.map(({ k, A: X, B: Y, v }) => ({
+          value: pair(fmtPass(k, X.per90[k]), fmtPass(k, Y.per90[k])),
+          label: `${P.stats[k].label}${k === "pass_pct" ? "" : " per 90"}: ${plain(v.text)}`,
+        })),
+        sample: vs ? `${pa} ${vs[0].A.minutes.toLocaleString()} min in ${vs[0].A.matches} matches, ${pb} ${vs[0].B.minutes.toLocaleString()} in ${vs[0].B.matches}, ${P.season}` : P.season,
+        date: `data to ${fmtDate(generated)}`,
+        file: `${pa} v ${pb} ${P.season} passing`,
+      };
+    };
+    return (
+      <section>
+        <p className="kicker">Compare players</p>
+        <h1>{ptitle}</h1>
+        {vs && <Share card={pcard} />}
+        <ModeChips mode={mode} setMode={setMode} />
+        <PassingTag p={P} />
+        <p className="lede">
+          Passes, pass accuracy, key passes, successful dribbles and duels won in every {P.season} Champions League match, from
+          API-Football's match statistics. One season only, so it sits apart from the three-season rating. The bar is the
+          percentile among players of the same position; a clear edge needs 90% ranges that do not overlap.
+        </p>
+        <div className="controls">
+          <Picker label="First player" value={pa} names={pNames} onPick={setPa} />
+          <Picker label="Second player" value={pb} names={pNames} onPick={setPb} />
+        </div>
+        <PassingCompare p={P} a={pa} b={pb} />
+      </section>
+    );
+  }
+
   return (
     <section>
       <p className="kicker">Compare players</p>
       <h1>{title}</h1>
       <Share card={card} />
+      {show && <ModeChips mode={mode} setMode={setMode} />}
       <p className="lede">
         Per-90 figures from FBref across every new-format season, each set against players of the same position with
         {" "}{data.min_minutes}+ minutes. The bar is the percentile: 90 means better than 90% of that group. Each stat shows all
