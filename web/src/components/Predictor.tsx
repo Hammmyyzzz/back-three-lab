@@ -110,8 +110,8 @@ function Detail({ p, home, away, model, matches }: { p: Prediction; home: string
                   {row.map((v, j) => {
                     const hot = likely.has(`${i}-${j}`);
                     return (
-                      <td key={j} className={`n${hot ? " likely" : ""}`}
-                        style={hot ? undefined : { background: `color-mix(in srgb, var(--faint) ${Math.round(100 * v / max)}%, transparent)` }}
+                      <td key={j} className={`n${hot ? " likely" : " heat"}`}
+                        style={hot ? undefined : ({ "--heat": `${Math.round(100 * v / max)}%` } as React.CSSProperties)}
                         title={`${home} ${i}–${j} ${away}: ${(v * 100).toFixed(1)}%`}>
                         {(v * 100).toFixed(1)}
                       </td>

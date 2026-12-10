@@ -78,7 +78,7 @@ export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, labelled,
         ))}
         <line className="axis-line" x1={plotL} x2={plotR} y1={axisY} y2={axisY} />
         <text className="axis-title" x={(plotL + plotR) / 2} y={height - 6} textAnchor="middle">{axisTitle}</text>
-        <text className="axis-title" x={width} y={top - 14} textAnchor="end">Change</text>
+        <text className="axis-title" x={width} y={rowY(0) - 12} textAnchor="end">Change</text>
         {rows.map((r, i) => {
           const y = rowY(i), c = tone(r), xa = x(r.a), xb = x(r.b), named = !!c && mode === "highlight" && show.has(r.key);
           const label = <text className={`lab${named ? " strong" : ""}`} x={labelW} y={y + 4.5} textAnchor="end">{r.label}</text>;
@@ -120,7 +120,7 @@ export function EloChart({ history, team, seasonStarts, total }: {
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const narrow = width < 560;
-  const height = narrow ? 260 : 340, top = 16, bottom = 40, left = 48, right = narrow ? 52 : 70;
+  const height = narrow ? 268 : 348, top = 24, bottom = 40, left = 48, right = narrow ? 52 : 70;
   const vals = Object.values(history).flatMap((h) => h.map(([, e]) => e));
   const t = ticks(Math.min(...vals), Math.max(...vals), 5);
   const lo = t.values[0] - t.step / 2, hi = t.values[t.values.length - 1] + t.step / 2;

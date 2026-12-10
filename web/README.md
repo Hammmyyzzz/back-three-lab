@@ -20,7 +20,7 @@ After changing the Python pipeline, copy the new data in:
 - `src/types.ts`: the data contract between Python and TypeScript. Change a field in Python, change it here, and `npm run build` shows every component that breaks.
 - `src/data.ts`: loading, plus the Poisson predictor (the same maths as `analyze.py`).
 - `src/components/`: one file per view: `Home`, `TeamTable`, `TeamPage`, `Players`, `PlayerPage`, `Benefit`, `Simulator`, `Predictor`, `Matches`, `Methods`; shared pieces in `charts.tsx` (dot plot, Elo chart), `Bars.tsx` and `sortable.tsx`.
-- `src/styles.css`: the whole visual system. Paper-white or navy-black ground, one accent (blue) and one supporting colour (orange), fine rules instead of cards, Barlow Condensed for headlines and big numbers, Inter for text, tabular figures, nothing below 13px. Colours use CSS `light-dark()`, so dark mode follows the system.
+- `src/styles.css`: the whole visual system, with every design token in its `:root` block (see "Design" in the main README; `tests/test_design_tokens.py` enforces it). Paper-white or navy-black ground, one accent (blue) and one supporting colour (orange), fine rules instead of cards, Barlow Condensed for headlines and big numbers, Inter for text, tabular figures, nothing below 13px. Colours use CSS `light-dark()`, so dark mode follows the system.
 
 ## Roadmap
 

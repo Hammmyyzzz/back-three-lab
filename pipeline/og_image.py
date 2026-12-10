@@ -18,8 +18,21 @@ FONTS = Path(__file__).resolve().parent / "fonts"
 OUT = ROOT / "web" / "public" / "og.png"
 W_, H_ = 1200, 675
 SITE = "hammmyyzzz.github.io/back-three-lab"
-# The light tokens at the top of web/src/styles.css.
-C = {"bg": "#fbfaf6", "ink": "#15181d", "mute": "#5a616c", "rule": "#dcdfe3", "strong": "#15181d", "accent": "#1a44c8"}
+STYLES = ROOT / "web" / "src" / "styles.css"
+
+
+def light_tokens() -> dict[str, str]:
+    """The light-theme colour tokens, read from the top of web/src/styles.css (the one place colours are defined)."""
+    css = STYLES.read_text(encoding="utf-8")
+    found = dict(re.findall(r"--([a-z-]+):\s*light-dark\((#[0-9a-fA-F]{3,6}),", css))
+    names = {"bg": "bg", "ink": "ink", "mute": "mute", "rule": "rule", "strong": "strong-rule", "accent": "accent"}
+    missing = [v for v in names.values() if v not in found]
+    if missing:
+        raise SystemExit(f"og_image: colour tokens not found in styles.css: {missing}")
+    return {k: found[v] for k, v in names.items()}
+
+
+C = light_tokens()
 
 _cache: dict = {}
 
@@ -72,7 +85,7 @@ def render(spec: dict) -> Image.Image:
     X, W = 72, W_ - 144
     d.rectangle([0, 0, W_, 10], fill=C["accent"])
     y = 88
-    d.text((X, y), spec["kicker"], font=font("text600", 24), fill=C["accent"], anchor="ls")
+    d.text((X, y), spec["kicker"], font=font("text600", 21), fill=C["accent"], anchor="ls")
 
     foot_top = H_ - 96
     stat_top = foot_top - 186
@@ -102,9 +115,9 @@ def render(spec: dict) -> Image.Image:
     for i, s in enumerate(spec["stats"]):
         x = X + i * (col + gap)
         vp = 60
-        while vp > 30 and font("display800", vp).getlength(s["value"]) > col:
+        while vp > 30 and font("display700", vp).getlength(s["value"]) > col:
             vp -= 2
-        d.text((x, stat_top + 76), s["value"], font=font("display800", vp), fill=C["ink"], anchor="ls")
+        d.text((x, stat_top + 76), s["value"], font=font("display700", vp), fill=C["ink"], anchor="ls")
         lp, ll = fit("text400", s["label"], [21, 19, 17, 16, 15], col, 3)
         for j, l in enumerate(ll):
             d.text((x, stat_top + 112 + j * round(lp * 1.35)), l, font=font("text400", lp), fill=C["mute"], anchor="ls")
