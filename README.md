@@ -38,6 +38,12 @@ view, which are next to port ([roadmap](web/README.md)).
   old-format records were tested and left out.
 - **Monte Carlo.** The remaining fixtures are played 10,000 times from the model's expected goals,
   ranked by points, then UEFA's first tiebreaks (goal difference, goals scored).
+- **Player rating.** Each player is compared only with others in the role he started in (from the line-ups:
+  goalkeeper, centre-back, full-back or wing-back, central midfielder, attacking midfielder or winger, striker) and
+  rated on that role's jobs, such as defending, passing, creating, carrying and scoring for a central midfielder. A job
+  is the average of its stats' percentiles; a role's main jobs count double. Defensive and passing numbers are adjusted
+  for possession, attacking output for opponent strength. Nothing is fitted to UEFA's Team of the Season; it is used
+  only as a check.
 
 ## Results
 
@@ -90,9 +96,9 @@ The main analysis tables are written again as SQL in [`pipeline/sql/`](pipeline/
 - team-season tables, with strength of schedule
 - the format effect (which clubs and countries gained from the 36-team format)
 - the all-seasons player leaderboards
-- the position ratings: per-90s, percentiles within each position, the weighted rating and the midfield sub-scores
+- the role ratings: line-up roles, possession- and opponent-adjusted per-90s, percentiles within each role, the jobs and the weighted rating
 
-The rating weights are fitted in Python by a logistic regression and passed to SQL as a table.
+The rating weights (fixed by role) are passed to SQL from app_data.json as a table.
 [`pipeline/sql_check.py`](pipeline/sql_check.py) compares every SQL table with the pandas output, value
 for value, and the build stops if any number differs. `python -m pytest tests` runs the same comparison.
 To explore the data:

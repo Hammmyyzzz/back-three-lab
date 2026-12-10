@@ -34,29 +34,61 @@ WITH long AS (
     SELECT * FROM rating_count_columns UNPIVOT INCLUDE NULLS (value FOR stat IN (COLUMNS(* EXCLUDE (file_row))))
 ),
 wanted AS (   -- per-90 stats, plus the numerators and denominators of the rate stats
-    SELECT stat, direction, adjusted FROM rating_stats WHERE ratio_num IS NULL
-    UNION SELECT ratio_num, 1, FALSE FROM rating_stats WHERE ratio_num IS NOT NULL
-    UNION SELECT ratio_den, 1, FALSE FROM rating_stats WHERE ratio_den IS NOT NULL
+    SELECT stat, direction, adjusted, possession FROM rating_stats WHERE ratio_num IS NULL
+    -- a part that is also a per-90 stat (passes) is already in the list: rates use its raw value
+    UNION SELECT ratio_num, 1, FALSE, FALSE FROM rating_stats
+          WHERE ratio_num IS NOT NULL AND ratio_num NOT IN (SELECT stat FROM rating_stats WHERE ratio_num IS NULL)
+    UNION SELECT ratio_den, 1, FALSE, FALSE FROM rating_stats
+          WHERE ratio_den IS NOT NULL AND ratio_den NOT IN (SELECT stat FROM rating_stats WHERE ratio_num IS NULL)
 )
+-- Possession-adjusted stats (Sportmonks) are rated on their _padj column, summed from each match scaled to an even
+-- share of the ball (player_source.py).
 SELECT ps.pid, ps.season, ps.file_row, w.stat, l.value,
-       CASE WHEN NOT w.adjusted THEN l.value
+       CASE WHEN w.possession THEN lp.value
+            WHEN NOT w.adjusted THEN l.value
             WHEN w.direction > 0 THEN l.value * ps.factor ELSE l.value / ps.factor END AS adj_value
-FROM long l JOIN wanted w USING (stat) JOIN rating_player_seasons ps USING (file_row);
+FROM long l JOIN wanted w USING (stat) JOIN rating_player_seasons ps USING (file_row)
+LEFT JOIN long lp ON lp.file_row = l.file_row AND lp.stat = w.stat || '_padj';
+
+-- Line-up roles (Sportmonks): minutes started in each role over all seasons; the busiest is his group (level: the
+-- first in rating_roles order) and a second one if it has a quarter of them. None of this on FBref (no roles).
+CREATE OR REPLACE TABLE rating_role_minutes AS
+WITH long AS (
+    SELECT * FROM (SELECT pid, COLUMNS('^min_') FROM player_seasons)
+    UNPIVOT (minutes FOR col IN (COLUMNS(* EXCLUDE (pid))))
+)
+SELECT l.pid, r.grp, r.ord, sum(l.minutes) AS minutes
+FROM long l JOIN rating_roles r ON r.grp = substr(l.col, 5)
+GROUP BY ALL;
+
+CREATE OR REPLACE TABLE rating_role_pick AS
+WITH ranked AS (
+    SELECT pid, grp, minutes, sum(minutes) OVER (PARTITION BY pid) AS total,
+           row_number() OVER (PARTITION BY pid ORDER BY minutes DESC, ord) AS rk
+    FROM rating_role_minutes WHERE minutes > 0
+)
+SELECT pid, max(grp) FILTER (WHERE rk = 1) AS role_main,
+       coalesce(max(grp) FILTER (WHERE rk = 2 AND minutes >= 0.25 * total), '') AS role_alt
+FROM ranked GROUP BY pid;
 
 -- One row per player (pid: his Sportmonks ID, or the FBref name split where two people share it): minutes, position from his busiest season, clubs in season order.
 CREATE OR REPLACE TABLE rating_players AS
 WITH first_club AS (SELECT pid, club, min((season, file_row)) AS first FROM rating_player_seasons GROUP BY ALL),
 seasons AS (SELECT pid, list(DISTINCT season ORDER BY season) AS seasons FROM rating_player_seasons GROUP BY ALL)
 SELECT p.pid, arg_max(p.label, p.file_row) AS player, sum(p.minutes) AS minutes,
-       arg_max(p.main, (p.minutes, p.file_row)) AS main,
-       arg_max(p.alt, (p.minutes, p.file_row)) AS alt,
+       CASE WHEN (SELECT count(*) FROM rating_roles) > 0 THEN coalesce(any_value(rp.role_main), '')
+            ELSE arg_max(p.main, (p.minutes, p.file_row)) END AS main,
+       CASE WHEN (SELECT count(*) FROM rating_roles) > 0 THEN coalesce(any_value(rp.role_alt), '')
+            ELSE arg_max(p.alt, (p.minutes, p.file_row)) END AS alt,
        kahan_sum(p.opp_elo * p.minutes) / sum(p.minutes) AS opp_elo,
        (SELECT list(club ORDER BY first) FROM first_club c WHERE c.pid = p.pid) AS clubs,
        (SELECT seasons FROM seasons s WHERE s.pid = p.pid) AS seasons
 FROM rating_player_seasons p
+LEFT JOIN rating_role_pick rp ON rp.pid = p.pid
 GROUP BY p.pid
 HAVING sum(p.minutes) >= (SELECT min_rated FROM params)
-   AND arg_max(p.main, (p.minutes, p.file_row)) IN (SELECT DISTINCT grp FROM rating_features);
+   AND CASE WHEN (SELECT count(*) FROM rating_roles) > 0 THEN coalesce(any_value(rp.role_main), '')
+            ELSE arg_max(p.main, (p.minutes, p.file_row)) END IN (SELECT DISTINCT grp FROM rating_features);
 
 -- Per-90 figures (raw) and opponent-adjusted per-90 (rated); a stat he never has a figure for stays null.
 CREATE OR REPLACE TABLE rating_values AS

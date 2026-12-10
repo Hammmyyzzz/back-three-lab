@@ -91,13 +91,30 @@ export interface PlayerAdvanced {
 }
 
 /** From pipeline/ratings.py: per-90 percentiles by FBref position and the statistical rating. */
-export type PosGroup = "GK" | "DF" | "MF" | "FW";
-export interface RatingStat { label: string; lower_is_better: boolean; opponent_adjusted: boolean }
+/** Sportmonks: line-up roles (GK, CB centre-back, FB full-back or wing-back, CM central midfielder, AW attacking
+ *  midfielder or winger, ST striker). FBref: its four positions (GK, DF, MF, FW). */
+export type PosGroup = "GK" | "CB" | "FB" | "CM" | "AW" | "ST" | "DF" | "MF" | "FW";
+export interface RatingStat {
+  label: string; lower_is_better: boolean; opponent_adjusted: boolean;
+  possession_adjusted?: boolean;          // rated on counts scaled to an even share of the ball
+  ratio?: [string, string] | null;        // a rate: numerator and denominator counts
+}
 export interface RatingFold { test_season: Season; test_picks: number; test_players: number; auc_trained: number; auc_equal: number; auc_nonneg?: number }
 export interface RatingWeights {
-  method: "trained" | "nonneg" | "equal";   // the simplest of equal, non-negative, trained that tests best
-  trained: Record<string, number>; nonneg?: Record<string, number>; equal: Record<string, number>; used: Record<string, number>;
-  sample: number; picks: number; folds: RatingFold[];
+  // components (Sportmonks roles): fixed weights, each job a share (main jobs double), equal within it.
+  // Otherwise (FBref) the simplest of equal, non-negative, trained that tests best.
+  method: "trained" | "nonneg" | "equal" | "components";
+  used: Record<string, number>;
+  components?: Record<string, number>;    // share of the rating per job (scores key)
+  trained?: Record<string, number>; nonneg?: Record<string, number>; equal?: Record<string, number>;
+  sample?: number; picks?: number; folds?: RatingFold[];
+}
+/** How well each season's role ratings rank UEFA's Team of the Season (a check; nothing is fitted to it). */
+export interface RatingCheck { auc: number | null; picks: number; players: number }
+export interface RatingValidation {
+  seasons: Record<Season, RatingCheck>;                 // outfield roles, percentile within role and season
+  roles: Partial<Record<PosGroup, RatingCheck>>;
+  outfield: RatingCheck;
 }
 /** rating is null where the position has no overall rating (no_overall); scores holds that position's
  *  separate scores (midfielders: "attack", "defence"), 0 to 100 among the position. */
@@ -177,6 +194,10 @@ export interface PlayerRatings {
   extra_stats?: Record<string, ExtraStatInfo>;
   /** Which candidate stats each position's rating kept (forward selection on out-of-sample AUC). */
   selection?: Partial<Record<PosGroup, FeatureSelection>>;
+  /** Line-up roles, in order, with their names (Sportmonks); null on FBref (its positions). */
+  roles?: Partial<Record<PosGroup, string>> | null;
+  possession_adjusted?: string[];
+  validation?: RatingValidation | null;
   players: RatedPlayer[];
 }
 

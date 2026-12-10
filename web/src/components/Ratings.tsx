@@ -3,13 +3,14 @@ import type { PlayerRatings, PosGroup, RatedPlayer } from "../types";
 import { clubName, playerHref } from "../data";
 import { Scroll } from "./Scroll";
 import { SortHeaders, useSort, type Column } from "./sortable";
-import { GROUPS, GROUP_PLURAL, cap, compareHref, fmtStat, noOverall, scoreLabel, sideScores } from "./ratingUtil";
+import { GROUP_PLURAL, byJobs, cap, compareHref, fmtStat, groupList, noOverall, scoreLabel, sideScores, toGroup } from "./ratingUtil";
 import { DataCredit } from "./DataCredit";
 
 interface Row { p: RatedPlayer; rating: number | null; second: boolean }
 
 export function Ratings({ data, args }: { data: PlayerRatings; args: string[] }) {
-  const [group, setGroup] = useState<PosGroup>(() => (GROUPS.includes(args[0] as PosGroup) ? (args[0] as PosGroup) : "MF"));
+  const GROUPS = groupList(data);
+  const [group, setGroup] = useState<PosGroup>(() => toGroup(data, args[0]) ?? (data.roles ? "CM" : "MF"));
   const [withSecond, setWithSecond] = useState(false);
   useEffect(() => { history.replaceState(null, "", `#ratings/${group}`); }, [group]);
   const groupChips = GROUPS.map((g) => <button key={g} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>{cap(GROUP_PLURAL[g])}</button>);
@@ -17,7 +18,9 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
   const rows = useMemo<Row[]>(() => data.players
     .filter((p) => p.main === group || (withSecond && p.alt === group))
     .map((p) => ({ p, rating: p.groups[group]?.rating ?? null, second: p.main !== group })), [data, group, withSecond]);
-  const feats = data.features[group];
+  const jobs = byJobs(data, group);
+  // Role ratings: the jobs are the columns (each stat is on the player's page and on Compare).
+  const feats = jobs ? [] : data.features[group];
   // No overall rating for some positions (midfielders: no passing data); their separate scores
   // take its place. The first score keeps the column key "rating", so it stays the default sort.
   const none = noOverall(data, group);
@@ -30,7 +33,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
     ...(scoreKeys.length
       ? scoreKeys.map((s, i): Column<Row> => ({ key: i === 0 ? "rating" : `score_${s}`, label: data.scores![group]![s].label, numeric: true, value: (r) => score(r, s) ?? -1 }))
       : [{ key: "rating", label: "Rating", value: (r: Row) => r.rating ?? -1, numeric: true },
-         ...sideScores(data, group).map((s): Column<Row> => ({ key: `score_${s}`, label: data.scores![group]![s].label, numeric: true, value: (r) => score(r, s) ?? -1 }))]),
+         ...sideScores(data, group).map((s): Column<Row> => ({ key: `score_${s}`, label: `${data.scores![group]![s].label}${(data.weights[group]?.components?.[s] ?? 0) > Math.min(...Object.values(data.weights[group]?.components ?? { x: 0 })) + 1e-9 ? " ×2" : ""}`, numeric: true, value: (r) => score(r, s) ?? -1 }))]),
     ...feats.map((k): Column<Row> => {
       const low = data.stats[k].lower_is_better;
       return { key: k, label: data.stats[k].label, numeric: true, ascending: low,
@@ -58,7 +61,9 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
         best: {data.source === "Sportmonks"
           ? "it cannot see positioning, pressing or chance quality (Sportmonks has no xG)."
           : "it cannot see passing, positioning or anything FBref does not publish."}
-        {" "}{none ? null : w.method !== "equal"
+        {" "}{none ? null : jobs
+          ? `Players are compared with others in the same role, from where they started in each match. Each role is rated on its jobs (the columns, each 0 to 100 among the role), its main jobs counting double (×2), with defensive and passing numbers adjusted for possession. Every player in the role is rated the same way.`
+          : w.method !== "equal"
           ? `The weights were learned from UEFA's Team of the Season picks${w.method === "nonneg" ? ", none below zero," : ""} and beat equal weights when tested on a season they had not seen.`
           : `Every stat counts the same: weights learned from UEFA's Team of the Season did no better than equal weights when tested.`}
         {sideScores(data, group).map((s) => <span key={s}>{" "}The {data.scores![group]![s].label.toLowerCase()} weighs all {data.scores![group]![s].stats.length} rated
@@ -95,10 +100,14 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
         {none
           ? <>{scoreKeys.map((s) => scoreLabel(data, group, s)).join(" and ")}: the average of those stats' opponent-adjusted
             percentiles, equally weighted, shown as a percentile among {GROUP_PLURAL[group]} (0 to 100). Stat columns</>
+          : jobs ? <>Rating: the role's jobs, weighted as on the <a href="#methods">Methods</a> page, shown as a percentile among
+            {" "}{GROUP_PLURAL[group]} (0 to 100); each job is the average of its stats' percentiles among the role. A dash means
+            {" "}{data.source} has no figure. Roles come from the line-ups: each player's is the one he started the most minutes in;
+            &ldquo;Include second-role players&rdquo; adds those with a quarter of their starting minutes in this role, rated against the same players.</>
           : <>Rating: the player's weighted stat percentiles, shown as a percentile among {GROUP_PLURAL[group]} (0 to 100). Stat columns</>}
-        are raw per-90 figures{group === "GK" ? " (save % per shot on target)" : ""}{feats.includes("pass_pct") ? " (pass accuracy: share of passes completed)" : ""}; a dash means {data.source} has no figure.
+        {!jobs && <>{" "}are raw per-90 figures{group === "GK" ? " (save % per shot on target)" : ""}{feats.includes("pass_pct") ? " (pass accuracy: share of passes completed)" : ""}; a dash means {data.source} has no figure.
         Positions are each player's main {data.source} position in his busiest season; "Include second-role players" adds those {data.source}
-        {" "}also lists as {GROUP_PLURAL[group]}, rated against the same group. Weights and test results are on the <a href="#methods">Methods</a> page.
+        {" "}also lists as {GROUP_PLURAL[group]}, rated against the same group. Weights and test results are on the <a href="#methods">Methods</a> page.</>}
       </p>
     </section>
   );

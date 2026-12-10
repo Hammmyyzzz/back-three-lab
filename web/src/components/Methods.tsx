@@ -2,7 +2,8 @@ import type { AppData, FeatureSelection, PosGroup, PredictorReport, TestScores }
 import { fmtDate, pct, safeUrl } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
-import { GROUPS, GROUP_PLURAL, cap, population } from "./ratingUtil";
+import { GROUP_PLURAL, cap, groupList, population } from "./ratingUtil";
+import { RoleRatingTables, RoleRatingText } from "./RoleRatingMethods";
 import { DataCredit } from "./DataCredit";
 
 type Candidate = PredictorReport["candidates"][number];
@@ -28,6 +29,7 @@ export function Methods({ data }: { data: AppData }) {
   const right = (s: TestScores) => Math.round(s.accuracy_1x2 * R.holdout_matches);
   const PR = data.player_ratings;
   const SM = PR.source === "Sportmonks";
+  const GROUPS = groupList(PR);
   const tsLinks = [...new Map(PR.team_of_season.map((t) => [t.season, t.source_url])).entries()];
 
   return (
@@ -148,6 +150,7 @@ export function Methods({ data }: { data: AppData }) {
           end-of-season rating, to show who finished above or below where their strength suggested.
         </p>
 
+        {PR.roles ? <RoleRatingText data={data} /> : <>
         <h3 id="rating">Statistical player rating</h3>
         <p>
           The <a href="#ratings">By position</a> and <a href="#compare">Compare</a> pages use {SM
@@ -224,7 +227,7 @@ export function Methods({ data }: { data: AppData }) {
           that most raised the test score in the table below (the mean over both tested seasons, trained or equal weights, whichever is higher) was
           kept, then the next, until none raised it. {(Object.entries(PR.selection) as [PosGroup, FeatureSelection][]).map(([g, x]) =>
             `${cap(GROUP_PLURAL[g])} kept ${x.kept.length ? x.kept.map((k) => PR.stats[k].label.toLowerCase()).join(", ") : "none"} (${x.steps.map((st) => st.auc.toFixed(3)).join(" to ")})`).join("; ")}.
-          {" "}{cap(GROUPS.filter((g) => !(g in PR.selection!)).map((g) => `${GROUP_PLURAL[g]} (${PR.weights[g].picks} picks)`).join(" and "))} keep
+          {" "}{cap(GROUPS.filter((g) => !(g in PR.selection!)).map((g) => `${GROUP_PLURAL[g]} (${PR.weights[g].picks ?? 0} picks)`).join(" and "))} keep
           their core: too few picks to judge an extra stat. Every stat not kept is still on Compare, under &ldquo;Not in the
           rating&rdquo;. The same two seasons choose the stats and score them, so the scores in the table are a little flattering.
         </p>}
@@ -234,11 +237,13 @@ export function Methods({ data }: { data: AppData }) {
             {" "}percentiles, every one weighted equally, shown as a percentile among {GROUP_PLURAL[g]}. In the rating goals count
             {" "}most, because they best separate UEFA's picks; this credits players whose game is spread across passing, creating and
             {" "}defending. It is the &ldquo;equal&rdquo; column of the test above, so it ranks UEFA's picks less well
-            {" "}({PR.weights[g].folds.map((f) => `${f.auc_equal.toFixed(2)} against ${f.auc_trained.toFixed(2)} in ${f.test_season}`).join(", ")}): a
+            {" "}({PR.weights[g].folds!.map((f) => `${f.auc_equal.toFixed(2)} against ${f.auc_trained.toFixed(2)} in ${f.test_season}`).join(", ")}): a
             {" "}second view, not a better rating. Its 90% range comes from the same resampling.
           </p>
         )))}
+        </>}
       </div>
+      {PR.roles ? <RoleRatingTables data={data} /> : <>
       <Scroll>
         <table>
           <thead><tr><th scope="col">Position</th><th scope="col" className="n">Players</th><th scope="col" className="n">UEFA picks</th>
@@ -247,8 +252,8 @@ export function Methods({ data }: { data: AppData }) {
             {GROUPS.map((g) => { const w = PR.weights[g]; return (
               <tr key={g}>
                 <td className="team">{cap(GROUP_PLURAL[g])}</td><td className="n">{w.sample}</td><td className="n">{w.picks}</td>
-                {w.folds.map((f) => <td key={f.test_season} className="n">{f.auc_trained.toFixed(2)} / {f.auc_nonneg == null ? "–" : f.auc_nonneg.toFixed(2)} / {f.auc_equal.toFixed(2)} <span className="muted">({f.test_picks} of {f.test_players})</span></td>)}
-                <td className={w.method !== "equal" ? "strong" : undefined}>{{ trained: "Trained", nonneg: "Non-negative", equal: "Equal" }[w.method]}</td>
+                {w.folds!.map((f) => <td key={f.test_season} className="n">{f.auc_trained.toFixed(2)} / {f.auc_nonneg == null ? "–" : f.auc_nonneg.toFixed(2)} / {f.auc_equal.toFixed(2)} <span className="muted">({f.test_picks} of {f.test_players})</span></td>)}
+                <td className={w.method !== "equal" ? "strong" : undefined}>{{ trained: "Trained", nonneg: "Non-negative", equal: "Equal", components: "Jobs" }[w.method]}</td>
               </tr>
             ); })}
           </tbody>
@@ -263,9 +268,9 @@ export function Methods({ data }: { data: AppData }) {
               <tr key={g + k}>
                 <td className="team">{i === 0 ? `${cap(GROUP_PLURAL[g])} (${population(PR, g).length} rated)` : ""}</td>
                 <td>{PR.stats[k].label}{PR.stats[k].lower_is_better ? " (lower is better)" : ""}</td>
-                <td className={`n${PR.weights[g].method === "trained" ? " strong" : ""}`}>{PR.weights[g].trained[k].toFixed(2)}</td>
+                <td className={`n${PR.weights[g].method === "trained" ? " strong" : ""}`}>{PR.weights[g].trained?.[k]?.toFixed(2)}</td>
                 <td className={`n${PR.weights[g].method === "nonneg" ? " strong" : ""}`}>{PR.weights[g].nonneg?.[k]?.toFixed(2) ?? "–"}</td>
-                <td className={`n${PR.weights[g].method === "equal" ? " strong" : ""}`}>{PR.weights[g].equal[k].toFixed(2)}</td>
+                <td className={`n${PR.weights[g].method === "equal" ? " strong" : ""}`}>{PR.weights[g].equal?.[k]?.toFixed(2)}</td>
                 <td className="n">{PR.stats[k].opponent_adjusted ? "Yes" : "No"}</td>
               </tr>
             )))}
@@ -274,6 +279,7 @@ export function Methods({ data }: { data: AppData }) {
       </Scroll>
       <p className="caption">Weights in bold are the ones used. Trained weights apply to percentiles on a 0-to-1 scale; a negative weight means that, with the other stats held level, more of it went with fewer UEFA picks. With so few picks some of these signs are likely to be noise.</p>
 
+      </>}
       <div className="prose">
         <h3 id="ranges">Confidence ranges</h3>
         <p>
@@ -317,7 +323,8 @@ export function Methods({ data }: { data: AppData }) {
           {SM
             ? <li><b>The player rating sees only what Sportmonks counts.</b> Passing, key passes, dribbles, duels and clearances are in, but there is no xG, no progressive carrying and no pressing data, and pass counts do not say how hard a pass was. Sportmonks and FBref differ slightly on minutes and on tackles and interceptions, as two data providers usually do.</li>
             : <li><b>The player rating sees only what FBref publishes.</b> There is no passing, progressive carrying, chance creation beyond assists, aerial duels, clearances, blocks or pressing data, so deep-lying midfielders and centre-backs are judged on a thin slice of their game, and there is no overall midfielder rating.</li>}
-          <li><b>Tiny training set.</b> The weights rest on {PR.team_of_season.length} UEFA picks across two seasons ({GROUPS.map((g) => `${PR.weights[g].picks} ${GROUP_PLURAL[g]}`).join(", ")}). They also reflect what UEFA's observers value, which is not the same as what wins matches. Several picks are in the rated group too, so their own high ratings are partly what the weights were fitted to.</li>
+          {PR.roles && <li><b>Judgement in the design.</b> The roles, the jobs, which stats make each job and which jobs count double are choices, set out above and the same for every player; a different set would rank some players differently. Defensive counts say little about the best centre-backs, whose teams give them less to do even after the possession adjustment: there is no positioning or pressing data.</li>}
+          {!PR.roles && <li><b>Tiny training set.</b> The weights rest on {PR.team_of_season.length} UEFA picks across two seasons ({GROUPS.map((g) => `${PR.weights[g].picks ?? 0} ${GROUP_PLURAL[g]}`).join(", ")}). They also reflect what UEFA's observers value, which is not the same as what wins matches. Several picks are in the rated group too, so their own high ratings are partly what the weights were fitted to.</li>}
           <li><b>Club-level opponent strength.</b> A player who missed the hardest games is credited with his club's full schedule; keeper goals against and clean sheets depend heavily on the defence in front of him.</li>
           <li><b>Highlight links are searches.</b> Each match links to a video search, not to a specific clip.</li>
         </ul>

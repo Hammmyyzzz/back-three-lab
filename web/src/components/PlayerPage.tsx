@@ -3,7 +3,8 @@ import type { AppData, PlayerAdvanced, Season } from "../types";
 import { clubName, fmtDate, playerHref, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
-import { GROUP_PLURAL, cardSource, noOverall, population, scoreLabel, sideScores } from "./ratingUtil";
+import { GROUP_ONE, GROUP_PLURAL, byJobs, cardSource, noOverall, population, scoreLabel, sideScores } from "./ratingUtil";
+import { Jobs } from "./Jobs";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
@@ -144,7 +145,8 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
     const ci = rated?.ci?.rating[rated.main];
     // No overall rating for his position (midfielders): his separate scores instead, minutes move to the sample line.
     const none = rated ? noOverall(data.player_ratings, rated.main) : null;
-    const side = rated && rg?.rating != null ? sideScores(data.player_ratings, rated.main).filter((s) => rg?.scores?.[s] != null) : [];
+    const side = rated && rg?.rating != null && !byJobs(data.player_ratings, rated.main)
+      ? sideScores(data.player_ratings, rated.main).filter((s) => rg?.scores?.[s] != null) : [];
     const among = rated ? `among ${population(data.player_ratings, rated.main).length} ${GROUP_PLURAL[rated.main]}` : "";
     const stats: CardSpec["stats"] = [
       { value: String(goals), label: "goals" },
@@ -206,19 +208,19 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
           <p>{player} is on the {andList(board.map((x) => x.season))} leaderboard{board.length > 1 ? "s" : ""} for {andList(clubs)}.</p>
         )}
         {rated && rg && (rg.rating != null ? (
-          <p>
+          <><p>
+            {byJobs(data.player_ratings, rated.main) ? <>Rated as {/^[aeiou]/.test(GROUP_ONE[rated.main]) ? "an" : "a"} {GROUP_ONE[rated.main]}{rated.alt ? ` (also ${GROUP_ONE[rated.alt]})` : ""}: </> : null}
             Statistical rating <b>{Math.round(rg.rating)}</b> out of 100 among the {population(data.player_ratings, rated.main).length}{" "}
             {GROUP_PLURAL[rated.main]} with {data.player_ratings.min_minutes}+ minutes
             {rated.ci?.rating[rated.main] ? ` (90% range ${Math.round(rated.ci.rating[rated.main]![0])}–${Math.round(rated.ci.rating[rated.main]![1])})` : ""},
-            {" "}from {data.player_ratings.source} statistics adjusted for opponent strength.{" "}
-            {sideScores(data.player_ratings, rated.main).map((s) => {
+            {" "}from {data.player_ratings.source} statistics adjusted for {byJobs(data.player_ratings, rated.main) ? "possession and " : ""}opponent strength.{" "}
+            {!byJobs(data.player_ratings, rated.main) && sideScores(data.player_ratings, rated.main).map((s) => {
               const v = rg.scores?.[s], r = rated.ci?.scores?.[rated.main]?.[s];
               return v == null ? null : <span key={s}>{scoreLabel(data.player_ratings, rated.main, s)} <b>{Math.round(v)}</b>
-                {r ? ` (90% range ${Math.round(r[0])}–${Math.round(r[1])})` : ""}: the same stats with none counting more than another,
-                {" "}not tested against UEFA's picks as the rating is.{" "}</span>;
+                {r ? ` (90% range ${Math.round(r[0])}–${Math.round(r[1])})` : ""}.{" "}</span>;
             })}
             <a href={`#ratings/${rated.main}`}>All {GROUP_PLURAL[rated.main]}</a>
-          </p>
+          </p>{byJobs(data.player_ratings, rated.main) && <Jobs data={data.player_ratings} p={rated} group={rated.main} />}</>
         ) : noOverall(data.player_ratings, rated.main) && (
           <p>{noOverall(data.player_ratings, rated.main)}. <a href={`#ratings/${rated.main}`}>All {GROUP_PLURAL[rated.main]}</a></p>
         ))}
