@@ -13,8 +13,10 @@
     6. commit the changed data files and push; the push starts the Pages deploy
 
   FBref is fetched slowly on purpose (at least 7 s between requests plus jitter, see
-  fetch_fbref.py): a matchday of 18 matches takes roughly 15 minutes. soccerdata opens
-  a Chrome window; leave it open. Stops at the first failure and commits nothing.
+  pipeline/fbref_strict.py): a matchday of 18 matches takes roughly 15 minutes. A Chrome
+  window opens; leave it open. If FBref shows a CAPTCHA or blocks a request, the fetch
+  stops at once (exit code 2) without solving or retrying it, and this script stops too.
+  Stops at the first failure and commits nothing.
 
 .PARAMETER SkipResults
   Do not ask football-data.org for results (no FOOTBALL_DATA_KEY, or the workflow
@@ -37,6 +39,7 @@ function Invoke-Step([string]$name, [scriptblock]$cmd) {
     Write-Host ""
     Write-Host "== $name" -ForegroundColor Cyan
     & $cmd
+    if ($LASTEXITCODE -eq 2) { throw "Stopped: FBref showed a CAPTCHA or blocked a request during '$name'. Nothing was solved, retried or committed; wait before running again." }
     if ($LASTEXITCODE -ne 0) { throw "Stopped: '$name' failed (exit code $LASTEXITCODE). Nothing was committed." }
 }
 

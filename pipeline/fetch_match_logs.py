@@ -13,7 +13,9 @@ plus, for goalkeepers, the keepers table (shots on target faced, goals against,
 saves). Only what FBref prints; nothing is derived here. The date of each season's
 fetch goes to data/players_matches_fetched.json, shown on the Compare page.
 
-Requests are kept slow (fetch_fbref.MIN_SECONDS plus jitter, about one page every
+Requests go through fbref_strict.StrictFBref: it stops at once (exit code 2, nothing
+saved) if FBref shows a CAPTCHA or blocks a request, and never solves or retries one.
+They are kept slow (at least 7 s plus jitter, about one page every
 10-60 s with Chrome's load time): a matchday of 18 matches takes about 15 minutes.
 The schedule is downloaded once per run; finished match pages always come from cache.
 """
@@ -25,7 +27,7 @@ from pathlib import Path
 import pandas as pd
 
 from adv_from_cache import LEAGUE, SEASONS
-from fetch_fbref import ensure_league_config, polite
+from fetch_fbref import ensure_league_config
 
 OUT = Path(__file__).resolve().parent.parent / "data" / "players_matches.csv"
 FETCHED = OUT.with_name("players_matches_fetched.json")   # season -> date its reports were last fetched
@@ -49,11 +51,11 @@ def flat(df: pd.DataFrame, names: dict) -> pd.DataFrame:
 
 def main(codes: list[str]) -> None:
     ensure_league_config()
-    import soccerdata as sd
+    from fbref_strict import StrictFBref
 
     frames = []
     for code in codes:
-        fb = polite(sd.FBref(leagues=LEAGUE, seasons=[code]))
+        fb = StrictFBref(leagues=LEAGUE, seasons=[code])
         sched = fb.read_schedule().reset_index()   # a season in progress is re-downloaded here, once
         played = sched[sched["match_report"].notna() & sched["score"].notna()]
         print(f"{SEASONS[code]}: {len(played)} played matches", flush=True)
@@ -79,4 +81,9 @@ def main(codes: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or list(SEASONS))
+    from fbref_strict import FBrefBlocked
+    try:
+        main(sys.argv[1:] or list(SEASONS))
+    except FBrefBlocked as e:
+        print(f"STOPPED: {e} No more requests were made; players_matches.csv was not changed.", file=sys.stderr)
+        sys.exit(2)

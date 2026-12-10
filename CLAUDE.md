@@ -40,7 +40,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/fetch_fbref.py` advanced player stats via soccerdata (run locally; FBref blocks servers)
 - `pipeline/fetch_match_logs.py` per-match player stats from FBref match reports → `data/players_matches.csv`
   and the fetch date per season → `data/players_matches_fetched.json` (shown on Compare). ratings.py uses it for the
-  "vs top-8 Elo" lines and checks it against season totals. FBref requests wait 7 s+ (`MIN_SECONDS` in fetch_fbref.py); keep it so
+  "vs top-8 Elo" lines and checks it against season totals. FBref requests go through `pipeline/fbref_strict.py`: ordinary Chrome,
+  7 s+ between requests, and a hard stop (exit 2) on any CAPTCHA or block, never solved, retried or worked around; keep it so
 - `update_local.ps1` the post-matchday refresh in one command (the FBref part GitHub cannot do): pull, re-fetch 2026/27 FBref
   season totals and match reports, update_live.py (results + pipeline + copies), build, commit, push
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)

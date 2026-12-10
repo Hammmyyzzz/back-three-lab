@@ -19,26 +19,16 @@ so tackles won and interceptions now come from misc, and xG, dribbles and duels
 are not available from FBref.
 
 soccerdata does not ship the Champions League by default; this script adds it to
-soccerdata's custom-league config. Please be polite to FBref: every request
-waits at least MIN_SECONDS (FBref allows about 10 requests a minute), plus a random
-extra, and pages come from the cache whenever they can.
+soccerdata's custom-league config. Downloads go through fbref_strict.StrictFBref:
+an ordinary Chrome, one try per page, at least 7 s between requests, and a hard stop
+(exit code 2, nothing saved) the moment FBref shows a CAPTCHA or blocks a request.
+It never tries to solve or get around one. Pages come from the cache whenever they can.
 """
 import json
 import sys
 from pathlib import Path
 
 from adv_from_cache import LEAGUE, PICK, SEASONS, build, cache_file
-
-MIN_SECONDS = 7   # least wait between FBref requests; FBref asks for no more than ~10 a minute
-JITTER = 3        # plus up to this many random seconds
-
-
-def polite(fb):
-    """Never let soccerdata go faster than MIN_SECONDS (+ jitter) between requests."""
-    fb.rate_limit = max(getattr(fb, "rate_limit", 0), MIN_SECONDS)
-    fb.max_delay = max(getattr(fb, "max_delay", 0), JITTER)
-    return fb
-
 
 def ensure_league_config() -> None:
     cfg_dir = Path.home() / "soccerdata" / "config"
@@ -68,12 +58,12 @@ def main(stats: list[str], refresh: str | None = None) -> None:
     if not missing:
         print("All requested pages are already cached.")
     else:
-        import soccerdata as sd  # imported after the config exists; starts Chrome
+        from fbref_strict import StrictFBref  # imported after the config exists
 
         for stat, codes in missing.items():
             print(f"Fetching {stat} for {', '.join(SEASONS[c] for c in codes)}")
             try:
-                polite(sd.FBref(leagues=LEAGUE, seasons=codes)).read_player_season_stats(stat_type=stat)
+                StrictFBref(leagues=LEAGUE, seasons=codes).read_player_season_stats(stat_type=stat)
             except TypeError as e:
                 print(f"  {stat}: not offered by this soccerdata version, skipped ({e})")
             finally:
@@ -96,4 +86,9 @@ if __name__ == "__main__":
         del args[i:i + 2]
         if refresh not in SEASONS:
             sys.exit(f"--refresh needs a season code: {', '.join(SEASONS)}")
-    main(args or list(PICK), refresh)
+    from fbref_strict import FBrefBlocked
+    try:
+        main(args or list(PICK), refresh)
+    except FBrefBlocked as e:
+        print(f"STOPPED: {e} No more requests were made. Wait before trying again; do not work around it.", file=sys.stderr)
+        sys.exit(2)
