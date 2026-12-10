@@ -186,7 +186,7 @@ function TeamCompare({ home, away, ranges }: { home: string; away: string; range
             <p className="tc-label">{r.label}{r.lowerIsBetter ? <span className="muted">, lower is better</span> : null}</p>
             {[{ team: home, t: H, tone: "a" }, { team: away, t: A, tone: "b" }].map(({ team, t, tone }) => (
               <div key={team} className={`tc-line ${tone}`}
-                title={`${team}: ${t[r.key].value.toFixed(2)} a match, 90% range ${t[r.key].range[0].toFixed(2)}–${t[r.key].range[1].toFixed(2)}`}>
+                title={`${team}: ${t[r.key].value.toFixed(2)} per match, 90% range ${t[r.key].range[0].toFixed(2)}–${t[r.key].range[1].toFixed(2)}`}>
                 <span className="tc-team">{team}</span>
                 <span className="tc-v">{t[r.key].value.toFixed(2)}</span>
                 <span className="track">
@@ -201,7 +201,7 @@ function TeamCompare({ home, away, ranges }: { home: string; away: string; range
         );
       })}
       <p className="caption">
-        Bars: goals a match in every new-format Champions League match. The thin line is the 90% range: each club's matches were
+        Bars: goals per match in every new-format Champions League match. The thin line is the 90% range: each club's matches were
         resampled {ranges.resamples.toLocaleString()} times, so a club with fewer matches has a wider range. Context only; the
         chances above come from the tested model.
       </p>
@@ -244,7 +244,7 @@ export function Predictor({ model, availability, matches, ranges, args, generate
   ] : [];
 
   // The card: the chances as the headline (the tested model only, no availability adjustment),
-  // then expected goals, the likeliest score, Elo and goals a match with its verdict.
+  // then expected goals, the likeliest score, Elo and goals per match with its verdict.
   const card = (): CardSpec => {
     const H = ranges.teams[home], A = ranges.teams[away];
     const gv = H && A ? verdict({ name: home, range: H.gf.range }, { name: away, range: A.gf.range }, false, "") : null;
@@ -259,7 +259,7 @@ export function Predictor({ model, availability, matches, ranges, args, generate
         ...(H && A && gv ? [{
           value: [{ text: H.gf.value.toFixed(2), tone: "a" as const }, { text: " v ", tone: "mute" as const }, { text: A.gf.value.toFixed(2), tone: "b" as const }],
           // "far apart" when one scores half as many again, "apart" from a fifth more; never "too close to call" beside such a gap
-          label: `goals a match since ${ranges.seasons[0]}: ${cardVerdict(gv, (() => { const r = Math.max(H.gf.value, A.gf.value) / Math.max(Math.min(H.gf.value, A.gf.value), 0.01); return r >= 1.5 ? 40 : r >= 1.2 ? 15 : 0; })())}`,
+          label: `goals per match since ${ranges.seasons[0]}: ${cardVerdict(gv, (() => { const r = Math.max(H.gf.value, A.gf.value) / Math.max(Math.min(H.gf.value, A.gf.value), 0.01); return r >= 1.5 ? 40 : r >= 1.2 ? 15 : 0; })())}`,
         }] : []),
       ],
       sample: `walk-forward tested goals model, ${model.report.holdout_matches} held-out matches${H && A ? `; ${H.matches} v ${A.matches} club matches` : ""}`,

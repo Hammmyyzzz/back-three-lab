@@ -30,3 +30,7 @@ downloaded_files/
 
 # Session handoff note for Hamza and Claude Code; never committed
 NEXT_SESSION.md
+
+# Local Claude Code settings and ad-hoc screenshots; never committed
+.claude/
+screenshots/

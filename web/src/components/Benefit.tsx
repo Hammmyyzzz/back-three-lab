@@ -28,7 +28,7 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
   const scorers = players.slice().sort((a, b) => b.goals - a.goals).slice(0, 8);
 
   const era: [string, string][] = [
-    [nw.goals_pg.toFixed(2), `goals a match in the league phase, vs ${o.goals_pg.toFixed(2)} in the old group stage`],
+    [nw.goals_pg.toFixed(2), `goals per match in the league phase, vs ${o.goals_pg.toFixed(2)} in the old group stage`],
     [`${nw.draw_pct}%`, `draws, vs ${o.draw_pct}% before (${signed(nw.draw_pct - o.draw_pct, 1)} pts)`],
     [`${nw.big_wins_pct}%`, `matches won by 3+ goals, vs ${o.big_wins_pct}%`],
     [`${nw.home_win_pct}%`, `home wins, vs ${o.home_win_pct}%`],

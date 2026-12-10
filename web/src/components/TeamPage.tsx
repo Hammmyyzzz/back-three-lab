@@ -77,7 +77,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
   const country = NAT[club.country] ?? club.country;
   const atk = rankOf("gf_pg"), def = rankOf("ga_pg", true);
 
-  // The card: where the club stands as the headline, then Elo, record, goals a match (with the 90%
+  // The card: where the club stands as the headline, then Elo, record, goals per match (with the 90%
   // ranges from team_ranges) and the 2026/27 top-eight chance or best finish.
   const tr = data.team_ranges.teams[team];
   const card = (): CardSpec => ({
@@ -89,7 +89,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
       { value: num(club.elo_now), label: `Elo now, ${ordinal(eloRank)} of ${data.all_teams.length} clubs` },
       { value: `${club.won}-${club.drawn}-${club.lost}`, label: `won, drawn, lost; ${club.ppg.toFixed(2)} points per match` },
       { value: [{ text: club.gf_pg.toFixed(2), tone: "a" }, { text: "–", tone: "mute" }, { text: club.ga_pg.toFixed(2), tone: "b" }],
-        label: tr ? `goals for and against a match; 90% ranges ${tr.gf.range[0].toFixed(2)}–${tr.gf.range[1].toFixed(2)} and ${tr.ga.range[0].toFixed(2)}–${tr.ga.range[1].toFixed(2)}` : "goals for and against a match" },
+        label: tr ? `goals for and against per match; 90% ranges ${tr.gf.range[0].toFixed(2)}–${tr.gf.range[1].toFixed(2)} and ${tr.ga.range[0].toFixed(2)}–${tr.ga.range[1].toFixed(2)}` : "goals for and against per match" },
       live ? { value: [{ text: pct(live.p_top8), tone: "a" }], label: `chance of a 2026/27 top-eight finish, projected ${live.mean_pts} points` }
         : { value: club.best, label: "best finish in the new format" },
     ],
@@ -119,8 +119,8 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
         </p>
         {atk && def && (
           <p>
-            Their {club.gf_pg.toFixed(2)} goals a match ranks {ordinal(atk)} of the {pool.length} clubs with eight or more matches;
-            conceding {club.ga_pg.toFixed(2)} a match ranks {ordinal(def)}.
+            Their {club.gf_pg.toFixed(2)} goals per match ranks {ordinal(atk)} of the {pool.length} clubs with eight or more matches;
+            conceding {club.ga_pg.toFixed(2)} per match ranks {ordinal(def)}.
           </p>
         )}
         <p>
@@ -144,7 +144,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
         <div className="figs">
           <div className="fig"><b>{club.played}</b><span>matches: {club.won} won, {club.drawn} drawn, {club.lost} lost</span></div>
           <div className="fig"><b>{club.ppg.toFixed(2)}</b><span>points per match</span></div>
-          <div className="fig"><b>{club.gf_pg.toFixed(2)}–{club.ga_pg.toFixed(2)}</b><span>goals for and against a match</span></div>
+          <div className="fig"><b>{club.gf_pg.toFixed(2)}–{club.ga_pg.toFixed(2)}</b><span>goals for and against per match</span></div>
           {live
             ? <div className="fig"><b className="accent">{pct(live.p_top8)}</b><span>chance of a 2026/27 top-eight finish, projected {live.mean_pts} points</span></div>
             : <div className="fig"><b>{club.best}</b><span>best finish in the new format</span></div>}

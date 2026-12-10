@@ -56,7 +56,7 @@ export function Home({ data }: { data: AppData }) {
       <section>
         <div className="figs">
           <div className="fig"><b>{data.matches.length}</b><span>matches in the new format, {fmtDate(first)} to {fmtDate(last)}</span></div>
-          <div className="fig"><b>{nw.goals_pg.toFixed(2)}</b><span>goals a match in the league phase, {dir(o.goals_pg, nw.goals_pg)} {o.goals_pg.toFixed(2)} in the old group stage</span></div>
+          <div className="fig"><b>{nw.goals_pg.toFixed(2)}</b><span>goals per match in the league phase, {dir(o.goals_pg, nw.goals_pg)} {o.goals_pg.toFixed(2)} in the old group stage</span></div>
           <div className="fig"><b>{nw.draw_pct}%</b><span>of league-phase matches drawn, {dir(o.draw_pct, nw.draw_pct)} {o.draw_pct}% in the old group stage</span></div>
           <div className="fig"><b className="accent">{pct(H.accuracy_1x2, 1)}</b><span>of {n} 2026/27 results called correctly by the goals model, which never saw them</span></div>
         </div>

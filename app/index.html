@@ -322,7 +322,7 @@ function header() {
   $('#heroLede').textContent = `All ${n} matches of the 36-team format, from September 2024 to ${fmtDate(s3.last_date)}, across 2024/25, 2025/26 and the 2026/27 league phase so far. Ratings move after every result; the blue line is PSG.`;
   $('#figs').innerHTML = [
     [n, 'matches since Sep 2024'],
-    [goals, `goals, ${(goals/n).toFixed(2)} a match`],
+    [goals, `goals, ${(goals/n).toFixed(2)} per match`],
     [FE.new_league.goals_pg.toFixed(2), `goals a league-phase match, up from ${FE.old_group.goals_pg.toFixed(2)} in the old group stage`],
     [Math.round(now[1].elo), `Elo now, ${now[0]}`]
   ].map(([v,l]) => `<div class="fg"><div class="num">${esc(v)}</div><small>${esc(l)}</small></div>`).join('');
@@ -644,7 +644,7 @@ function benefit() {
     : `Points per Champions League match. ${top.team} rose from ${top.old_ppg.toFixed(2)} to ${top.new_ppg.toFixed(2)}, while ${bot.team} fell from ${bot.old_ppg.toFixed(2)} to ${bot.new_ppg.toFixed(2)}. More games against a wider spread of opponents rewards depth and punishes slow starts.`;
   const pct = (a,b) => `${a > b ? '+' : ''}${(a-b).toFixed(1)}`;
   $('#bEra').innerHTML = [
-    [nw.goals_pg.toFixed(2), `goals a match in the league phase, vs ${o.goals_pg.toFixed(2)} in the old group stage`],
+    [nw.goals_pg.toFixed(2), `goals per match in the league phase, vs ${o.goals_pg.toFixed(2)} in the old group stage`],
     [`${nw.draw_pct}%`, `draws, vs ${o.draw_pct}% before (${pct(nw.draw_pct,o.draw_pct)} pts)`],
     [`${nw.big_wins_pct}%`, `matches won by 3+ goals, vs ${o.big_wins_pct}%`],
     [`${nw.home_win_pct}%`, `home wins, vs ${o.home_win_pct}%`],
