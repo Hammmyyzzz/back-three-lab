@@ -46,7 +46,8 @@ view, which are next to port ([roadmap](web/README.md)).
   season). The chosen one was then checked on 2026/27, which was held out. Head-to-head, recent form and
   old-format records were tested and left out.
 - **Monte Carlo.** The remaining fixtures are played 10,000 times from the model's expected goals,
-  ranked by points, then UEFA's first tiebreaks (goal difference, goals scored).
+  ranked by points, then UEFA's tiebreaks in order (goal difference, goals, away goals, wins, away wins,
+  then opponents' points, goal difference and goals).
 - **Player rating.** On the site: FBref's per-90 stats, rated within each FBref position (goalkeeper, defender,
   midfielder, forward), opponent-adjusted, with weights tested against UEFA's Team of the Season (equal, non-negative or
   free, whichever tests best); midfielders get separate scores but no overall rating, as FBref has no passing data.
