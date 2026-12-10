@@ -19,6 +19,12 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/ratings.py` → adds `player_ratings` (per-90 percentiles by FBref position, an opponent-adjusted
   statistical rating; weights from a logistic regression on `data/uefa_team_of_season.csv`, used only where they beat
   equal weights out of sample). Run after availability
+- `pipeline/log_predictions.py` appends forecasts (model and Elo-only baseline) for fixtures not yet logged to
+  `data/predictions_log.csv`: append-only, one row per fixture when first seen, only if dated after today. Run only by
+  the scheduled workflow (`update_live.py --log-predictions`), right after simulate. Started 10 Dec 2026, first matchday MD7
+- `pipeline/track_record.py` → adds `track_record` (logged forecasts scored against results: running accuracy and RPS
+  v Elo only, calibration in 10% bins). Read-only on the log. Run after ratings
+- `tests/test_predictions_log.py` fails if any committed row of the log changes (needs full git history)
 - `pipeline/readme_results.py` → rewrites the README Results table (between `<!-- results:start/end -->`) from `predictor.json`
 - `pipeline/update_live.py` fetches 2026/27 results from football-data.org (key `FOOTBALL_DATA_KEY` in `.env`),
   stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
@@ -36,7 +42,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
 
 ## Commands (Windows)
 - Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy soccerdata`
-- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, readme_results in that order, then copy `data/app_data.json` to `app/` and `web/public/`
+- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, track_record, readme_results in that order, then copy `data/app_data.json` to `app/` and `web/public/`
 - After each matchday: results, the whole pipeline (ratings included) and the deploy run automatically in the
   scheduled workflow (`update_live.py`; `--dry-run` to only check, `--pipeline-only` to rebuild without fetching).
   If it reports a conflict, fix the CSV by hand from UEFA.com. FBref is the one manual step: run `.\update_local.ps1`
@@ -50,6 +56,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - A new model feature only goes in if it improves the walk-forward test in `predictor.py`.
 - When a field changes in `app_data.json`, update `web/src/types.ts` in the same change.
 - Run `npm run build` (type-check) and the Python scripts before committing.
+- Never edit, reorder or delete rows of `data/predictions_log.csv`, and never log by hand or backfill;
+  `python -m unittest discover -s tests` must pass.
 - No UEFA logos or branding; the name is Back Three Lab.
 
 ## Next up (see web/README.md)

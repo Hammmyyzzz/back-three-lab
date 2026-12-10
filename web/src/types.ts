@@ -151,6 +151,28 @@ export interface PredictorReport {
   holdout: { chosen: TestScores; elo_only: TestScores; baseline: TestScores };
   tune_matches: number; holdout_matches: number;
 }
+/** One row of data/predictions_log.csv, logged before kickoff, with its result once played. */
+export interface LoggedPrediction {
+  logged_at: string;            // UTC, when the scheduled workflow logged it
+  model: string; model_version: string;  // model name; short git commit of the code that made it
+  data_version: string;         // date of the latest result the model had seen
+  season: Season; round: string; date: string; home: string; away: string;
+  xg_home: number; xg_away: number; p_home: number; p_draw: number; p_away: number;
+  base_xg_home: number; base_xg_away: number; base_p_home: number; base_p_draw: number; base_p_away: number;  // Elo gap only
+  home_goals: number | null; away_goals: number | null; outcome: "H" | "D" | "A" | null;
+  rps: number | null; base_rps: number | null; correct: boolean | null; base_correct: boolean | null;
+}
+export interface RunningScore { date: string; round: string; matches: number; n: number; accuracy: number; base_accuracy: number; rps: number; base_rps: number }
+/** Three predictions per match (home, draw, away), binned by predicted probability. */
+export interface CalibrationBin { lo: number; hi: number; n: number; mean_p: number | null; freq: number | null }
+export interface TrackRecord {
+  log_start: string; first_round: string; first_logged_at: string | null;
+  logged: number; scored: number; model: string; baseline: string;
+  summary: RunningScore | null; running: RunningScore[];
+  calibration: { model: CalibrationBin[]; baseline: CalibrationBin[] };
+  rows: LoggedPrediction[];
+}
+
 export interface Predictor {
   model: string; features: string[]; rho: number; intercept: number;
   alpha: number; half_life_days: number | null;
@@ -234,6 +256,7 @@ export interface SeasonSummary {
 export interface AppData {
   generated: string;             // YYYY-MM-DD the pipeline last ran
   player_ratings: PlayerRatings;
+  track_record: TrackRecord;
   seasons: Record<Season, SeasonSummary>;
   all_teams: ClubTotal[];
   /** Elo after each of a club's matches: [index into matches, rating]. */

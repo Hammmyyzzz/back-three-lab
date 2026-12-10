@@ -269,11 +269,17 @@ for t in clubs:
         "elo": round(elo[t], 1), "country": float(ctry.get(country.get(t), 0.0)),
         "old_att": float(old_att.get(t, 0.0)), "old_def": float(old_def.get(t, 0.0)),
     }
+_, _, model_e, cols_e = fit_predict(m, m.iloc[:1], ("elo",), results[1]["alpha"], results[1]["half_life_days"])
+elo_only = {"model": results[1]["model"], "alpha": results[1]["alpha"], "half_life_days": results[1]["half_life_days"],
+            "intercept": float(model_e.intercept_), "coef": {k: float(v) for k, v in zip(cols_e, model_e.coef_)}}
 out = {
     "model": name, "features": list(feats), "alpha": alpha, "half_life_days": hl, "rho": rho,
     "intercept": float(model.intercept_),
     "coef": {k: float(v) for k, v in coef.items() if not k.startswith(("att_", "def_"))},
     "teams": team_params, "h2h": h2h,
+    # The Elo-gap-only model (the previous app model), refitted on every match: the baseline the
+    # Track record page scores the chosen model against. Same Poisson maths, no Dixon-Coles step.
+    "elo_only": elo_only,
     "report": {"candidates": results, "tune_with_dc": tune_dc, "holdout": hold_report,
                "tune_matches": int(tune.sum()), "holdout_matches": int(hold.sum())},
 }

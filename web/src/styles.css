@@ -334,3 +334,5 @@ footer.site p { margin: 0 0 6px; }
 .freshness { font-size: 14px; color: var(--mute); margin: 16px 0 0; padding-left: 10px; border-left: 3px solid var(--rule); }
 .freshness b { color: var(--ink, inherit); font-weight: 600; }
 .freshness.behind { border-left-color: var(--support); }
+/* Track record: a header row naming the column groups (model, Elo only) */
+tr.group th { border-bottom: 1px solid var(--rule); color: var(--ink); padding-bottom: 2px; }

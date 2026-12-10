@@ -13,11 +13,12 @@ import { PlayerPage } from "./components/PlayerPage";
 import { Methods } from "./components/Methods";
 import { Compare } from "./components/Compare";
 import { Ratings } from "./components/Ratings";
+import { TrackRecord } from "./components/TrackRecord";
 
 const TABS = [
   ["teams", "Teams"], ["players", "Players"], ["compare", "Compare"], ["ratings", "By position"],
   ["benefit", "Who benefits"], ["simulator", "Simulator"],
-  ["predictor", "Predictor"], ["matches", "Matches"], ["methods", "Methods"],
+  ["predictor", "Predictor"], ["record", "Track record"], ["matches", "Matches"], ["methods", "Methods"],
 ] as const;
 type View = (typeof TABS)[number][0];
 
@@ -103,6 +104,7 @@ export default function App() {
             {route.page === "benefit" && <Benefit effect={data.format_effect} players={data.players.all} />}
             {route.page === "simulator" && <Simulator sims={data.simulation} />}
             {route.page === "predictor" && <Predictor model={data.predictor} availability={data.availability} matches={data.matches} />}
+            {route.page === "record" && <TrackRecord data={data.track_record} />}
             {route.page === "matches" && <Matches matches={data.matches} upcoming={data.upcoming} />}
             {route.page === "methods" && <Methods data={data} />}
             {route.page === "team" && <TeamPage data={data} team={route.name} />}

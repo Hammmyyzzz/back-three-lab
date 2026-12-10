@@ -1,6 +1,8 @@
 # Fetches new 2026/27 results from football-data.org, checks them against
 # data/raw/cl_2026-27_uefa.csv (the run fails, changing nothing, on any conflict),
-# reruns the pipeline, commits the updated data and redeploys the site.
+# reruns the pipeline, logs forecasts for fixtures not seen before to
+# data/predictions_log.csv (append-only; see pipeline/log_predictions.py),
+# commits the updated data and redeploys the site.
 # Matches are played Tuesday and Wednesday nights, so this runs Wednesday and
 # Thursday mornings (06:00 UTC) from September to January (the league phase).
 # One-time setup: repo Settings → Secrets and variables → Actions →
@@ -21,27 +23,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }   # full history: the log test checks every committed version
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install pandas numpy scikit-learn scipy
-      - name: Fetch results, check for conflicts, rebuild data
+      - name: Fetch results, check for conflicts, rebuild data, log new forecasts
         env:
           FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
-        run: python pipeline/update_live.py
-      - name: Commit and redeploy if the results changed
+        run: python pipeline/update_live.py --log-predictions
+      - name: Check no logged prediction was changed
+        run: python -m unittest discover -s tests -v
+      - name: Commit and redeploy if the results or the predictions log changed
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- data/raw/cl_2026-27_uefa.csv; then
-            echo "No new results; nothing to commit."
+          if git diff --quiet -- data/raw/cl_2026-27_uefa.csv data/predictions_log.csv; then
+            echo "No new results and no new predictions; nothing to commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add data/raw/cl_2026-27_uefa.csv data/matches.csv data/fixtures.csv \
                   data/app_data.json data/predictor.json app/app_data.json web/public/app_data.json \
-                  README.md
-          git commit -m "Update 2026/27 results from football-data.org"
+                  data/predictions_log.csv README.md
+          if git diff --cached --quiet -- data/raw/cl_2026-27_uefa.csv; then
+            git commit -m "Log forecasts for new fixtures"
+          else
+            git commit -m "Update 2026/27 results from football-data.org"
+          fi
           git push
           # Pushes made with the workflow token do not trigger other workflows,
           # so start the Pages deploy explicitly.

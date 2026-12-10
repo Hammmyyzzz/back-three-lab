@@ -9,8 +9,10 @@
 3. Writes the newly finished results (status "played") and any moved kick-off
    dates of matches still to play into the CSV.
 4. Reruns the full pipeline (parse_matches, analyze, predictor, simulate,
-   availability, readme_results) and
-   copies data/app_data.json to app/ and web/public/.
+   availability, ratings, track_record, readme_results) and
+   copies data/app_data.json to app/ and web/public/. With --log-predictions
+   (the scheduled workflow), log_predictions.py appends forecasts for fixtures
+   not yet logged to data/predictions_log.csv right after simulate.py.
 
 The API key comes from the FOOTBALL_DATA_KEY environment variable, or from
 FOOTBALL_DATA_KEY=... in the repo's .env file.
@@ -19,6 +21,8 @@ Usage:
   python pipeline/update_live.py              fetch, check, write, rebuild
   python pipeline/update_live.py --dry-run    fetch and check only, write nothing
   python pipeline/update_live.py --no-pipeline  update the CSV but skip the rebuild
+  python pipeline/update_live.py --pipeline-only  rebuild only, no football-data.org
+  python pipeline/update_live.py --log-predictions  also log new forecasts (workflow only)
 """
 import argparse
 import csv
@@ -40,7 +44,7 @@ API_URL = "https://api.football-data.org/v4/competitions/CL/matches?season=2026"
 LOCAL_TZ = ZoneInfo("Europe/Paris")
 FIELDS = ["matchday", "date", "home", "home_goals", "away_goals", "away", "status"]
 PIPELINE = ["parse_matches.py", "analyze.py", "predictor.py", "simulate.py", "availability.py",
-            "ratings.py", "readme_results.py"]
+            "ratings.py", "track_record.py", "readme_results.py"]
 
 # football-data.org club names -> the UEFA.com spellings used in the CSV.
 # A club missing here stops the update rather than guessing.
@@ -170,8 +174,11 @@ def reconcile(rows, matches):
     return [by_pair[(r["home"], r["away"])] for r in rows], changes
 
 
-def run_pipeline():
-    for script in PIPELINE:
+def run_pipeline(log_predictions: bool = False):
+    scripts = list(PIPELINE)
+    if log_predictions:   # forecasts from the fresh fit, logged before anything else can touch them
+        scripts.insert(scripts.index("simulate.py") + 1, "log_predictions.py")
+    for script in scripts:
         print(f"--- {script}", flush=True)
         subprocess.run([sys.executable, str(ROOT / "pipeline" / script)], cwd=ROOT, check=True)
     for dest in (ROOT / "app" / "app_data.json", ROOT / "web" / "public" / "app_data.json"):
@@ -183,11 +190,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--dry-run", action="store_true", help="fetch and check only; write nothing")
     ap.add_argument("--no-pipeline", action="store_true", help="update the CSV but skip the rebuild")
+    ap.add_argument("--log-predictions", action="store_true",
+                    help="append forecasts for fixtures not yet logged to data/predictions_log.csv")
     ap.add_argument("--pipeline-only", action="store_true",
                     help="skip football-data.org; only rerun the pipeline and copy app_data.json")
     args = ap.parse_args()
     if args.pipeline_only:
-        run_pipeline()
+        run_pipeline(args.log_predictions)
         return
 
     matches = fetch_matches(api_key())
@@ -209,7 +218,7 @@ def main():
         write_csv(new_rows, newline)
         print(f"Updated {CSV_PATH.relative_to(ROOT)}")
     if not args.no_pipeline:
-        run_pipeline()
+        run_pipeline(args.log_predictions)
 
 
 if __name__ == "__main__":
