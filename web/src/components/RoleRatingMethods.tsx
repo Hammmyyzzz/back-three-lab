@@ -1,0 +1,155 @@
+import type { AppData, PosGroup } from "../types";
+import { safeUrl } from "../data";
+import { Scroll } from "./Scroll";
+import { GROUP_PLURAL, cap, groupList, population } from "./ratingUtil";
+
+const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+
+/** Methods: the role rating (Sportmonks line-up roles, jobs weighted by role, possession and opponent adjusted). */
+export function RoleRatingText({ data }: { data: AppData }) {
+  const PR = data.player_ratings;
+  const G = groupList(PR);
+  const lower = (k: string) => PR.stats[k]?.label.toLowerCase() ?? k;
+  const poss = (PR.possession_adjusted ?? []).filter((k) => PR.stats[k]);
+  const posDef = poss.filter((k) => ["tackles_won", "interceptions", "recoveries", "clearances", "blocks", "dribbled_past"].includes(k));
+  const posVol = poss.filter((k) => !posDef.includes(k));
+  const main = (g: PosGroup) => {
+    const w = PR.weights[g]?.components ?? {};
+    const lo = Math.min(...Object.values(w));
+    return Object.keys(w).filter((s) => w[s] > lo + 1e-9).map((s) => PR.scores?.[g]?.[s]?.label.toLowerCase() ?? s);
+  };
+  const opp = Object.entries(PR.stats).filter(([k, v]) => v.opponent_adjusted && k !== "goals_against").map(([k]) => lower(k));
+  const tsLinks = [...new Map(PR.team_of_season.map((t) => [t.season, t.source_url])).entries()];
+  const V = PR.validation;
+  return (
+    <>
+      <h3 id="rating">Player rating</h3>
+      <p>
+        The <a href="#ratings">By position</a>, <a href="#compare">Compare</a> and player pages rate every player with
+        {" "}{PR.min_minutes}+ minutes in the new format, from <a href="https://www.sportmonks.com">Sportmonks</a>' statistics for
+        each player in each match. Three things make the comparison fair: players are compared only with others in the same
+        role, each role is rated on its own jobs, and the numbers are adjusted for possession and for how strong the opponents
+        were. Every player in a role is rated the same way.
+      </p>
+      <p>
+        <b>Roles, from the line-up.</b> Sportmonks' four positions put holding midfielders with wingers and centre-backs with
+        full-backs, so the role comes from where the manager put the player in each match he started (Sportmonks' line-up
+        drawing). The outside two of a back four or five are full-backs or wing-backs and the rest centre-backs. In midfield,
+        with three at the back, the outside two of a midfield line of four or five are wing-backs. The outside two of any other
+        line of four or more are wide players. In the line just behind the attack, a line of three is two wide players and a
+        number 10, and a line of one or two are number 10s. The outside two of a front three are wingers and the others
+        strikers. Everyone else in midfield is a central midfielder. Number 10s and wide players share one role (attacking
+        midfielders and wingers): there are too few number 10s to rate on their own. A player's role is the one he started the
+        most minutes in. A second role with a quarter of those minutes is shown too, rated against that role's players.
+        Substitute appearances count towards his stats but not his role. Rated now: {list(G.map((g) => `${population(PR, g).length} ${GROUP_PLURAL[g]}`))}.
+      </p>
+      <p>
+        <b>Each role is rated on its jobs.</b> A job is a few stats (the table below). Its score is the average of those
+        stats' percentiles among the role, every stat counting the same. The rating is the average of the role's jobs, its main
+        jobs counting double: {list(G.filter((g) => main(g).length).map((g) => `${list(main(g))} for ${GROUP_PLURAL[g]}`))}.
+        {G.filter((g) => !main(g).length).map((g) => ` Every job counts the same for ${GROUP_PLURAL[g]}, the all-round role.`)}
+        {" "}The rating and each job are then shown as a percentile among the role: 80 means better than 80% of them.
+      </p>
+      <p>
+        <b>Quality as well as volume.</b> Counting tackles or duels rewards the busiest defenders, not the best ones. So
+        {" "}{list(["duel_pct", "aerial_pct"].filter((k) => PR.stats[k]).map(lower))} (won over won plus lost) and how often a
+        player is dribbled past are rated alongside the counts.
+      </p>
+      <p>
+        <b>Possession.</b> Each club's share of the passes in a match stands in for possession, kept within 25–75%: Sportmonks
+        gives no possession figure here. {cap(list(posDef.map(lower)))} are scaled by half over the opponent's share, so a
+        defender at a side that keeps the ball is not marked down for having less to do. {cap(list(posVol.map(lower)))} are
+        scaled by half over his own club's share, so a midfielder at a side that keeps the ball is not rated up for having more
+        of it. Both are scaled to an even 50–50 match. Rates (pass accuracy, duels won %) are left as they are.
+      </p>
+      <p>
+        <b>Opponent strength.</b> Each player is credited with his club's average pre-match opponent Elo that season.
+        {" "}{cap(list(opp))} are scaled by the goals model's own Elo effect ({Math.exp(PR.opponent.elo_coef).toFixed(3)} times per
+        100 points), so the same output against stronger opponents counts for more. A keeper's goals against is scaled the
+        other way. The average opponent was rated {PR.opponent.mean_opp_elo}.
+      </p>
+      <p>
+        <b>Not fitted to UEFA's picks.</b> Earlier versions learned their weights from UEFA's Team of the Season
+        {" "}({tsLinks.map(([season, url], i) => <span key={season}>{i > 0 && ", "}<a href={safeUrl(url)} target="_blank" rel="noopener noreferrer">{season}</a></span>)};
+        {" "}names only). With two to eight picks per position the fitted weights were noisy, some counted a stat against a
+        player, and they rewarded what UEFA's observers notice most (goals) rather than each role's work. Now nothing is fitted:
+        the jobs and weights are set by role, and UEFA's picks are only a check. The check asks how well each season's role
+        ratings, worked out the same way within that season, rank the picks above everyone else in their role with
+        {" "}{PR.min_train_minutes}+ minutes. The score is the area under the ROC curve (AUC): 0.5 is guessing, 1.0 puts every pick
+        above every other player.{V ? ` Among outfield players it is ${V.outfield.auc?.toFixed(2)} over ${V.outfield.picks} picks (by season below).` : ""}
+      </p>
+      <p>
+        <b>Sportmonks figures.</b> Sportmonks leaves a count out when it is zero, so a blank counts as 0 in a match where that
+        stat is recorded for any player, and stays missing in a match where it is recorded for nobody. A player's goals are the
+        higher of his goal count and his goal events; checked against every result, two matches still do not add up. A keeper
+        is a player with most of his minutes in goal; with one keeper in a match his goals against are what his club conceded,
+        own goals included, and save % is saves over saves plus goals against less own goals.
+      </p>
+      <p>
+        <b>Shown, not rated.</b> Compare also lists every other stat, with its percentile in the role, under &ldquo;Not in the
+        rating&rdquo;. {PR.extra_stats && Object.keys(PR.extra_stats).length > 0 && <>{cap(list(Object.values(PR.extra_stats).map((e) => e.label.toLowerCase())))} are
+        shown separately: Sportmonks does not record the first two in enough 2024/25 matches, and lists a through ball only when
+        one happens.</>} Errors leading to a shot are logged the same way, so they are left out. Sportmonks has no expected goals
+        (xG) on this plan.
+      </p>
+      <p>
+        <b>Big games.</b>{" "}
+        {PR.big_games == null ? "The Compare page's big-game line needs Sportmonks match statistics, which have not been fetched, so it shows a dash."
+          : <>Compare also splits each stat by opponent. &ldquo;Top {PR.big_games.top_n}&rdquo; means the {PR.big_games.top_n} highest clubs by
+            Elo at the end of that season (Elo to date for 2026/27). Those figures are raw per-90s, compared with the role's rated
+            players with {PR.big_games.min_minutes}+ such minutes, and are not part of the rating.</>}
+      </p>
+    </>
+  );
+}
+
+export function RoleRatingTables({ data }: { data: AppData }) {
+  const PR = data.player_ratings;
+  const G = groupList(PR);
+  const tag = (k: string) => {
+    const s = PR.stats[k];
+    const t = [s.lower_is_better ? "lower is better" : "", s.possession_adjusted ? "possession-adjusted" : "", s.opponent_adjusted ? "opponent-adjusted" : ""].filter(Boolean);
+    return `${s.label}${t.length ? ` (${t.join(", ")})` : ""}`;
+  };
+  const V = PR.validation;
+  return (
+    <>
+      <Scroll>
+        <table>
+          <thead><tr><th scope="col">Role</th><th scope="col">Job</th><th scope="col" className="n">Share of the rating</th><th scope="col">Stats, equal within the job</th></tr></thead>
+          <tbody>
+            {G.flatMap((g) => Object.entries(PR.scores?.[g] ?? {}).map(([s, d], i) => (
+              <tr key={g + s}>
+                <td className="team">{i === 0 ? `${cap(GROUP_PLURAL[g])} (${population(PR, g).length} rated)` : ""}</td>
+                <td>{d.label}</td>
+                <td className="n">{Math.round(100 * (PR.weights[g]?.components?.[s] ?? 0))}%</td>
+                <td>{d.stats.map(tag).join("; ")}</td>
+              </tr>
+            )))}
+          </tbody>
+        </table>
+      </Scroll>
+      <p className="caption">Each job is the average of its stats' percentiles among the role; the rating is the jobs weighted as shown.</p>
+      {V && <>
+        <Scroll>
+          <table>
+            <thead><tr><th scope="col">Check against UEFA's Team of the Season</th><th scope="col" className="n">AUC</th><th scope="col" className="n">UEFA picks</th><th scope="col" className="n">Players</th></tr></thead>
+            <tbody>
+              {Object.entries(V.seasons).map(([s, v]) => (
+                <tr key={s}><td className="team">Outfield players, {s}</td><td className="n strong">{v.auc?.toFixed(2) ?? "–"}</td><td className="n">{v.picks}</td><td className="n">{v.players}</td></tr>
+              ))}
+              {G.filter((g) => V.roles[g]).map((g) => (
+                <tr key={g}><td className="team">{cap(GROUP_PLURAL[g])}, both seasons</td><td className="n">{V.roles[g]!.auc?.toFixed(2) ?? "–"}</td><td className="n">{V.roles[g]!.picks}</td><td className="n">{V.roles[g]!.players}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
+        <p className="caption">
+          Player-seasons with {PR.min_train_minutes}+ minutes in {PR.train_seasons.join(" and ")}, each rated within his role and season. With
+          two to five picks per role, the role rows are a rough guide only. One choice was compared on this check: main jobs
+          counting double scored a little higher than every job counting the same. Nothing else was chosen with it.
+        </p>
+      </>}
+    </>
+  );
+}

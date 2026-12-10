@@ -56,8 +56,58 @@ SM_COLUMNS = {
     "ball_recovery": "recoveries", "blocked_shots": "blocks", "big_chances_created": "big_chances_created",
     "big_chances_missed": "big_chances_missed", "touches": "touches", "dispossessed": "dispossessed",
     "duels_lost": "duels_lost", "chances_created": "chances_created", "through_balls": "through_balls",
+    "aerials_lost": "aerials_lost", "dribbled_past": "dribbled_past",
 }
 KEEPER_ONLY = {"saves", "goals_against", "pens_saved"}
+
+# Roles, from where each starter stands in his club's line-up drawing (Sportmonks' formation_field, "row:column",
+# row 1 the keeper, the last row the attack). Sportmonks' own four positions put holding midfielders with wingers and
+# centre-backs with full-backs; the line-up says what the manager asked him to do that match.
+ROLES = ["GK", "CB", "FB", "CM", "AW", "ST"]
+ROLE_LABEL = {"GK": "goalkeeper", "CB": "centre-back", "FB": "full-back or wing-back", "CM": "central midfielder",
+              "AW": "attacking midfielder or winger", "ST": "striker"}
+
+
+def line_roles(xi: list[tuple[int, int, int]]) -> dict[int, str]:
+    """One club's starting XI as (row, column, player_id) -> player_id: role.
+    Back line: the two outside players of a back four or five are full-backs (wing-backs), the rest centre-backs.
+    Front line: the outside two of a front three are wingers (AW), the others strikers. Between them: with three at
+    the back, the outside two of the first midfield line of four or more are wing-backs; the outside two of any other
+    line of four or more are wide midfielders (AW); in the line just behind the attack, when there is more than one
+    midfield line, a line of three is two wide players and a number 10 and a line of one or two are number 10s (AW);
+    everyone else in midfield is a central midfielder."""
+    rows: dict[int, list[tuple[int, int]]] = {}
+    for r, c, p in xi:
+        rows.setdefault(r, []).append((c, p))
+    order = sorted(rows)
+    out = {p: "GK" for _, p in rows[order[0]]}
+    lines = [sorted(rows[r]) for r in order[1:]]
+    if len(lines) < 2:
+        return out
+    back, mids, front = lines[0], lines[1:-1], lines[-1]
+    for i, (_, p) in enumerate(back):
+        out[p] = "FB" if len(back) >= 4 and i in (0, len(back) - 1) else "CB"
+    for i, (_, p) in enumerate(front):
+        out[p] = "AW" if len(front) == 3 and i in (0, 2) else "ST"
+    for j, line in enumerate(mids):
+        n, top = len(line), j == len(mids) - 1 and len(mids) > 1
+        for i, (_, p) in enumerate(line):
+            edge = i in (0, n - 1)
+            if n >= 4 and edge:
+                out[p] = "FB" if len(back) <= 3 and j == 0 else "AW"
+            elif top and n <= 3:
+                out[p] = "AW"
+            else:
+                out[p] = "CM"
+    return out
+
+
+# Possession: each club's share of the passes in a match (Sportmonks gives no possession figure here; the pass share
+# is the usual stand-in), kept within 25-75%. Defensive actions are scaled by how much of the ball the opponent had,
+# passing volume by how much his own club had, both to an even 50-50 match.
+POSS_CLIP = (0.25, 0.75)
+POSS_DEF = ["tackles_won", "interceptions", "recoveries", "clearances", "blocks", "dribbled_past"]
+POSS_VOL = ["passes", "accurate_passes", "final_third_passes", "long_balls_won", "touches"]
 
 
 def source(preview: bool = False) -> str:
@@ -173,6 +223,28 @@ def match_rows(src: str) -> pd.DataFrame | None:
     # figure includes.
     team_og = out.own_goals.groupby([sm.fixture_id, sm.team]).transform("sum")
     out["shots_on_target_against"] = out.saves + out.goals_against - np.where(n_keepers == 1, team_og, 0)
+    # Role in each match he started (line_roles); none for a substitute or a match with no line-up drawing.
+    out["role"] = None
+    if "formation_field" in sm:
+        st = sm[sm.formation_field.notna()]
+        rc = st.formation_field.str.split(":", expand=True).astype(int)
+        role = {}
+        for (fx, team), g in st.assign(r=rc[0], c=rc[1]).groupby(["fixture_id", "team"]):
+            for p, r in line_roles(list(zip(g.r, g.c, g.player_id))).items():
+                role[(fx, p)] = r
+        out["role"] = [role.get((f, p)) for f, p in zip(sm.fixture_id, sm.player_id)]
+    # Duels and aerial duels contested (won plus lost: Sportmonks' own totals do not always add up), for success rates.
+    out["duels_contested"] = out.duels_won + out.duels_lost
+    out["aerials_contested"] = out.aerials_won + out.aerials_lost
+    # Possession-adjusted copies (_padj) of the defensive and passing-volume counts.
+    team_passes = out.passes.groupby([sm.fixture_id, sm.team]).transform("sum")
+    all_passes = out.passes.groupby(sm.fixture_id).transform("sum")
+    share = (team_passes / all_passes).clip(*POSS_CLIP)
+    out["team_share"] = share
+    for k in POSS_DEF:
+        out[k + "_padj"] = out[k] * 0.5 / (1 - share)
+    for k in POSS_VOL:
+        out[k + "_padj"] = out[k] * 0.5 / share
     # A match where his listed position says keeper but he is not one (or the other way round): his usual position.
     out["position"] = np.where((sm.position == "GK") != keeper, sm.player_id.map(main_pos), sm.position)
     # One name and one display label per player (his Sportmonks ID), whatever spelling a match has.
@@ -194,7 +266,8 @@ def season_totals(src: str) -> pd.DataFrame:
     team_ga = pm.groupby(["game_id", "team"]).goals_against.transform(lambda s: s.sum(min_count=1))
     pm["clean_sheets"] = np.where(pm.goals_against.notna(), (team_ga == 0).astype(float), np.nan)
     stats = [c for c in pm.columns if c not in {"season", "game", "game_id", "team", "player_id", "pid", "name", "player",
-                                                 "position", "started", "date", "home_team", "away_team", "fbref_name"}]
+                                                 "position", "started", "date", "home_team", "away_team", "fbref_name",
+                                                 "role", "team_share"}]
     g = pm.groupby(["season", "team", "pid"])
     tot = g[stats].sum(min_count=1)
     tot["games"] = g.size()
@@ -208,6 +281,10 @@ def season_totals(src: str) -> pd.DataFrame:
         top = r.sort_values(ascending=False)
         return top.index[0] + (top.index[1] if len(top) > 1 and top.iloc[1] >= 0.25 * r.sum() else "")
     tot["position"] = by_pos.apply(code, axis=1)
+    # Minutes started in each role (ROLES), for the ratings' role groups.
+    by_role = pm[pm.role.notna()].groupby(["season", "team", "pid", "role"]).minutes.sum().unstack(fill_value=0)
+    for r in ROLES:
+        tot["min_" + r] = by_role[r].reindex(tot.index).fillna(0) if r in by_role else 0.0
     # Shown to one decimal, as FBref publishes them (the ratings recompute both from their counts).
     tot["save_pct"] = (100 * tot.saves / tot.shots_on_target_against).where(tot.shots_on_target_against > 0).round(1)
     tot["pass_pct"] = (100 * tot.accurate_passes / tot.passes).where(tot.passes > 0).round(1)
@@ -225,7 +302,9 @@ TOTALS_COLUMNS = ["season", "team", "pid", "player", "name", "fbref_name", "posi
                   "clean_sheets", "save_pct", "goals_against", "shots_on_target_against", "pens_faced", "pens_saved",
                   "key_passes", "passes", "accurate_passes", "pass_pct", "final_third_passes", "dribbles", "duels_won",
                   "aerials_won", "clearances", "recoveries", "touches", "long_balls", "long_balls_won", "blocks",
-                  "dispossessed", "duels_lost", "accurate_crosses"]
+                  "dispossessed", "duels_lost", "accurate_crosses", "aerials_lost", "dribbled_past", "duels_contested",
+                  "aerials_contested"] \
+    + ["min_" + r for r in ROLES] + [k + "_padj" for k in POSS_DEF + POSS_VOL]
 
 
 def write_totals() -> pd.DataFrame:

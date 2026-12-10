@@ -142,12 +142,15 @@ def main() -> None:
                              "conceded": int(r.away_goals if side[ln["team_id"]] == "home" else r.home_goals),
                              "player_id": pid, "player": ln["player_name"],
                              "position": POSITION.get(ln["position_id"]), "started": ln["type_id"] == 11,
+                             # Starters only: "row:column" in the line-up drawing (row 1 the keeper), for the roles.
+                             "formation_field": ln.get("formation_field") if ln["type_id"] == 11 else None,
                              "ev_goals": ev[pid][EV_GOAL] + ev[pid][EV_PEN], "ev_pens": ev[pid][EV_PEN],
                              "ev_pens_missed": ev[pid][EV_PEN_MISS], "ev_own_goals": ev[pid][EV_OWN], **d})
     pm = pd.DataFrame(rows)
     stats = [c for c in pm.columns if c not in rows[0] or c in d]
     stats = sorted(set(pm.columns) - {"season", "fixture_id", "date", "phase", "round", "team", "opp", "home", "conceded", "player_id",
-                                      "player", "position", "started", "ev_goals", "ev_pens", "ev_pens_missed", "ev_own_goals"})
+                                      "player", "position", "started", "formation_field", "ev_goals", "ev_pens", "ev_pens_missed",
+                                      "ev_own_goals"})
     OUT.mkdir(parents=True, exist_ok=True)
     pm.to_csv(OUT / "player_matches.csv", index=False)
 

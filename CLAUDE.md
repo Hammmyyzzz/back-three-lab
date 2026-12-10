@@ -30,19 +30,19 @@ is parsed only as a baseline for the "Who benefits" comparison.
   name; app_data carries `id` on every player entry and web links use it (`#player/<id>`; old name links still resolve).
   `pipeline/player_identity.py` lists shared names; `tests/test_player_identity.py` fails if an id's clubs overlap in a
   season (two people merged), a published id is two Sportmonks players, or two ids would look alike on the page
-- `pipeline/ratings.py` → adds `player_ratings` (per-90 percentiles by position, an opponent-adjusted
-  statistical rating; weights from a logistic regression on `data/uefa_team_of_season.csv`, used only where they beat
-  equal weights out of sample). Run after availability. `--preview` builds the same from Sportmonks while unpublished into
-  `web/preview/sportmonks_PREVIEW.json` (gitignored; the dev server shows it with a preview banner, never the build) and
-  leaves app_data.json alone. On FBref there is no overall midfielder rating (`NO_OVERALL`: no passing data); they get
-  separate labelled scores (`SUBSCORES`). On Sportmonks every position has an overall rating, midfielders with passing and
-  key passes. Extra stats (`CANDIDATES`: duels won, long balls, crosses, ...) join a position's rating only by forward
-  selection on the out-of-sample TOTS AUC (`selection`; midfielders and defenders only, too few FW/GK picks); every stat
-  not rated still has percentiles and shows on Compare under "Not in the rating". Big chances and chances created are
-  recorded in too few 2024/25 matches to rate (`not_rated`); they and through balls are `extra_stats` (`EXTRA`), shown
-  on Compare from the seasons that have them. Weights: equal, non-negative (`fit_nonneg`) or free, the simplest that
-  tests best. Sportmonks midfielders also get an all-round score (`SUBSCORES`: every rated stat equally weighted), shown
-  beside the rating and labelled as not tested against UEFA's picks
+- `pipeline/ratings.py` → adds `player_ratings`. On Sportmonks (published): players are rated within their line-up role
+  (`player_source.ROLES`: GK, CB, FB, CM, AW attacking midfielder or winger, ST; `line_roles` reads each starter's
+  `formation_field`; a player's role is where he started most minutes, a second one at 25%+). Each role is rated on its
+  jobs (`COMPONENTS`: a job is the mean of its stats' percentiles in the role; the rating is the jobs' weighted mean,
+  `MAIN_JOBS` counting double; CM all equal). Defensive and passing-volume counts are possession-adjusted (`_padj`
+  columns: each club's pass share stands in for possession, clipped 25-75%); attacking output and keeper goals against are
+  opponent-adjusted. Duel and aerial win % and dribbled past add quality to volume. Nothing is fitted to UEFA's Team of
+  the Season (`data/uefa_team_of_season.csv`): it is a check only (`validation`, AUC by season and role). The jobs are
+  the sub-scores (`SUBSCORES`), shown on Compare, By position and player pages. On FBref (legacy) the old position
+  ratings remain: weights from a logistic regression on the TOTS picks (equal, non-negative or free, the simplest that
+  tests best), no overall midfielder rating (`NO_OVERALL`). Every stat not rated still has percentiles and shows on
+  Compare under "Not in the rating"; big chances created, chances created and through balls are `extra_stats` (`EXTRA`),
+  shown from the seasons that record them. Run after availability.
   Headlines come from the clearest verdicts (`clearestHeadline`)
 - `pipeline/log_predictions.py` appends forecasts (model and Elo-only baseline) for fixtures not yet logged to
   `data/predictions_log.csv`: append-only, one row per fixture when first seen, only if dated after today. Run only by

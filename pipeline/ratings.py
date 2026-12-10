@@ -23,6 +23,11 @@ What it does, in order:
      the stat percentiles, shown as a percentile within the position (0-100).
 
 Missing figures stay missing (null), and a rating needs every stat of its position.
+
+On Sportmonks (the published source) steps 1 and 3 work differently: players are grouped by line-up role
+(player_source.ROLES, from where each started), each role is rated on its jobs (COMPONENTS, main jobs double, see
+MAIN_JOBS), defensive and passing-volume counts are possession-adjusted (the _padj columns), and nothing is fitted to the
+Team of the Season, which is kept as a check (validation).
 """
 import json
 import math
@@ -108,22 +113,52 @@ if SRC == "sportmonks":
         "touches": ("Touches", 1, False), "long_balls_won": ("Accurate long balls", 1, False),
         "blocks": ("Blocks", 1, False), "dispossessed": ("Dispossessed", -1, False),
         "duels_lost": ("Duels lost", -1, False), "accurate_crosses": ("Accurate crosses", 1, False),
+        # Quality rather than volume: success rates (won over won plus lost) and how often he is dribbled past.
+        "duel_pct": ("Duels won %", 1, False), "aerial_pct": ("Aerial duels won %", 1, False),
+        "dribbled_past": ("Dribbled past", -1, False),
     })
-    FEATURES = {
-        # Rated: the core of each role. CANDIDATES below are added only where they help out of sample.
-        "FW": ["np_goals", "assists", "shots_on_target", "shots", "key_passes", "dribbles", "fouled"],
-        "MF": ["np_goals", "assists", "key_passes", "passes", "pass_pct", "final_third_passes", "dribbles",
-               "tackles_won", "interceptions", "recoveries"],
-        "DF": ["tackles_won", "interceptions", "clearances", "aerials_won", "passes", "pass_pct", "assists",
-               "np_goals", "fouls"],
-        "GK": ["save_pct", "goals_against", "clean_sheets"],
+    RATIO.update({"duel_pct": ("duels_won", "duels_contested"), "aerial_pct": ("aerials_won", "aerials_contested")})
+    # Role-based (10 Dec 2026): players are compared within the role they started in (player_source.line_roles), and
+    # each role is rated on its jobs. A job (component) is the mean of its stats' percentiles; the rating is the mean
+    # of the role's components, every component counting the same. Nothing is fitted to UEFA's Team of the Season:
+    # it is kept as a check (section 3).
+    GROUPS = list(player_source.ROLES)
+    COMPONENTS = {
+        "GK": {"shot_stopping": ("Shot stopping", ["save_pct", "goals_against"]),
+               "distribution": ("Distribution", ["pass_pct", "long_balls_won"])},
+        "CB": {"defending": ("Defensive actions", ["tackles_won", "interceptions", "clearances", "blocks"]),
+               "duels": ("Duels", ["duel_pct", "aerial_pct", "dribbled_past"]),
+               "passing": ("Passing", ["passes", "pass_pct", "long_balls_won"])},
+        "FB": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct", "dribbled_past"]),
+               "passing": ("Passing", ["passes", "pass_pct", "final_third_passes"]),
+               "creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
+               "carrying": ("Carrying", ["dribbles", "dispossessed"])},
+        "CM": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct"]),
+               "passing": ("Passing", ["passes", "pass_pct", "final_third_passes", "long_balls_won"]),
+               "creating": ("Creating", ["assists", "key_passes"]),
+               "carrying": ("Carrying", ["dribbles", "dispossessed"]),
+               "scoring": ("Scoring", ["np_goals", "shots_on_target"])},
+        "AW": {"scoring": ("Scoring", ["np_goals", "shots_on_target"]),
+               "creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
+               "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
+               "link": ("Link play", ["final_third_passes", "pass_pct"])},
+        "ST": {"scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
+               "creating": ("Creating", ["assists", "key_passes"]),
+               "target": ("Target play", ["aerials_won", "duels_won", "fouled"])},
     }
-    # Forward selection (section 3): each candidate is tried on top of the core, the one that most raises the mean
-    # out-of-sample AUC (trained or equal weights, whichever is higher) is kept, and so on until none raises it.
-    # Only for midfielders and defenders: forwards (5 picks) and keepers (2) are too few to judge an extra stat.
-    CANDIDATES = ["duels_won", "touches", "long_balls_won", "dispossessed", "blocks", "duels_lost", "accurate_crosses"]
-    SELECT = ["MF", "DF"]
-    NO_OVERALL, SUBSCORES = {}, {}
+    # A role's main jobs count double, the rest once (everything counts the same for central midfielders, the
+    # all-round role): a keeper is there to stop shots, a centre-back to defend, a full-back to defend, a wide or
+    # advanced attacker to score and create, a striker to score.
+    MAIN_JOBS = {"GK": ["shot_stopping"], "CB": ["defending", "duels"], "FB": ["defending"], "CM": [],
+                 "AW": ["scoring", "creating"], "ST": ["scoring"]}
+    FEATURES = {g: list(dict.fromkeys(k for _, ks in comps.values() for k in ks)) for g, comps in COMPONENTS.items()}
+    SUBSCORES = COMPONENTS
+    NO_OVERALL = {}
+    # Possession-adjusted counts (player_source: _padj, scaled to an even share of the ball) used by the rating.
+    POSS = set(player_source.POSS_DEF + player_source.POSS_VOL) & set(STATS)
+    ROLE_BASED = True
+else:
+    COMPONENTS, POSS, ROLE_BASED = {}, set(), False
 RATE = {k for k in RATIO if k in STATS}
 PARTS = list(dict.fromkeys(x for k in RATE for x in RATIO[k]))
 
@@ -133,6 +168,12 @@ adv["club"] = adv.team.map(lambda t: FBREF_CLUB.get(t, t))
 adv["np_goals"] = adv.goals - adv.penalties
 adv["main"] = adv.position.fillna("").str[:2]
 adv["alt"] = adv.position.fillna("").str[2:4]
+ROLE_COLS = ["min_" + r for r in GROUPS] if ROLE_BASED else []
+if ROLE_BASED:
+    # The role he started most minutes in that season (level: the first in ROLES order); none without a started role.
+    rm = adv[ROLE_COLS].fillna(0)
+    adv["main"] = np.where(rm.max(axis=1) > 0, rm.idxmax(axis=1).str[4:], "")
+    adv["alt"] = ""
 
 # ---------- 2. opponent strength per club-season, from the Elo history ----------
 m = pd.read_csv(DATA / "matches.csv").sort_values(["date"], kind="stable").reset_index(drop=True)
@@ -163,7 +204,7 @@ def per90(df: pd.DataFrame, adjust: bool) -> pd.DataFrame:
     for k, (_, direction, adj) in STATS.items():
         if k in RATE:
             continue
-        v = df[k]
+        v = df[k + "_padj"] if adjust and k in POSS else df[k]
         if adjust and adj:
             v = v * df.factor if direction > 0 else v / df.factor
         out[k] = v / nineties
@@ -196,7 +237,7 @@ not_in = [(s, n) for s, n in picked if not ((train.season == s) & (train.pid == 
 assert not not_in, f"Team of the Season players missing from the training sample: {not_in}"
 rates = per90(train, adjust=True)
 for k in RATE:
-    rates[k] = train[k]
+    rates[k] = train[k] if k in train else (100 * train[RATIO[k][0]] / train[RATIO[k][1]]).where(train[RATIO[k][1]] > 0)
 train["picked"] = [(s, p) in picked for s, p in zip(train.season, train.pid)]
 
 
@@ -273,14 +314,8 @@ for g in SELECT:
     print(f"{g}: kept {selection[g]['kept'] or 'none'} of {len(CANDIDATES)} candidates, mean fold AUC "
           + " -> ".join(str(st["auc"]) for st in steps))
 
-# All-round score (Sportmonks midfielders): every rated midfield stat weighted equally, so no single stat (goals, in
-# the trained weights) dominates. Not tested against UEFA's picks as the rating is (equal weights score lower there);
-# shown beside the rating, labelled, for players whose game is spread across passing, creating and defending.
-if SRC == "sportmonks":
-    SUBSCORES = {"MF": {"allround": ("All-round score", list(FEATURES["MF"]))}}
-
 weights = {}
-for g in GROUPS:
+for g in ([] if ROLE_BASED else GROUPS):
     X, rows, y, equal, folds, _ = cv(g)
     for f in folds:   # the non-negative weights, tested the same way
         tr, te = rows.season != f["test_season"], rows.season == f["test_season"]
@@ -304,14 +339,51 @@ for g in GROUPS:
     print(f"{g}: {weights[g]['method']:7s} n={len(rows)} picks={int(y.sum())} "
           + " ".join(f"{f['test_season']} trained {f['auc_trained']} non-negative {f['auc_nonneg']} equal {f['auc_equal']}" for f in folds))
 
+validation = None
+if ROLE_BASED:
+    # Every component counts the same, and every stat the same within its component.
+    for g, comps in COMPONENTS.items():
+        w = {k: 0.0 for k in FEATURES[g]}
+        cw = {c: 2 if c in MAIN_JOBS[g] else 1 for c in comps}
+        for c, (_, ks) in comps.items():
+            for k in ks:
+                w[k] += cw[c] / sum(cw.values()) / len(ks)
+        weights[g] = {"method": "components", "used": {k: round(v, 6) for k, v in w.items()},
+                      "components": {c: round(cw[c] / sum(cw.values()), 6) for c in comps}}
+    # The check: how well each season's role ratings (the same formula, percentiles within the season and role) rank
+    # UEFA's Team of the Season above everyone else with MIN_TRAIN+ minutes. Nothing above was chosen with it.
+    scored = []
+    for g in GROUPS:
+        X = season_pcts(train, rates, g)
+        X = X[X.notna().all(axis=1)]
+        sc = sum(weights[g]["used"][k] * X[k] / 100 for k in FEATURES[g])
+        for s_, idx in X.groupby(train.loc[X.index, "season"]).groups.items():
+            pc = pct_against(sc.loc[idx], sc.loc[idx], 1)
+            scored += [(s_, g, float(v), bool(train.at[i, "picked"])) for i, v in pc.items()]
+    sc = pd.DataFrame(scored, columns=["season", "role", "pct", "picked"])
+    missing_picks = len(picked) - int(sc.picked.sum())
+    assert missing_picks == 0, f"{missing_picks} Team of the Season picks without a role rating"
+
+    def auc(d):
+        return round(float(roc_auc_score(d.picked, d.pct)), 3) if d.picked.any() and not d.picked.all() else None
+    out_ = sc[sc.role != "GK"]
+    validation = {
+        "seasons": {s_: {"auc": auc(d), "picks": int(d.picked.sum()), "players": int(len(d))} for s_, d in out_.groupby("season")},
+        "roles": {g: {"auc": auc(d), "picks": int(d.picked.sum()), "players": int(len(d))} for g, d in sc.groupby("role")},
+        "outfield": {"auc": auc(out_), "picks": int(out_.picked.sum()), "players": int(len(out_))},
+    }
+    print("Team of the Season check (outfield, percentile within role and season): "
+          + ", ".join(f"{s_} AUC {v['auc']} ({v['picks']} picks)" for s_, v in validation["seasons"].items())
+          + "; by role " + ", ".join(f"{g} {v['auc']} ({v['picks']})" for g, v in validation["roles"].items()))
+
 # ---------- 4. ratings over all new-format seasons ----------
-counts = list(dict.fromkeys([k for k in STATS if k not in RATE] + PARTS))
+counts = list(dict.fromkeys([k for k in STATS if k not in RATE] + PARTS + [k + "_padj" for k in sorted(POSS)]))
 adj = adv.copy()
 for k, (_, direction, a) in STATS.items():
     if a and k not in RATE:
         adj[k + "_adj"] = adj[k] * adj.factor if direction > 0 else adj[k] / adj.factor
 agg = {k: "sum" for k in counts + [k + "_adj" for k, v in STATS.items() if v[2] and k not in RATE]}
-agg.update({"minutes": "sum"})
+agg.update({"minutes": "sum", **{c: "sum" for c in ROLE_COLS}})
 adj["opp_x_min"] = adj.opp_elo * adj.minutes
 agg["opp_x_min"] = "sum"
 # Every player is keyed by pid (player_source): his Sportmonks ID, or FBref's name split where two people share it.
@@ -321,6 +393,16 @@ label = adj.groupby("pid").player.first()
 # keep the file's order among ties, so clubs within a season are listed as the source lists them.
 busiest = adj.sort_values("minutes", kind="stable").groupby("pid").tail(1).set_index("pid")
 tot["main"], tot["alt"] = busiest.main, busiest.alt
+if ROLE_BASED:
+    # Roles over all his new-format minutes started: the busiest (level: first in ROLES order), and a second role
+    # if it has a quarter of them.
+    def two_roles(r):
+        top = sorted(((-r["min_" + g], i, g) for i, g in enumerate(GROUPS) if r["min_" + g] > 0))
+        if not top:
+            return "", ""
+        alt = top[1][2] if len(top) > 1 and -top[1][0] >= 0.25 * sum(r[c] for c in ROLE_COLS) else ""
+        return top[0][2], alt
+    tot["main"], tot["alt"] = zip(*tot.apply(two_roles, axis=1))
 tot["clubs"] = adj.sort_values("season", kind="stable").groupby("pid").club.agg(lambda s: list(dict.fromkeys(s)))
 tot["seasons"] = adj.groupby("pid").season.agg(lambda s: sorted(set(s)))
 tot["opp_elo"] = tot.opp_x_min / tot.minutes
@@ -334,7 +416,7 @@ for k, (_, direction, a) in STATS.items():
         continue
     has = present.loc[tot.index, k]
     raw[k] = (tot[k] / (tot.minutes / 90)).where(has)
-    rated[k] = ((tot[k + "_adj"] if a else tot[k]) / (tot.minutes / 90)).where(has)
+    rated[k] = ((tot[k + "_adj"] if a else tot[k + "_padj"] if k in POSS else tot[k]) / (tot.minutes / 90)).where(has)
 for k in RATE:
     num, den = RATIO[k]
     raw[k] = rated[k] = (100 * tot[num] / tot[den]).where(tot[den] > 0)
@@ -535,6 +617,10 @@ def boot(rows: pd.DataFrame, groups_of: list[str], present: pd.Series, peers=Non
                 _, direction, adj = STATS[k]
                 if k in RATE:
                     v = sample[k]
+                elif k in POSS:
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        v = (W @ C[:, CNT.index(k + "_padj")]) / mins * 90
+                    v = v if present.get(k, False) else np.full(BOOT_N, np.nan)
                 elif adj:
                     col = C[:, CNT.index(k)] * (f if direction > 0 else 1 / f)
                     with np.errstate(divide="ignore", invalid="ignore"):
@@ -648,7 +734,8 @@ for name, r in tot.loc[sorted(tot.index, key=lambda i: (label[i], i))].iterrows(
 result = {
     "source": player_source.LABEL[SRC],
     "min_minutes": MIN_RATED, "min_train_minutes": MIN_TRAIN, "train_seasons": TRAIN_SEASONS,
-    "stats": {k: {"label": v[0], "lower_is_better": v[1] < 0, "opponent_adjusted": v[2]} for k, v in STATS.items()},
+    "stats": {k: {"label": v[0], "lower_is_better": v[1] < 0, "opponent_adjusted": v[2], "possession_adjusted": k in POSS,
+                  "ratio": list(RATIO[k]) if k in RATIO else None} for k, v in STATS.items()},
     "features": FEATURES, "weights": weights,
     "no_overall": NO_OVERALL,
     "scores": {g: {s: {"label": lab, "stats": ks} for s, (lab, ks) in subs.items()} for g, subs in SUBSCORES.items()},
@@ -669,6 +756,9 @@ result = {
     },
     "extra_stats": extra_info if EXTRA else {},
     "selection": selection,
+    "roles": {g: player_source.ROLE_LABEL[g] for g in GROUPS} if ROLE_BASED else None,
+    "possession_adjusted": sorted(POSS),
+    "validation": validation,
     "players": players,
 }
 # Stats the source has but the rating leaves out because they are not recorded in every season: in how many

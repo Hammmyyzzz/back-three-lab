@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
 import { clubName, fmtDate, fromSlug, ordinal, playerHref } from "../data";
-import { GROUP_ONE, GROUP_PLURAL, sideScores, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, statUnit, verdict, cardSource, cardVerdict } from "./ratingUtil";
+import { GROUP_ONE, GROUP_PLURAL, byJobs, jobLabel, toGroup, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, statUnit, verdict, cardSource, cardVerdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
+import { Jobs } from "./Jobs";
 
 /** Pick one player by typing: the list offers every rated player; only an exact name is taken. */
 function Picker({ label, value, names, onPick }: { label: string; value: string; names: string[]; onPick: (n: string) => void }) {
@@ -33,7 +34,7 @@ function Side({ p, group, setGroup, tone, data }: {
       <div className="controls tight">
         {groupsOf(p).map((g) => (
           <button key={g} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>
-            As a {GROUP_ONE[g]}{g === p.main ? "" : " (second role)"}
+            As {/^[aeiou]/.test(GROUP_ONE[g]) ? "an" : "a"} {GROUP_ONE[g]}{g === p.main ? "" : " (second role)"}
           </button>
         ))}
       </div>
@@ -51,17 +52,10 @@ function Side({ p, group, setGroup, tone, data }: {
         </>
       ) : (
         <p className="cmp-rating"><b>{r?.rating == null ? "–" : Math.round(r.rating)}</b>
-          <span>statistical rating among {population(data, group).length} {GROUP_PLURAL[group]}, 0 to 100</span>
+          <span>{byJobs(data, group) ? "rating" : "statistical rating"} among {population(data, group).length} {GROUP_PLURAL[group]}, 0 to 100</span>
           {p.ci?.rating[group] && <span className="ci-text">90% range {Math.round(p.ci.rating[group]![0])}–{Math.round(p.ci.rating[group]![1])}, from {p.ci.matches} matches</span>}</p>
       )}
-      {sideScores(data, group).map((s) => {
-        const v = r?.scores?.[s], ci = p.ci?.scores?.[group]?.[s];
-        return (
-          <p key={s} className="cmp-rating cmp-score"><b>{v == null ? "–" : Math.round(v)}</b>
-            <span>{scoreLabel(data, group, s)}, 0 to 100 among {population(data, group).length} {GROUP_PLURAL[group]}; not tested against UEFA's picks</span>
-            {ci && <span className="ci-text">90% range {Math.round(ci[0])}–{Math.round(ci[1])}</span>}</p>
-        );
-      })}
+      {byJobs(data, group) && <Jobs data={data} p={p} group={group} />}
       <dl className="cmp-mins">
         <div><dt>All matches</dt><dd>{p.minutes.toLocaleString()} min</dd></div>
         <div><dt>Vs top-{data.big_games?.top_n ?? 8} Elo</dt>
@@ -100,7 +94,10 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   const [b, setB] = useState(() => pick(args[1], "Declan Rice"));
   const A = byName.get(a)!, B = byName.get(b)!;
   // A link may name a second role ("#compare/A/B/DF/MF"); otherwise each player starts in his main one.
-  const role = (p: RatedPlayer, g: string | undefined) => (groupsOf(p).includes(g as PosGroup) ? (g as PosGroup) : p.main);
+  const role = (p: RatedPlayer, g: string | undefined) => {
+    const r = toGroup(data, g);
+    return r && groupsOf(p).includes(r) ? r : p.main;
+  };
   const [ga, setGa] = useState<PosGroup>(() => role(A, args[2])), [gb, setGb] = useState<PosGroup>(() => role(B, args[3]));
   const firstA = useRef(A), firstB = useRef(B);
   useEffect(() => { if (A !== firstA.current) setGa(A.main); firstA.current = A; }, [A]);
@@ -134,7 +131,9 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   const ratingItems = same && !none && ra != null && rb != null ? [{ key: "rating", label: "overall rating", edge: rv.edge, gap: Math.abs(ra - rb) }] : [];
   // The headline uses single stats (and an overall rating where there is one), not the separate scores,
   // which only repeat the stats they are made of.
-  const title = clearestHeadline(a, b, [...ratingItems, ...statItems]);
+  const jobs = same && byJobs(data, ga);
+  const title = clearestHeadline(a, b, jobs ? [...ratingItems, ...scoreItems.map((i) => ({ ...i, label: data.scores![ga]![i.key].label }))]
+    : [...ratingItems, ...statItems], jobs ? "the rating or any part of it" : "any stat");
   const kicker = `Compare players${same ? ` · as ${GROUP_PLURAL[ga]}` : ""}`;
 
   // The card: the clearest verdicts as headline; the rating or the separate scores, then the stats
@@ -144,13 +143,17 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
     const round = (v: number | null | undefined) => (v == null ? "–" : String(Math.round(v)));
     const head = [
       ...(ratingItems.length ? [{ value: pair(round(ra), round(rb)), label: `Statistical rating, 0 to 100, among ${population(data, ga).length} ${GROUP_PLURAL[ga]}: ${cardVerdict(rv, ratingItems[0].gap)}` }] : []),
-      ...scoreItems.map((i) => ({ value: pair(round(i.x), round(i.y)), label: `${scoreLabel(data, ga, i.key)}: ${cardVerdict(i.v, i.gap)}` })),
+      ...(jobs ? [] : scoreItems.map((i) => ({ value: pair(round(i.x), round(i.y)), label: `${scoreLabel(data, ga, i.key)}: ${cardVerdict(i.v, i.gap)}` }))),
     ];
-    const picks = statItems.slice().sort((x, y) => Number(!!y.edge) - Number(!!x.edge) || y.gap - x.gap).slice(0, 4 - head.length);
+    // Role ratings: the parts of the rating where the two differ most, clear edges first.
+    const jobCards = jobs ? scoreItems.slice().sort((x, y) => Number(!!y.edge) - Number(!!x.edge) || y.gap - x.gap).slice(0, 4 - head.length)
+      .map((i) => ({ value: pair(round(i.x), round(i.y)), label: `${jobLabel(data, ga, i.key)}, 0 to 100: ${cardVerdict(i.v, i.gap)}` })) : [];
+    const picks = jobs ? [] : statItems.slice().sort((x, y) => Number(!!y.edge) - Number(!!x.edge) || y.gap - x.gap).slice(0, 4 - head.length);
     return {
       kicker: cardSource(data).kicker + kicker, headline: title, note: none ?? undefined,
       stats: [
         ...head,
+        ...jobCards,
         ...picks.map(({ key: k, v, gap }) => ({
           value: pair(fmtStat(k, A.per90[k] ?? null), fmtStat(k, B.per90[k] ?? null)),
           label: `${data.stats[k].label} ${statUnit(k)}: ${cardVerdict(v, gap)}`,
@@ -254,7 +257,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       <DataCredit source={data.source} />
       <Share card={card} />
       <p className="lede">
-        Per-90 figures from {data.source} across every new-format season, each set against players of the same position with
+        Per-90 figures from {data.source} across every new-format season, each set against players of the same {data.roles ? "role" : "position"} with
         {" "}{data.min_minutes}+ minutes. The bar is the percentile: 90 means better than 90% of that group. Each stat shows all
         matches and, below, only matches against the {topN} strongest clubs by Elo: how a player does in big games. The thin
         line on each bar is its 90% range from resampling the player's matches; a clear edge needs ranges that do not overlap.
@@ -300,9 +303,10 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
 
       <p className="note">
         Percentiles: share of {same ? GROUP_PLURAL[ga] : `${GROUP_PLURAL[ga]} (left) and ${GROUP_PLURAL[gb]} (right)`} with
-        {" "}{data.min_minutes}+ new-format minutes that the player beats, grouped by main {data.source} position. A player
-        {" "}{data.source} lists in two roles can be switched to the second. The per-90 figures here are raw; the statistical
-        rating also adjusts for opponent strength (see <a href="#methods">Methods</a>).
+        {" "}{data.min_minutes}+ new-format minutes that the player beats, {data.roles
+          ? "grouped by the role each started the most minutes in (from the line-ups). A player with a quarter of his starts in a second role can be switched to it. The per-90 figures here are raw; the rating also adjusts for possession and opponent strength"
+          : `grouped by main ${data.source} position. A player ${data.source} lists in two roles can be switched to the second. The per-90 figures here are raw; the statistical rating also adjusts for opponent strength`}
+        {" "}(see <a href="#methods">Methods</a>).
         {data.source === "Sportmonks"
           ? " Sportmonks has no expected goals (xG), so chance quality is seen only through shots, key passes and goals."
           : " FBref has no passing, carrying, aerial or clearance data, so those parts of the game are missing, which matters most for deep midfielders and centre-backs."}

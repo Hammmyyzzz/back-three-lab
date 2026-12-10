@@ -64,6 +64,9 @@ def player_seasons() -> pd.DataFrame:
     src = player_source.source()
     adv = player_source.season_totals(src)
     rates = [k for k in RATIO if k in adv.columns]   # recomputed from their parts in SQL
+    for r in player_source.ROLES:   # minutes started per role (Sportmonks line-ups); none on FBref
+        if "min_" + r not in adv:
+            adv["min_" + r] = 0.0
     nums = [c for c in adv.columns if c not in ID_COLS + rates and pd.api.types.is_numeric_dtype(adv[c])]
     return with_row(adv[ID_COLS + nums].astype({c: "float64" for c in nums}))
 
@@ -87,15 +90,20 @@ def leaderboards() -> pd.DataFrame:
 
 def rating_params(app: dict) -> dict[str, pd.DataFrame]:
     pr = app["player_ratings"]
+    ratio = {k: v.get("ratio") or RATIO.get(k) for k, v in pr["stats"].items()}
     stats = pd.DataFrame([{"stat": k, "direction": -1 if v["lower_is_better"] else 1, "adjusted": v["opponent_adjusted"],
-                           "ratio_num": RATIO[k][0] if k in RATIO else None, "ratio_den": RATIO[k][1] if k in RATIO else None}
+                           "possession": bool(v.get("possession_adjusted")),
+                           "ratio_num": ratio[k][0] if ratio[k] else None, "ratio_den": ratio[k][1] if ratio[k] else None}
                           for k, v in pr["stats"].items()])
     feats = pd.DataFrame([{"grp": g, "stat": k, "ord": i, "weight": float(pr["weights"][g]["used"][k])}
                           for g, ks in pr["features"].items() for i, k in enumerate(ks)])
     scores = pd.DataFrame([{"grp": g, "score": s, "stat": k} for g, subs in pr["scores"].items()
                            for s, v in subs.items() for k in v["stats"]], columns=["grp", "score", "stat"])
     no_overall = pd.DataFrame({"grp": list(pr["no_overall"])}, dtype="object")
-    return {"rating_stats": stats, "rating_features": feats, "rating_scores": scores, "rating_no_overall": no_overall}
+    # Role groups in order (ties on minutes go to the first), when the ratings are by line-up role.
+    roles = pd.DataFrame([{"grp": g, "ord": i} for i, g in enumerate(pr.get("roles") or {})], columns=["grp", "ord"])
+    return {"rating_stats": stats, "rating_features": feats, "rating_scores": scores, "rating_no_overall": no_overall,
+            "rating_roles": roles.astype({"grp": "object", "ord": "int64"})}
 
 
 def load(con: duckdb.DuckDBPyConnection, app: dict) -> None:

@@ -1,8 +1,25 @@
 import type { PlayerRatings, PosGroup, Range, RatedPlayer } from "../types";
 
-export const GROUPS: PosGroup[] = ["GK", "DF", "MF", "FW"];
-export const GROUP_PLURAL: Record<PosGroup, string> = { GK: "goalkeepers", DF: "defenders", MF: "midfielders", FW: "forwards" };
-export const GROUP_ONE: Record<PosGroup, string> = { GK: "goalkeeper", DF: "defender", MF: "midfielder", FW: "forward" };
+/** The groups players are rated in: line-up roles on Sportmonks, the four positions on FBref. */
+export const groupList = (data: PlayerRatings): PosGroup[] =>
+  data.roles ? (Object.keys(data.roles) as PosGroup[]) : ["GK", "DF", "MF", "FW"];
+export const GROUP_PLURAL: Record<PosGroup, string> = {
+  GK: "goalkeepers", DF: "defenders", MF: "midfielders", FW: "forwards",
+  CB: "centre-backs", FB: "full-backs and wing-backs", CM: "central midfielders", AW: "attacking midfielders and wingers", ST: "strikers",
+};
+export const GROUP_ONE: Record<PosGroup, string> = {
+  GK: "goalkeeper", DF: "defender", MF: "midfielder", FW: "forward",
+  CB: "centre-back", FB: "full-back or wing-back", CM: "central midfielder", AW: "attacking midfielder or winger", ST: "striker",
+};
+/** Old links name FBref positions ("#ratings/MF"): the role they mostly became. */
+export const toGroup = (data: PlayerRatings, g: string | undefined): PosGroup | undefined => {
+  const list = groupList(data);
+  if (list.includes(g as PosGroup)) return g as PosGroup;
+  const old: Record<string, PosGroup> = { DF: "CB", MF: "CM", FW: "ST" };
+  return g && data.roles && old[g] ? old[g] : undefined;
+};
+/** Role ratings (Sportmonks): the rating is the weighted mean of the role's jobs, shown beside it. */
+export const byJobs = (data: PlayerRatings, g: PosGroup) => data.weights[g]?.method === "components";
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Rates rather than per-90 counts: save % (per shot on target faced) and pass accuracy. */
@@ -75,6 +92,13 @@ export const scoreLabel = (data: PlayerRatings, g: PosGroup, s: string) => {
 };
 /** Scores shown beside an overall rating (Sportmonks midfielders: the all-round score), not in place of one. */
 export const sideScores = (data: PlayerRatings, g: PosGroup) => (data.no_overall?.[g] ? [] : Object.keys(data.scores?.[g] ?? {}));
+/** "Defending (counts double)": a job's name with its weight in the role rating. */
+export const jobLabel = (data: PlayerRatings, g: PosGroup, s: string) => {
+  const d = data.scores?.[g]?.[s], w = data.weights[g]?.components;
+  if (!d) return s;
+  const n = w ? Object.values(w) : [];
+  return `${d.label}${w && n.length && w[s] > Math.min(...n) + 1e-9 ? " (counts double)" : ""}`;
+};
 
 /** How each figure reads in a headline: [a big clear edge, a smaller clear edge]. */
 const PHRASE: Record<string, [string, string]> = {
