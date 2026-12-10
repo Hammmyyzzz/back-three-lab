@@ -73,7 +73,7 @@ try {
 } finally { Pop-Location }
 
 $files = @(
-    "data/raw/cl_2026-27_uefa.csv", "data/matches.csv", "data/fixtures.csv", "data/matches_old_format.csv",
+    "data/raw/cl_2026-27_uefa.csv", "data/raw/cl_2026-27_knockout.csv", "data/knockout_2026-27.csv", "data/matches.csv", "data/fixtures.csv", "data/matches_old_format.csv",
     "data/app_data.json", "data/predictor.json", "app/app_data.json", "web/public/app_data.json", "README.md",
     "web/public/og.png"    # the link preview, redrawn by og_image.py on every run
     # Nothing from Sportmonks: consent to publish is pending, so its files stay local (gitignored).

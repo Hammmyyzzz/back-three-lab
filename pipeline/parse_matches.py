@@ -18,6 +18,7 @@ RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "matches.csv"
 OUT_FIXTURES = ROOT / "data" / "fixtures.csv"
 OUT_OLD = ROOT / "data" / "matches_old_format.csv"
+OUT_KNOCKOUT = ROOT / "data" / "knockout_2026-27.csv"
 OLD_SEASONS = {"2021-22": "cl_2021-22.txt", "2022-23": "cl_2022-23.txt", "2023-24": "cl_2023-24.txt"}
 
 SEASONS = {"2024-25": "cl_2024-25.txt", "2025-26": "cl_2025-26.txt"}
@@ -76,6 +77,7 @@ MATCH_RE = re.compile(
 )
 PEN_RE = re.compile(r"^(\d+)-(\d+) pen\. (\d+)-(\d+) a\.e\.t\.")
 AET_RE = re.compile(r"^(\d+)-(\d+) a\.e\.t\.")
+PEN_ONLY_RE = re.compile(r"^PEN \d+-\d+$")
 FT_RE = re.compile(r"^(\d+)-(\d+)(?: \((\d+)-(\d+)\))?")
 
 
@@ -168,6 +170,36 @@ def parse_2627(known_country):
     return played, fixtures
 
 
+KO_ROUNDS = ["Playoffs", "Round of 16", "Quarterfinals", "Semifinals", "Final"]
+
+
+def parse_2627_knockout(country):
+    """2026/27 knockout legs (data/raw/cl_2026-27_knockout.csv, written by update_live.py from football-data.org
+    once each draw is made). Returns (played rows for matches.csv, every leg for data/knockout_2026-27.csv).
+    Goals include extra time; `decided` is FT, AET or 'PEN h-a' (the shoot-out, home first)."""
+    import pandas as pd
+    df = pd.read_csv(RAW / "cl_2026-27_knockout.csv", dtype=str).fillna("")
+    played, legs = [], []
+    for r in df.itertuples():
+        assert r.round in KO_ROUNDS, r.round
+        assert r.status in ("played", "scheduled"), r.status
+        h, a = short(r.home), short(r.away)
+        leg = {"round": r.round, "leg": int(r.leg), "date": r.date, "home": h, "away": a,
+               "home_goals": int(r.home_goals) if r.status == "played" else None,
+               "away_goals": int(r.away_goals) if r.status == "played" else None,
+               "decided": r.decided if r.status == "played" else "", "status": r.status}
+        assert r.status != "played" or r.decided == "FT" or r.decided == "AET" or PEN_ONLY_RE.match(r.decided), r.decided
+        legs.append(leg)
+        if r.status == "played":
+            # matches.csv labels play-off legs "Matchday 1/2" and later rounds by name, as openfootball does
+            rnd = f"Matchday {r.leg}" if r.round == "Playoffs" else r.round
+            played.append({"season": "2026/27", "date": r.date, "phase": "Playoffs" if r.round == "Playoffs" else "Finals",
+                           "round": rnd, "home": h, "home_country": country[h], "away": a, "away_country": country[a],
+                           "home_goals": leg["home_goals"], "away_goals": leg["away_goals"],
+                           "ht_home": None, "ht_away": None, "decided": r.decided})
+    return played, legs
+
+
 def parse_old(season, path):
     """Old 32-team format: only teams, scores and stage are needed for the baseline."""
     rows, stage = [], None
@@ -188,9 +220,9 @@ def parse_old(season, path):
     return rows
 
 
-def write(path, rows):
+def write(path, rows, fields=None):
     with path.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w = csv.DictWriter(f, fieldnames=fields or list(rows[0]))
         w.writeheader()
         w.writerows(rows)
 
@@ -205,7 +237,11 @@ def main():
         rows += r
     known = {x["home"]: x["home_country"] for x in rows} | {x["away"]: x["away_country"] for x in rows}
     played, fixtures = parse_2627(known)
+    country = {**known, **COUNTRY_2627}
+    ko_played, legs = parse_2627_knockout(country)
+    played += ko_played
     rows += played
+    write(OUT_KNOCKOUT, legs, ["round", "leg", "date", "home", "away", "home_goals", "away_goals", "decided", "status"])
     write(OUT, rows)
     write(OUT_FIXTURES, fixtures)
     old = []

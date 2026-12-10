@@ -1,16 +1,20 @@
 # Fetches new 2026/27 results from football-data.org, checks them against
-# data/raw/cl_2026-27_uefa.csv (the run fails, changing nothing, on any conflict),
+# data/raw/cl_2026-27_uefa.csv and, for the knockout rounds, against
+# data/raw/cl_2026-27_knockout.csv and UEFA's bracket rules (the run fails,
+# changing nothing, on any conflict),
 # reruns the pipeline, logs forecasts for fixtures not seen before to
 # data/predictions_log.csv (append-only; see pipeline/log_predictions.py),
 # commits the updated data and redeploys the site.
 # Matches are played Tuesday and Wednesday nights, so this runs Wednesday and
-# Thursday mornings (06:00 UTC) from September to January (the league phase).
+# Thursday mornings (06:00 UTC) from September to June (league phase, then the
+# knockout rounds), plus Sunday mornings in May and June for the Saturday final.
 # One-time setup: repo Settings → Secrets and variables → Actions →
 # New repository secret FOOTBALL_DATA_KEY.
 name: Update 2026/27 results
 on:
   schedule:
-    - cron: "0 6 * 1,9-12 3,4"
+    - cron: "0 6 * 1-6,9-12 3,4"
+    - cron: "0 6 * 5,6 0"
   workflow_dispatch:
 # Nothing by default; the one job asks only for what it needs.
 permissions: {}
@@ -39,16 +43,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- data/raw/cl_2026-27_uefa.csv data/predictions_log.csv; then
+          if git diff --quiet -- data/raw/cl_2026-27_uefa.csv data/raw/cl_2026-27_knockout.csv data/predictions_log.csv; then
             echo "No new results and no new predictions; nothing to commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add data/raw/cl_2026-27_uefa.csv data/matches.csv data/fixtures.csv \
+          git add data/raw/cl_2026-27_uefa.csv data/raw/cl_2026-27_knockout.csv data/knockout_2026-27.csv \
+                  data/matches.csv data/fixtures.csv \
                   data/app_data.json data/predictor.json app/app_data.json web/public/app_data.json \
                   data/predictions_log.csv README.md web/public/og.png
-          if git diff --cached --quiet -- data/raw/cl_2026-27_uefa.csv; then
+          if git diff --cached --quiet -- data/raw/cl_2026-27_uefa.csv data/raw/cl_2026-27_knockout.csv; then
             git commit -m "Log forecasts for new fixtures"
           else
             git commit -m "Update 2026/27 results from football-data.org"

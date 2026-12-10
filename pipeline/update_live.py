@@ -1,7 +1,8 @@
 """Automatic 2026/27 update from the football-data.org API.
 
-1. Fetches every 2026/27 Champions League league-phase match from
-   football-data.org (v4, competition CL, season 2026).
+1. Fetches every 2026/27 Champions League match from football-data.org
+   (v4, competition CL, season 2026): the league phase, and once each draw is
+   made the knockout play-offs, round of 16, quarter-finals, semi-finals and final.
 2. Rejects unexpected data first (validate: wrong shape, unknown or repeated clubs,
    a matchday outside 1-8, a fixture listed twice, a score that is not a whole number
    from 0 to 15), then checks them against data/raw/cl_2026-27_uefa.csv and stops with an error,
@@ -10,6 +11,12 @@
    an unknown club, or a result the API no longer reports as finished.
 3. Writes the newly finished results (status "played") and any moved kick-off
    dates of matches still to play into the CSV.
+   Knockout legs go to data/raw/cl_2026-27_knockout.csv (validate_knockout,
+   reconcile_knockout): a newly drawn tie is added as scheduled, results are filled
+   in (goals include extra time; a shoot-out is kept as "PEN h-a"), and nothing is
+   written if the pairings or hosts break UEFA's rules (bracket.check_knockout,
+   rules in bracket_rules.py), a knockout fixture appears before the league phase is
+   complete, or anything disagrees with what the file already holds.
 4. Reruns the full pipeline (parse_matches, analyze, predictor, simulate,
    availability, ratings, ratings --preview (the local Sportmonks preview; a no-op
    without local Sportmonks data), team_ranges, track_record, readme_results, og_image) and
@@ -42,6 +49,11 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 CSV_PATH = ROOT / "data" / "raw" / "cl_2026-27_uefa.csv"
+KO_PATH = ROOT / "data" / "raw" / "cl_2026-27_knockout.csv"
+KO_FIELDS = ["round", "leg", "date", "home", "home_goals", "away_goals", "away", "decided", "status"]
+# football-data.org knockout stages -> our round names (bracket_rules.ROUNDS)
+KO_STAGES = {"PLAYOFFS": "Playoffs", "LAST_16": "Round of 16", "QUARTER_FINALS": "Quarterfinals",
+             "SEMI_FINALS": "Semifinals", "FINAL": "Final"}
 API_URL = "https://api.football-data.org/v4/competitions/CL/matches?season=2026"
 # UEFA.com (and so the CSV) gives match dates in Central European time.
 LOCAL_TZ = ZoneInfo("Europe/Paris")
@@ -240,6 +252,186 @@ def reconcile(rows, matches):
     return [by_pair[(r["home"], r["away"])] for r in rows], changes
 
 
+def _int_goals(x):
+    return isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= MAX_GOALS
+
+
+def ko_score(m):
+    """(home goals, away goals, decided) for a finished knockout match; goals include extra time but not the
+    shoot-out, which football-data.org adds into fullTime. Raises Conflict on anything inconsistent."""
+    sc, label = m["score"], f"{m['homeTeam']['name']} v {m['awayTeam']['name']}"
+    dur = sc.get("duration")
+    ft = sc.get("fullTime") or {}
+    if dur == "REGULAR":
+        h, a = ft.get("home"), ft.get("away")
+        decided = "FT"
+    elif dur in ("EXTRA_TIME", "PENALTY_SHOOTOUT"):
+        rt, et = sc.get("regularTime") or {}, sc.get("extraTime") or {}
+        try:
+            h, a = rt["home"] + et["home"], rt["away"] + et["away"]
+        except (KeyError, TypeError):
+            raise Conflict(f"{label}: {dur} without regular and extra-time scores")
+        decided = "AET"
+        if dur == "PENALTY_SHOOTOUT":
+            pen = sc.get("penalties") or {}
+            ph, pa = pen.get("home"), pen.get("away")
+            if not (_int_goals(ph) and _int_goals(pa)) or ph == pa or h != a:
+                raise Conflict(f"{label}: shoot-out score {ph!r}-{pa!r} after {h}-{a} does not make sense")
+            if (ft.get("home"), ft.get("away")) != (h + ph, a + pa):
+                raise Conflict(f"{label}: full-time {ft} is not goals plus shoot-out")
+            decided = f"PEN {ph}-{pa}"
+    else:
+        raise Conflict(f"{label}: unknown duration {dur!r}")
+    if not (_int_goals(h) and _int_goals(a)):
+        raise Conflict(f"{label}: score {h!r}-{a!r} is not two whole numbers from 0 to {MAX_GOALS}")
+    return h, a, decided
+
+
+def validate_knockout(data):
+    """The knockout matches whose two clubs are known (drawn), or Conflict on unexpected data: unknown stage
+    or club, a leg other than 1-2 (none for the final), a match id or fixture twice, a bad score."""
+    problems, out, ids, seen = [], [], set(), set()
+    for i, m in enumerate(data["matches"]):
+        if not isinstance(m, dict) or m.get("stage") in (None, "LEAGUE_STAGE"):
+            continue
+        stage = m["stage"]
+        if stage not in KO_STAGES:
+            problems.append(f"match #{i}: unknown stage {stage!r}")
+            continue
+        try:
+            home, away = (m["homeTeam"] or {}).get("name"), (m["awayTeam"] or {}).get("name")
+            mid, md, status, when = m["id"], m["matchday"], m["status"], m["utcDate"]
+        except (KeyError, TypeError):
+            problems.append(f"match #{i}: missing fields")
+            continue
+        if home is None and away is None:
+            continue          # not drawn yet
+        label = f"{KO_STAGES[stage]}: {home} v {away}"
+        if home is None or away is None:
+            problems.append(f"{label}: only one club known")
+            continue
+        for t in (home, away):
+            if t not in TEAM_NAMES:
+                problems.append(f"{label}: unknown club {t!r} (add it to TEAM_NAMES if it is real)")
+        if home == away:
+            problems.append(f"{label}: a club playing itself")
+        if stage == "FINAL":
+            if md not in (None, 1):
+                problems.append(f"{label}: the final has matchday {md!r}")
+        elif md not in (1, 2):
+            problems.append(f"{label}: leg {md!r} is not 1 or 2")
+        try:
+            local_date(when)
+        except (ValueError, AttributeError, TypeError):
+            problems.append(f"{label}: unreadable date {when!r}")
+        if mid in ids or (stage, home, away) in seen:
+            problems.append(f"{label}: listed twice")
+        ids.add(mid); seen.add((stage, home, away))
+        if status == "FINISHED":
+            try:
+                ko_score(m)
+            except Conflict as e:
+                problems.append(str(e))
+        out.append(m)
+    if problems:
+        raise Conflict("\n  ".join(["football-data.org sent unexpected knockout data; nothing was changed:"] + problems))
+    return out
+
+
+def read_ko():
+    raw = KO_PATH.read_bytes()
+    newline = "\r\n" if b"\r\n" in raw else "\n"
+    lines = raw.decode("utf-8").splitlines()
+    assert lines and lines[0].split(",") == KO_FIELDS, f"unexpected columns in {KO_PATH.name}"
+    return list(csv.DictReader(lines)), newline
+
+
+def write_ko(rows, newline):
+    order = {r: i for i, r in enumerate(KO_STAGES.values())}
+    rows = sorted(rows, key=lambda r: (order[r["round"]], r["date"], int(r["leg"]), r["home"]))
+    with KO_PATH.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=KO_FIELDS, lineterminator=newline)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def reconcile_knockout(rows, matches, league_rows):
+    """Return (updated knockout rows, changes); raise Conflict on any disagreement or rule break."""
+    problems, changes = [], []
+    by_key = {(r["round"], r["home"], r["away"]): dict(r) for r in rows}
+    seen = set()
+    for m in matches:
+        rnd = KO_STAGES[m["stage"]]
+        home, away = TEAM_NAMES[m["homeTeam"]["name"]], TEAM_NAMES[m["awayTeam"]["name"]]
+        leg = str(m["matchday"] or 1)
+        key, label = (rnd, home, away), f"{rnd} {home} v {away}"
+        seen.add(key)
+        date, status = local_date(m["utcDate"]), m["status"]
+        row = by_key.get(key)
+        if row is None:
+            row = {"round": rnd, "leg": leg, "date": date, "home": home, "home_goals": "", "away_goals": "",
+                   "away": away, "decided": "", "status": "scheduled"}
+            changes.append(f"drawn   {label} (leg {leg}, {date})")
+        elif row["leg"] != leg:
+            problems.append(f"{label}: leg {leg} in the API, {row['leg']} in the file")
+            continue
+        if status == "FINISHED":
+            h, a, decided = ko_score(m)
+            if date != row["date"] and row["status"] == "played":
+                problems.append(f"{label}: played {date} per the API, file says {row['date']}")
+            if row["status"] == "played":
+                if (int(row["home_goals"]), int(row["away_goals"]), row["decided"]) != (h, a, decided):
+                    problems.append(f"{label}: API {h}-{a} {decided}, file has "
+                                    f"{row['home_goals']}-{row['away_goals']} {row['decided']}")
+            else:
+                if leg == "1" and rnd != "Final" and decided != "FT":
+                    problems.append(f"{label}: a first leg cannot go to extra time")
+                row.update(date=date, home_goals=str(h), away_goals=str(a), decided=decided, status="played")
+                changes.append(f"result  {label} {h}-{a}" + ("" if decided == "FT" else f" ({decided})"))
+        elif status in NOT_PLAYED:
+            if row["status"] == "played":
+                problems.append(f"{label}: file has a result but the API status is {status}")
+            elif date != row["date"]:
+                changes.append(f"moved   {label}: {row['date']} -> {date}")
+                row["date"] = date
+        else:
+            problems.append(f"{label}: API status {status} needs a manual decision")
+        by_key[key] = row
+    for key in by_key.keys() - seen:
+        problems.append(f"{key[0]} {key[1]} v {key[2]}: in the file but not returned by the API")
+    if problems:
+        raise Conflict("\n  ".join(["football-data.org disagrees with the knockout file; nothing was changed:"] + problems))
+    new_rows = list(by_key.values())
+    if new_rows:
+        _check_rules(new_rows, league_rows)
+    return new_rows, changes
+
+
+def _check_rules(ko_rows, league_rows):
+    """Stop if knockout fixtures exist before the league phase is complete, or break UEFA's rules."""
+    sys.path.insert(0, str(ROOT / "pipeline"))
+    import pandas as pd
+    import bracket
+    import league_table
+    from parse_matches import short
+    if sum(r["status"] == "played" for r in league_rows) != LEAGUE_MATCHES:
+        raise Conflict("knockout fixtures from football-data.org before the league phase is complete")
+    lg = pd.DataFrame([{"home": short(r["home"]), "away": short(r["away"]), "home_goals": int(r["home_goals"]),
+                        "away_goals": int(r["away_goals"])} for r in league_rows])
+    try:
+        table = league_table.ranks(lg, strict=True)
+    except ValueError as e:
+        raise Conflict(f"final league table: {e}; settle it by hand from UEFA.com before the bracket can be checked")
+    legs = [{"round": r["round"], "leg": int(r["leg"]), "date": r["date"], "home": short(r["home"]),
+             "away": short(r["away"]), "status": r["status"],
+             "home_goals": int(r["home_goals"]) if r["status"] == "played" else None,
+             "away_goals": int(r["away_goals"]) if r["status"] == "played" else None,
+             "decided": r["decided"]} for r in ko_rows]
+    problems = bracket.check_knockout(table, legs)
+    if problems:
+        raise Conflict("\n  ".join(["the knockout fixtures break UEFA's rules; nothing was changed:"] + problems))
+
+
 def run_pipeline(log_predictions: bool = False):
     scripts = list(PIPELINE)
     if log_predictions:   # forecasts from the fresh fit, logged before anything else can touch them
@@ -268,23 +460,32 @@ def main():
 
     data = fetch_matches(api_key())
     rows, newline = read_csv()
+    ko_rows, ko_newline = read_ko()
     try:
         matches = validate(data)
         new_rows, changes = reconcile(rows, matches)
+        ko_matches = validate_knockout(data)
+        new_ko, ko_changes = reconcile_knockout(ko_rows, ko_matches, new_rows)
     except Conflict as e:
         sys.exit(f"ERROR: {e}")
     played = sum(r["status"] == "played" for r in new_rows)
     print(f"football-data.org: {len(matches)} league-phase matches checked, no conflicts; "
           f"{played}/{len(new_rows)} played after this update")
-    for c in changes:
+    if ko_matches:
+        print(f"knockout: {len(ko_matches)} drawn matches checked against UEFA's rules, no conflicts")
+    for c in changes + ko_changes:
         print("  " + c)
-    if not changes:
+    if not changes and not ko_changes:
         print("No new results.")
     if args.dry_run:
         return
     if changes:
         write_csv(new_rows, newline)
         print(f"Updated {CSV_PATH.relative_to(ROOT)}")
+    if ko_changes:
+        write_ko(new_ko, ko_newline)
+        print(f"Updated {KO_PATH.relative_to(ROOT)}")
+    changes = changes + ko_changes
     if not args.no_pipeline:
         run_pipeline(args.log_predictions)
 
