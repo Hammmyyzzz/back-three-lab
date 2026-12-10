@@ -17,7 +17,7 @@ jobs:
         with: { fetch-depth: 0 }   # full history: the log test checks every committed version
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install pandas numpy scikit-learn scipy
+      - run: pip install pandas numpy scikit-learn scipy pillow
       - run: |
           python pipeline/parse_matches.py
           python pipeline/analyze.py
@@ -28,6 +28,7 @@ jobs:
           python pipeline/team_ranges.py
           python pipeline/passing.py
           python pipeline/track_record.py
+          python pipeline/og_image.py
           cp data/app_data.json web/public/app_data.json
       - name: Check no logged prediction was changed
         run: python -m unittest discover -s tests -v

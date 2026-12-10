@@ -92,7 +92,9 @@ export interface RatingWeights {
   trained: Record<string, number>; equal: Record<string, number>; used: Record<string, number>;
   sample: number; picks: number; folds: RatingFold[];
 }
-export interface RatedGroup { pct: Record<string, number | null>; rating: number | null }
+/** rating is null where the position has no overall rating (no_overall); scores holds that position's
+ *  separate scores (midfielders: "attack", "defence"), 0 to 100 among the position. */
+export interface RatedGroup { pct: Record<string, number | null>; rating: number | null; scores?: Record<string, number | null> }
 export interface RatedPlayer {
   player: string; clubs: string[]; seasons: Season[]; minutes: number;
   main: PosGroup; alt: PosGroup | null; opp_elo: number;
@@ -110,7 +112,10 @@ export interface StatRanges {
   per90: Record<string, Range>;                           // per-90 (save_pct: %) ranges
   pct: Partial<Record<PosGroup, Record<string, Range>>>;  // the same bounds as percentiles in each group
 }
-export interface PlayerCI extends StatRanges { rating: Partial<Record<PosGroup, Range>> }
+export interface PlayerCI extends StatRanges {
+  rating: Partial<Record<PosGroup, Range>>;
+  scores?: Partial<Record<PosGroup, Record<string, Range>>>;
+}
 export interface BigGames {
   minutes: number; matches: number; per90: Record<string, number | null>; pct: Partial<Record<PosGroup, Record<string, number | null>>>;
   ci: StatRanges | null;                                  // only matches against top-8 clubs; null if none
@@ -132,6 +137,10 @@ export interface PlayerRatings {
   stats: Record<string, RatingStat>;
   features: Record<PosGroup, string[]>;
   weights: Record<PosGroup, RatingWeights>;
+  /** Positions with no overall rating, and why: "MF" -> "no passing data in our sources". */
+  no_overall: Partial<Record<PosGroup, string>>;
+  /** Each such position's separate scores, with the stats they use (equal weights, opponent-adjusted). */
+  scores: Partial<Record<PosGroup, Record<string, { label: string; stats: string[] }>>>;
   opponent: { elo_coef: number; mean_opp_elo: number };
   team_of_season: TeamOfSeasonPick[];
   big_games: BigGamesInfo | null;

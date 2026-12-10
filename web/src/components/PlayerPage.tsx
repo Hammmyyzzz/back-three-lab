@@ -3,7 +3,7 @@ import type { AppData, PlayerAdvanced, Season } from "../types";
 import { clubName, fmtDate, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
-import { GROUP_PLURAL, population } from "./ratingUtil";
+import { GROUP_PLURAL, noOverall, population, scoreLabel } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 
@@ -130,19 +130,31 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
       ? `${player}: ${plural(goals, "goal")} and ${plural(assists, "assist")} in ${plural(matches, "Champions League match", "Champions League matches")} ${since}`
       : `${player}: ${fbMinutes.toLocaleString()} Champions League minutes ${since}`;
     const ci = rated?.ci?.rating[rated.main];
+    // No overall rating for his position (midfielders): his separate scores instead, minutes move to the sample line.
+    const none = rated ? noOverall(data.player_ratings, rated.main) : null;
+    const among = rated ? `among ${population(data.player_ratings, rated.main).length} ${GROUP_PLURAL[rated.main]}` : "";
     const stats: CardSpec["stats"] = [
       { value: String(goals), label: "goals" },
       { value: String(assists), label: "assists" },
-      { value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: "minutes, from FBref" },
     ];
-    if (rated && rg?.rating != null) stats.push({
-      value: [{ text: String(Math.round(rg.rating)), tone: "a" }],
-      label: `statistical rating among ${population(data.player_ratings, rated.main).length} ${GROUP_PLURAL[rated.main]}${ci ? `, 90% range ${Math.round(ci[0])}–${Math.round(ci[1])}` : ""}`,
-    });
+    if (rated && none) {
+      for (const s of Object.keys(data.player_ratings.scores?.[rated.main] ?? {})) {
+        const v = rg?.scores?.[s], r = rated.ci?.scores?.[rated.main]?.[s];
+        stats.push({ value: [{ text: v == null ? "–" : String(Math.round(v)), tone: "a" }],
+          label: `${scoreLabel(data.player_ratings, rated.main, s)}, ${among}${r ? `, 90% range ${Math.round(r[0])}–${Math.round(r[1])}` : ""}` });
+      }
+    } else {
+      stats.push({ value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: "minutes, from FBref" });
+      if (rated && rg?.rating != null) stats.push({
+        value: [{ text: String(Math.round(rg.rating)), tone: "a" }],
+        label: `statistical rating ${among}${ci ? `, 90% range ${Math.round(ci[0])}–${Math.round(ci[1])}` : ""}`,
+      });
+    }
     return {
       kicker: `Scouting report${club ? ` · ${club}` : ""}${position ? ` · ${position}` : ""}`,
-      headline, stats,
-      sample: [matches != null ? plural(matches, "match", "matches") : null, rated?.ci ? `rating from ${rated.ci.matches} FBref match reports` : null,
+      headline, stats, note: none ?? undefined,
+      sample: [matches != null ? plural(matches, "match", "matches") : null, none && fbMinutes ? `${fbMinutes.toLocaleString()} FBref minutes` : null,
+        rated?.ci ? `${none ? "scores" : "rating"} from ${rated.ci.matches} FBref match reports` : null,
         fb.length ? `FBref ${[...new Set(fb.map((f) => f.season))].sort().join(", ")}` : null].filter(Boolean).join(" · "),
       date: `data to ${fmtDate(data.generated)}`,
       file: player,

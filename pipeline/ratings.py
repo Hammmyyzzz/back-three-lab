@@ -62,6 +62,13 @@ FEATURES = {
     "GK": ["save_pct", "goals_against", "clean_sheets"],
 }
 RATE = {"save_pct"}   # already a rate, not divided by minutes
+# No overall rating where our sources miss the core of the role: a midfielder's passing, progressive
+# play and key passes are not in FBref's published CL stats for all three seasons. Instead, separate
+# scores built only from what we have, each named with the stats it uses (equal weights, the same
+# opponent-adjusted percentiles as the rating, shown as a percentile among the position).
+NO_OVERALL = {"MF": "no passing data in our sources"}
+SUBSCORES = {"MF": {"attack": ("Attacking output", ["np_goals", "shots"]),
+                    "defence": ("Defensive work", ["tackles_won", "interceptions"])}}
 
 app = json.loads((DATA / "app_data.json").read_text(encoding="utf-8"))
 adv = pd.read_csv(DATA / "players_advanced.csv")
@@ -275,6 +282,24 @@ for g in GROUPS:   # composite scores of each position's own players, for the 0-
     P = pd.DataFrame({k: pct_against(rated.loc[pop[g], k], rated.loc[pop[g], k], STATS[k][1]) for k in FEATURES[g]})
     w = np.array([weights[g]["used"][k] for k in FEATURES[g]])
     score_pop[g] = (P[FEATURES[g]] / 100) @ w
+# Sub-scores (midfielders): the mean of the named stats' percentiles, for the 0-100 scale.
+sub_pop = {}
+for g, subs in SUBSCORES.items():
+    P = pd.DataFrame({k: pct_against(rated.loc[pop[g], k], rated.loc[pop[g], k], STATS[k][1]) for k in FEATURES[g]})
+    for s, (_, ks) in subs.items():
+        sub_pop[(g, s)] = (P[ks] / 100).mean(axis=1)
+
+
+def sub_scores(name: str, g: str) -> dict:
+    pa = {k: pct_against(pd.Series([rated.at[name, k]]), rated.loc[pop[g], k], STATS[k][1])[0] for k in FEATURES[g]}
+    out = {}
+    for s, (_, ks) in SUBSCORES[g].items():
+        vals = [pa[k] for k in ks]
+        out[s] = None if any(math.isnan(v) for v in vals) else \
+            round(float(pct_against(pd.Series([np.mean(vals) / 100]), sub_pop[(g, s)], 1)[0]), 1)
+    return out
+
+
 def big_for(name: str):
     """Raw per-90 against top-8 opponents, with percentiles among the same position's rated
     players who have MIN_BIG+ such minutes. None without match reports; zeros if he never faced one."""
@@ -326,6 +351,7 @@ boot_rng = np.random.default_rng(BOOT_SEED)
 pop_raw = {(g, k): sorted_pop(raw.loc[pop[g], k], STATS[k][1]) for g in GROUPS for k in STATS}
 pop_rated = {(g, k): sorted_pop(rated.loc[pop[g], k], STATS[k][1]) for g in GROUPS for k in FEATURES[g]}
 pop_score = {g: np.sort(score_pop[g].dropna().to_numpy()) for g in GROUPS}
+pop_sub = {key: np.sort(v.dropna().to_numpy()) for key, v in sub_pop.items()}
 if big_rows is not None:
     pm_played = pm[pm.minutes > 0].copy()
     pm_played["factor"] = [math.exp(elo_coef * (club_opp[(s, c)] - mean_opp) / 100) for s, c in zip(pm_played.season, pm_played.team)]
@@ -376,7 +402,11 @@ def boot(rows: pd.DataFrame, groups_of: list[str], present: pd.Series, peers=Non
             P = np.vstack(P).T
             w = np.array([weights[g]["used"][k] for k in FEATURES[g]])
             score = (P / 100) @ w
-            out["rating"][g] = rng_range(pct_sorted(score, pop_score[g], 1))
+            out["rating"][g] = None if g in NO_OVERALL else rng_range(pct_sorted(score, pop_score[g], 1))
+            if g in SUBSCORES:
+                out.setdefault("scores", {})[g] = {
+                    s: rng_range(pct_sorted((P[:, [FEATURES[g].index(k) for k in ks]] / 100).mean(axis=1), pop_sub[(g, s)], 1))
+                    for s, (_, ks) in SUBSCORES[g].items()}
     return out
 
 
@@ -403,10 +433,12 @@ for name, r in tot.sort_index().iterrows():
         pr = {k: pct_against(pd.Series([raw.at[name, k]]), raw.loc[pop[g], k], STATS[k][1])[0] for k in FEATURES[g]}
         pa = {k: pct_against(pd.Series([rated.at[name, k]]), rated.loc[pop[g], k], STATS[k][1])[0] for k in FEATURES[g]}
         rating = None
-        if all(not math.isnan(v) for v in pa.values()):
+        if g not in NO_OVERALL and all(not math.isnan(v) for v in pa.values()):
             s = sum(weights[g]["used"][k] * pa[k] / 100 for k in FEATURES[g])
             rating = round(float(pct_against(pd.Series([s]), score_pop[g], 1)[0]), 1)
         groups[g] = {"pct": {k: None if math.isnan(v) else round(float(v), 1) for k, v in pr.items()}, "rating": rating}
+        if g in SUBSCORES:
+            groups[g]["scores"] = sub_scores(name, g)
     ci, big_ci = ci_for(name, r)
     big = big_for(name)
     if big is not None:
@@ -425,6 +457,8 @@ app["player_ratings"] = {
     "min_minutes": MIN_RATED, "min_train_minutes": MIN_TRAIN, "train_seasons": TRAIN_SEASONS,
     "stats": {k: {"label": v[0], "lower_is_better": v[1] < 0, "opponent_adjusted": v[2]} for k, v in STATS.items()},
     "features": FEATURES, "weights": weights,
+    "no_overall": NO_OVERALL,
+    "scores": {g: {s: {"label": lab, "stats": ks} for s, (lab, ks) in subs.items()} for g, subs in SUBSCORES.items()},
     "opponent": {"elo_coef": round(elo_coef, 4), "mean_opp_elo": round(mean_opp)},
     "team_of_season": tots.to_dict(orient="records"),
     "bootstrap": None if big_rows is None else {"resamples": BOOT_N, "seed": BOOT_SEED, "interval": 90,

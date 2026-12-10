@@ -18,7 +18,9 @@ is parsed only as a baseline for the "Who benefits" comparison.
   format in `data/availability_README.md`) to `app_data.json`. An adjustment shown in the Predictor, not part of the tested model
 - `pipeline/ratings.py` → adds `player_ratings` (per-90 percentiles by FBref position, an opponent-adjusted
   statistical rating; weights from a logistic regression on `data/uefa_team_of_season.csv`, used only where they beat
-  equal weights out of sample). Run after availability
+  equal weights out of sample). Run after availability. No overall rating for midfielders (`NO_OVERALL`: no passing data
+  in our sources); they get separate labelled scores instead (`SUBSCORES`: attacking output = non-penalty goals + shots,
+  defensive work = tackles won + interceptions). Headlines come from the clearest verdicts (`clearestHeadline`)
 - `pipeline/log_predictions.py` appends forecasts (model and Elo-only baseline) for fixtures not yet logged to
   `data/predictions_log.csv`: append-only, one row per fixture when first seen, only if dated after today. Run only by
   the scheduled workflow (`update_live.py --log-predictions`), right after simulate. Started 10 Dec 2026, first matchday MD7
@@ -35,6 +37,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
   only pairs the user has confirmed. Published only when all 189 matches are in. Run after team_ranges
 - `tests/test_predictions_log.py` fails if any committed row of the log changes (needs full git history)
 - `pipeline/readme_results.py` → rewrites the README Results table (between `<!-- results:start/end -->`) from `predictor.json`
+- `pipeline/og_image.py` redraws `web/public/og.png` (the link preview) from app_data.json on every run, in the site's fonts
+  (`pipeline/fonts/`, SIL OFL). Same layout as the Download image card (`web/src/components/card.ts`): keep the two in step. Run last
 - `pipeline/update_live.py` fetches 2026/27 results from football-data.org (key `FOOTBALL_DATA_KEY` in `.env`),
   stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
 - `pipeline/fetch_fbref.py` advanced player stats via soccerdata (run locally; FBref blocks servers)
@@ -51,8 +55,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
   commits changed data and starts the deploy
 
 ## Commands (Windows)
-- Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy soccerdata`
-- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, team_ranges, passing, track_record, readme_results in that order, then copy `data/app_data.json` to `app/` and `web/public/`
+- Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy pillow soccerdata`
+- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, team_ranges, passing, track_record, readme_results, og_image in that order, then copy `data/app_data.json` to `app/` and `web/public/`
 - After each matchday: results, the whole pipeline (ratings included) and the deploy run automatically in the
   scheduled workflow (`update_live.py`; `--dry-run` to only check, `--pipeline-only` to rebuild without fetching).
   If it reports a conflict, fix the CSV by hand from UEFA.com. FBref is the one manual step: run `.\update_local.ps1`

@@ -14,6 +14,7 @@ export interface CardSpec {
   kicker: string;
   headline: string;
   stats: CardStat[];   // three or four
+  note?: string;       // one line above the figures, e.g. "Overall rating not available: no passing data in our sources"
   sample: string;      // what the figures rest on: matches, minutes
   date: string;        // "Data to 9 Dec 2026"
   file: string;        // download name, without ".png"
@@ -96,7 +97,8 @@ export async function renderCard(spec: CardSpec, theme: Theme = currentTheme(), 
   const footTop = CARD_H - 96;
   const statTop = footTop - 186;
   const headline = keepTogether(spec.headline);
-  const room = statTop - 24 - (y + 22);
+  const noteH = spec.note ? 38 : 0;
+  const room = statTop - 24 - noteH - (y + 22);
   const tall = (px: number, lines: number) => px * 0.8 + (lines - 1) * Math.round(px * 1.02) + px * 0.26;
   const sizes = [84, 78, 72, 66, 60, 54, 48, 44];
   let head = fit(ctx, headline, (px) => `700 ${px}px ${DISPLAY}`, sizes, W, 3);
@@ -112,6 +114,13 @@ export async function renderCard(spec: CardSpec, theme: Theme = currentTheme(), 
   y += 22 + head.px * 0.8;
   for (const l of head.lines) { ctx.fillText(l, X, y); y += lh; }
 
+  // The note, in the support colour just above the figures, so a missing rating is said outright.
+  if (spec.note) {
+    const nt = fit(ctx, spec.note, (px) => `600 ${px}px ${TEXT}`, [22, 20, 18], W, 1);
+    ctx.font = `600 ${nt.px}px ${TEXT}`; ctx.fillStyle = c.support;
+    ctx.fillText(nt.lines[0], X, statTop - 18);
+  }
+
   // Key figures, in columns under a strong rule, anchored to the footer.
   ctx.fillStyle = c.strong; ctx.fillRect(X, statTop, W, 2);
   const n = Math.max(spec.stats.length, 1), gap = 36, colW = (W - gap * (n - 1)) / n;
@@ -124,7 +133,7 @@ export async function renderCard(spec: CardSpec, theme: Theme = currentTheme(), 
     let sx = x;
     for (const sg of ss) { ctx.fillStyle = tone(sg.tone); ctx.fillText(sg.text, sx, statTop + 76); sx += ctx.measureText(sg.text).width; }
     ctx.font = `400 21px ${TEXT}`; ctx.fillStyle = c.mute;
-    const lab = fit(ctx, s.label, (p) => `400 ${p}px ${TEXT}`, [21, 19, 17], colW, 3);
+    const lab = fit(ctx, s.label, (p) => `400 ${p}px ${TEXT}`, [21, 19, 17, 16, 15], colW, 3);
     ctx.font = `400 ${lab.px}px ${TEXT}`;
     lab.lines.forEach((l, j) => ctx.fillText(l, x, statTop + 112 + j * Math.round(lab.px * 1.35)));
   });

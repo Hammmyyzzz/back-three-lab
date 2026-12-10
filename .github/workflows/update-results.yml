@@ -26,7 +26,7 @@ jobs:
         with: { fetch-depth: 0 }   # full history: the log test checks every committed version
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install pandas numpy scikit-learn scipy
+      - run: pip install pandas numpy scikit-learn scipy pillow
       - name: Fetch results, check for conflicts, rebuild data, log new forecasts
         env:
           FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}

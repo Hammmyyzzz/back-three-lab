@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Passing, PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
 import { clubName, fmtDate, fromSlug, ordinal, passingShown, playerHref } from "../data";
 import { PassingCompare, PassingTag, fmtPass, passingVerdicts } from "./Passing";
-import { GROUP_ONE, GROUP_PLURAL, compareHref, fmtRange, fmtStat, groupsOf, population, verdict } from "./ratingUtil";
+import { GROUP_ONE, GROUP_PLURAL, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, verdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 
@@ -37,9 +37,23 @@ function Side({ p, group, setGroup, tone, data }: {
           </button>
         ))}
       </div>
-      <p className="cmp-rating"><b>{r?.rating == null ? "–" : Math.round(r.rating)}</b>
-        <span>statistical rating among {population(data, group).length} {GROUP_PLURAL[group]}, 0 to 100</span>
-        {p.ci?.rating[group] && <span className="ci-text">90% range {Math.round(p.ci.rating[group]![0])}–{Math.round(p.ci.rating[group]![1])}, from {p.ci.matches} matches</span>}</p>
+      {noOverall(data, group) ? (
+        <>
+          <p className="cmp-none">{noOverall(data, group)}</p>
+          {Object.keys(data.scores?.[group] ?? {}).map((s) => {
+            const v = r?.scores?.[s], ci = p.ci?.scores?.[group]?.[s];
+            return (
+              <p key={s} className="cmp-rating cmp-score"><b>{v == null ? "–" : Math.round(v)}</b>
+                <span>{scoreLabel(data, group, s)}, 0 to 100 among {population(data, group).length} {GROUP_PLURAL[group]}</span>
+                {ci && <span className="ci-text">90% range {Math.round(ci[0])}–{Math.round(ci[1])}, from {p.ci!.matches} matches</span>}</p>
+            );
+          })}
+        </>
+      ) : (
+        <p className="cmp-rating"><b>{r?.rating == null ? "–" : Math.round(r.rating)}</b>
+          <span>statistical rating among {population(data, group).length} {GROUP_PLURAL[group]}, 0 to 100</span>
+          {p.ci?.rating[group] && <span className="ci-text">90% range {Math.round(p.ci.rating[group]![0])}–{Math.round(p.ci.rating[group]![1])}, from {p.ci.matches} matches</span>}</p>
+      )}
       <dl className="cmp-mins">
         <div><dt>All matches</dt><dd>{p.minutes.toLocaleString()} min</dd></div>
         <div><dt>Vs top-{data.big_games?.top_n ?? 8} Elo</dt>
@@ -110,30 +124,42 @@ export function Compare({ data, args, generated, passing }: { data: PlayerRating
   const mins = (x: number, y: number) => `${x.toLocaleString()} v ${y.toLocaleString()} min`;
   const rv = verdict({ name: a, range: A.ci?.rating[ga] }, { name: b, range: B.ci?.rating[gb] }, false,
     `${A.ci?.matches ?? "–"} v ${B.ci?.matches ?? "–"} matches`);
-  const scores = ra != null && rb != null ? `${Math.round(ra)} v ${Math.round(rb)}` : "";
-  const title = ra != null && rb != null && same
-    ? (rv.edge ? `Clear edge to ${rv.edge === "a" ? a : b} as ${GROUP_PLURAL[ga]}: ${scores}`
-      : `${a} v ${b} as ${GROUP_PLURAL[ga]}: too close to call (${scores})`)
-    : `${a} and ${b}, per 90 minutes`;
+  // No overall rating where our sources miss the core of the role (midfielders: no passing data).
+  const none = noOverall(data, ga) ?? noOverall(data, gb);
+  // Every figure with a verdict, for the headline: the stats both are measured on, plus the overall
+  // rating where both have one in the same position, or the separate scores where there is none.
+  const shared = keys.filter((k) => data.features[ga].includes(k) && data.features[gb].includes(k) && A.per90[k] != null && B.per90[k] != null);
+  const statItems = shared.map((k) => {
+    const v = verdict({ name: a, range: A.ci?.per90[k] }, { name: b, range: B.ci?.per90[k] }, data.stats[k].lower_is_better, "");
+    return { key: k, label: data.stats[k].label, edge: v.edge, gap: Math.abs((A.groups[ga]?.pct[k] ?? 50) - (B.groups[gb]?.pct[k] ?? 50)), v };
+  });
+  const scoreItems = (same && none ? Object.keys(data.scores?.[ga] ?? {}) : []).map((s) => {
+    const x = A.groups[ga]?.scores?.[s] ?? null, y = B.groups[gb]?.scores?.[s] ?? null;
+    const v = verdict({ name: a, range: A.ci?.scores?.[ga]?.[s] }, { name: b, range: B.ci?.scores?.[gb]?.[s] }, false, "");
+    return { key: s, label: data.scores?.[ga]?.[s]?.label ?? s, edge: v.edge, gap: x != null && y != null ? Math.abs(x - y) : 0, v, x, y };
+  });
+  const ratingItems = same && !none && ra != null && rb != null ? [{ key: "rating", label: "overall rating", edge: rv.edge, gap: Math.abs(ra - rb) }] : [];
+  // The headline uses single stats (and an overall rating where there is one), not the separate scores,
+  // which only repeat the stats they are made of.
+  const title = clearestHeadline(a, b, [...ratingItems, ...statItems]);
+  const kicker = `Compare players${same ? ` · as ${GROUP_PLURAL[ga]}` : ""}`;
 
-  // The card: the verdict as headline, the rating, then the stats where the two differ most
-  // (clear edges first), each with its own verdict.
+  // The card: the clearest verdicts as headline; the rating or the separate scores, then the stats
+  // where the two differ most (clear edges first), each with its own verdict.
   const card = (): CardSpec => {
     const plain = (t: string) => { const x = t.replace(/ \(.*\)$/, ""); return x.charAt(0).toLowerCase() + x.slice(1); };
-    const shared = keys.filter((k) => data.features[ga].includes(k) && data.features[gb].includes(k) && A.per90[k] != null && B.per90[k] != null);
-    const rated = ra != null && rb != null;
-    const picks = shared.map((k) => {
-      const v = verdict({ name: a, range: A.ci?.per90[k] }, { name: b, range: B.ci?.per90[k] }, data.stats[k].lower_is_better, "");
-      const gap = Math.abs((A.groups[ga]?.pct[k] ?? 50) - (B.groups[gb]?.pct[k] ?? 50));
-      return { k, v, gap };
-    }).sort((x, y) => Number(!!y.v.edge) - Number(!!x.v.edge) || y.gap - x.gap).slice(0, rated ? 3 : 4);
     const pair = (x: string, y: string) => [{ text: x, tone: "a" as const }, { text: " v ", tone: "mute" as const }, { text: y, tone: "b" as const }];
+    const round = (v: number | null | undefined) => (v == null ? "–" : String(Math.round(v)));
+    const head = [
+      ...(ratingItems.length ? [{ value: pair(round(ra), round(rb)), label: `Statistical rating, 0 to 100, among ${population(data, ga).length} ${GROUP_PLURAL[ga]}: ${plain(rv.text)}` }] : []),
+      ...scoreItems.map((i) => ({ value: pair(round(i.x), round(i.y)), label: `${scoreLabel(data, ga, i.key)}: ${plain(i.v.text)}` })),
+    ];
+    const picks = statItems.slice().sort((x, y) => Number(!!y.edge) - Number(!!x.edge) || y.gap - x.gap).slice(0, 4 - head.length);
     return {
-      kicker: `Compare players${same ? ` · as ${GROUP_PLURAL[ga]}` : ""}`,
-      headline: title,
+      kicker, headline: title, note: none ?? undefined,
       stats: [
-        ...(rated ? [{ value: pair(String(Math.round(ra!)), String(Math.round(rb!))), label: `Statistical rating, 0 to 100, ${same ? `among ${population(data, ga).length} ${GROUP_PLURAL[ga]}` : "each in his own position"}: ${plain(rv.text)}` }] : []),
-        ...picks.map(({ k, v }) => ({
+        ...head,
+        ...picks.map(({ key: k, v }) => ({
           value: pair(fmtStat(k, A.per90[k] ?? null), fmtStat(k, B.per90[k] ?? null)),
           label: `${data.stats[k].label} ${k === "save_pct" ? "per shot on target" : "per 90"}: ${plain(v.text)}`,
         })),
@@ -192,7 +218,7 @@ export function Compare({ data, args, generated, passing }: { data: PlayerRating
 
   return (
     <section>
-      <p className="kicker">Compare players</p>
+      <p className="kicker">{kicker}</p>
       <h1>{title}</h1>
       <Share card={card} />
       {show && <ModeChips mode={mode} setMode={setMode} />}

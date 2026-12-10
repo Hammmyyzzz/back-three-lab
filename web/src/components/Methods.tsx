@@ -152,6 +152,18 @@ export function Methods({ data }: { data: AppData }) {
           (goalkeeper, defender, midfielder, forward). A percentile of 80 means the player beats 80% of that group.
         </p>
         <p>
+          <b>No overall rating for midfielders.</b> A midfielder's game is mostly passing, progressive play and chance creation,
+          and none of that is in our sources for all three seasons. An overall midfielder rating would rank them on what is
+          left, mainly goals and shots, so it is not shown. Instead, midfielders get two separate scores, each named with the
+          stats it uses: {Object.keys(PR.scores?.MF ?? {}).map((s) => {
+            const d = PR.scores!.MF![s];
+            return `${d.label} (${d.stats.map((k) => PR.stats[k].label.toLowerCase()).join(", ")})`;
+          }).join(" and ")}. Each is the average of those stats' opponent-adjusted percentiles, equally weighted, shown as a
+          percentile among midfielders, with a 90% range from the same resampling as below. The midfielder weights in the
+          table further down were still fitted and tested, but they are not used. The separate <a href="#passing">2024/25
+          passing view</a> covers one season only.
+        </p>
+        <p>
           <b>Opponent strength.</b> The rating is built from season totals, so each player is credited with his
           club's average pre-match opponent Elo that season. Goals, assists and shots are scaled by the goals model's own Elo
           effect ({Math.exp(PR.opponent.elo_coef).toFixed(3)} times per 100 points), so the same output against stronger opponents
