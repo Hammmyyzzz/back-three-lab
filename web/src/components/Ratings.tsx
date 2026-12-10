@@ -3,7 +3,7 @@ import type { PlayerRatings, PosGroup, RatedPlayer } from "../types";
 import { clubName, playerHref } from "../data";
 import { Scroll } from "./Scroll";
 import { SortHeaders, useSort, type Column } from "./sortable";
-import { GROUPS, GROUP_PLURAL, cap, compareHref, fmtStat, noOverall, scoreLabel } from "./ratingUtil";
+import { GROUPS, GROUP_PLURAL, cap, compareHref, fmtStat, noOverall, scoreLabel, sideScores } from "./ratingUtil";
 import { DataCredit } from "./DataCredit";
 
 interface Row { p: RatedPlayer; rating: number | null; second: boolean }
@@ -29,7 +29,8 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
     { key: "minutes", label: "Minutes", value: (r) => r.p.minutes, numeric: true },
     ...(scoreKeys.length
       ? scoreKeys.map((s, i): Column<Row> => ({ key: i === 0 ? "rating" : `score_${s}`, label: data.scores![group]![s].label, numeric: true, value: (r) => score(r, s) ?? -1 }))
-      : [{ key: "rating", label: "Rating", value: (r: Row) => r.rating ?? -1, numeric: true }]),
+      : [{ key: "rating", label: "Rating", value: (r: Row) => r.rating ?? -1, numeric: true },
+         ...sideScores(data, group).map((s): Column<Row> => ({ key: `score_${s}`, label: data.scores![group]![s].label, numeric: true, value: (r) => score(r, s) ?? -1 }))]),
     ...feats.map((k): Column<Row> => {
       const low = data.stats[k].lower_is_better;
       return { key: k, label: data.stats[k].label, numeric: true, ascending: low,
@@ -57,9 +58,12 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
         best: {data.source === "Sportmonks"
           ? "it cannot see positioning, pressing or chance quality (Sportmonks has no xG)."
           : "it cannot see passing, positioning or anything FBref does not publish."}
-        {" "}{none ? null : w.method === "trained"
-          ? `The weights were learned from UEFA's Team of the Season picks and beat equal weights when tested on a season they had not seen.`
+        {" "}{none ? null : w.method !== "equal"
+          ? `The weights were learned from UEFA's Team of the Season picks${w.method === "nonneg" ? ", none below zero," : ""} and beat equal weights when tested on a season they had not seen.`
           : `Every stat counts the same: weights learned from UEFA's Team of the Season did no better than equal weights when tested.`}
+        {sideScores(data, group).map((s) => <span key={s}>{" "}The {data.scores![group]![s].label.toLowerCase()} weighs all {data.scores![group]![s].stats.length} rated
+          {" "}stats equally instead, so no single stat dominates (in the trained weights goals count most). It credits players whose
+          {" "}game is spread across passing, creating and defending; it is not tested against UEFA's picks, which it predicts less well.</span>)}
       </p>
       <div className="controls">
         {groupChips}
@@ -78,7 +82,8 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
                 <td className="n">{r.p.minutes.toLocaleString()}</td>
                 {scoreKeys.length
                   ? scoreKeys.map((s) => <td key={s} className="n strong">{score(r, s) == null ? "–" : Math.round(score(r, s)!)}</td>)
-                  : <td className="n strong">{r.rating == null ? "–" : Math.round(r.rating)}</td>}
+                  : <><td className="n strong">{r.rating == null ? "–" : Math.round(r.rating)}</td>
+                    {sideScores(data, group).map((s) => <td key={s} className="n">{score(r, s) == null ? "–" : Math.round(score(r, s)!)}</td>)}</>}
                 {feats.map((k) => <td key={k} className="n">{fmtStat(k, r.p.per90[k])}</td>)}
                 <td className="n">{leader && leader.id !== r.p.id && <a className="small" href={compareHref(leader.id, r.p.id)}>Compare</a>}</td>
               </tr>

@@ -31,6 +31,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import minimize
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
@@ -216,6 +217,23 @@ def fit(X: pd.DataFrame, y: pd.Series) -> np.ndarray:
     return model.coef_[0]
 
 
+def fit_nonneg(X: pd.DataFrame, y: pd.Series) -> np.ndarray:
+    """The same regression (balanced classes, L2 with C=1, free intercept) with every weight kept at 0 or above:
+    a stat can count for little but never against a player. Tested as an alternative to the free weights."""
+    Z, t = X.to_numpy() / 100, y.to_numpy().astype(float)
+    n, k = Z.shape
+    sw = np.where(t == 1, n / (2 * t.sum()), n / (2 * (n - t.sum())))
+
+    def loss(theta):
+        w, b = theta[:k], theta[k]
+        p = 1 / (1 + np.exp(-(Z @ w + b)))
+        ll = -(sw * (t * np.log(p + 1e-12) + (1 - t) * np.log(1 - p + 1e-12))).sum()
+        r = sw * (p - t)
+        return ll + 0.5 * w @ w, np.r_[Z.T @ r + w, r.sum()]
+    res = minimize(loss, np.zeros(k + 1), jac=True, method="L-BFGS-B", bounds=[(0, None)] * k + [(None, None)])
+    return res.x[:k]
+
+
 def cv(g: str):
     X = season_pcts(train, rates, g)
     ok = X.notna().all(axis=1)
@@ -255,21 +273,36 @@ for g in SELECT:
     print(f"{g}: kept {selection[g]['kept'] or 'none'} of {len(CANDIDATES)} candidates, mean fold AUC "
           + " -> ".join(str(st["auc"]) for st in steps))
 
+# All-round score (Sportmonks midfielders): every rated midfield stat weighted equally, so no single stat (goals, in
+# the trained weights) dominates. Not tested against UEFA's picks as the rating is (equal weights score lower there);
+# shown beside the rating, labelled, for players whose game is spread across passing, creating and defending.
+if SRC == "sportmonks":
+    SUBSCORES = {"MF": {"allround": ("All-round score", list(FEATURES["MF"]))}}
+
 weights = {}
 for g in GROUPS:
     X, rows, y, equal, folds, _ = cv(g)
-    w_all = fit(X, y)
-    trained_better = np.mean([f["auc_trained"] for f in folds]) > np.mean([f["auc_equal"] for f in folds])
-    use = w_all if trained_better else equal
+    for f in folds:   # the non-negative weights, tested the same way
+        tr, te = rows.season != f["test_season"], rows.season == f["test_season"]
+        f["auc_nonneg"] = round(float(roc_auc_score(y[te], X[te] @ fit_nonneg(X[tr], y[tr]))), 3)
+    w_all, w_nn = fit(X, y), fit_nonneg(X, y)
+    mean = {way: np.mean([f[f"auc_{way}"] for f in folds]) for way in ("trained", "nonneg", "equal")}
+    # The simplest that does best: equal, then non-negative, then free weights, each only if it beats the simpler.
+    method = "equal"
+    for way in ("nonneg", "trained"):
+        if mean[way] > mean[method]:
+            method = way
+    use = {"trained": w_all, "nonneg": w_nn, "equal": equal}[method]
     weights[g] = {
-        "method": "trained" if trained_better else "equal",
+        "method": method,
         "trained": {k: round(float(v), 3) for k, v in zip(FEATURES[g], w_all)},
+        "nonneg": {k: round(float(v), 3) for k, v in zip(FEATURES[g], w_nn)},
         "equal": {k: round(float(v), 3) for k, v in zip(FEATURES[g], equal)},
         "used": {k: round(float(v), 3) for k, v in zip(FEATURES[g], use)},
         "sample": int(len(rows)), "picks": int(y.sum()), "folds": folds,
     }
     print(f"{g}: {weights[g]['method']:7s} n={len(rows)} picks={int(y.sum())} "
-          + " ".join(f"{f['test_season']} trained {f['auc_trained']} equal {f['auc_equal']}" for f in folds))
+          + " ".join(f"{f['test_season']} trained {f['auc_trained']} non-negative {f['auc_nonneg']} equal {f['auc_equal']}" for f in folds))
 
 # ---------- 4. ratings over all new-format seasons ----------
 counts = list(dict.fromkeys([k for k in STATS if k not in RATE] + PARTS))
@@ -384,12 +417,21 @@ score_pop = {}
 for g in GROUPS:   # composite scores of each position's own players, for the 0-100 scale
     P = pd.DataFrame({k: pct_against(rated.loc[pop[g], k], rated.loc[pop[g], k], STATS[k][1]) for k in FEATURES[g]})
     score_pop[g] = P.apply(lambda r: weighted_score(r, g), axis=1)
-# Sub-scores (midfielders): the mean of the named stats' percentiles, for the 0-100 scale.
+# Sub-scores (midfielders): the mean of the named stats' percentiles, for the 0-100 scale. One formula, summed in
+# feature order, for a player and his population (and in SQL), so ties never depend on float noise.
+def sub_mean(vals: list) -> float:
+    vals = [v for v in vals if not math.isnan(v)]
+    total = 0.0
+    for v in vals:
+        total += v / 100
+    return total / len(vals) if vals else float("nan")
+
+
 sub_pop = {}
 for g, subs in SUBSCORES.items():
     P = pd.DataFrame({k: pct_against(rated.loc[pop[g], k], rated.loc[pop[g], k], STATS[k][1]) for k in FEATURES[g]})
     for s, (_, ks) in subs.items():
-        sub_pop[(g, s)] = (P[ks] / 100).mean(axis=1)
+        sub_pop[(g, s)] = P[ks].apply(lambda r: sub_mean(r.tolist()), axis=1)
 
 
 def sub_scores(name: str, g: str) -> dict:
@@ -398,7 +440,7 @@ def sub_scores(name: str, g: str) -> dict:
     for s, (_, ks) in SUBSCORES[g].items():
         vals = [pa[k] for k in ks]
         out[s] = None if any(math.isnan(v) for v in vals) else \
-            round(float(pct_against(pd.Series([pd.Series(vals).div(100).mean()]), sub_pop[(g, s)], 1)[0]), 1)
+            round(float(pct_against(pd.Series([sub_mean(vals)]), sub_pop[(g, s)], 1)[0]), 1)
     return out
 
 

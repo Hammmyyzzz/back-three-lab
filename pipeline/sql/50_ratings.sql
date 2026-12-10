@@ -123,7 +123,7 @@ CROSS JOIN LATERAL (
     WHERE p.grp = s.grp
 ) x;
 
--- Sub-scores (midfielders on FBref): the mean of the named stats' adjusted percentiles, as a percentile
+-- Sub-scores (FBref midfielders; the all-round score on Sportmonks): the mean of the named stats' adjusted percentiles, as a percentile
 -- among the position (the same mean of percentile / 100 for him and for the population, which skips a missing stat;
 -- his own needs every stat).
 CREATE OR REPLACE TABLE rating_subscores AS

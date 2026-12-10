@@ -40,7 +40,9 @@ is parsed only as a baseline for the "Who benefits" comparison.
   selection on the out-of-sample TOTS AUC (`selection`; midfielders and defenders only, too few FW/GK picks); every stat
   not rated still has percentiles and shows on Compare under "Not in the rating". Big chances and chances created are
   recorded in too few 2024/25 matches to rate (`not_rated`); they and through balls are `extra_stats` (`EXTRA`), shown
-  on Compare from the seasons that have them
+  on Compare from the seasons that have them. Weights: equal, non-negative (`fit_nonneg`) or free, the simplest that
+  tests best. Sportmonks midfielders also get an all-round score (`SUBSCORES`: every rated stat equally weighted), shown
+  beside the rating and labelled as not tested against UEFA's picks
   Headlines come from the clearest verdicts (`clearestHeadline`)
 - `pipeline/log_predictions.py` appends forecasts (model and Elo-only baseline) for fixtures not yet logged to
   `data/predictions_log.csv`: append-only, one row per fixture when first seen, only if dated after today. Run only by

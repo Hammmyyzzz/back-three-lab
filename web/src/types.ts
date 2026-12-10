@@ -93,10 +93,10 @@ export interface PlayerAdvanced {
 /** From pipeline/ratings.py: per-90 percentiles by FBref position and the statistical rating. */
 export type PosGroup = "GK" | "DF" | "MF" | "FW";
 export interface RatingStat { label: string; lower_is_better: boolean; opponent_adjusted: boolean }
-export interface RatingFold { test_season: Season; test_picks: number; test_players: number; auc_trained: number; auc_equal: number }
+export interface RatingFold { test_season: Season; test_picks: number; test_players: number; auc_trained: number; auc_equal: number; auc_nonneg?: number }
 export interface RatingWeights {
-  method: "trained" | "equal";
-  trained: Record<string, number>; equal: Record<string, number>; used: Record<string, number>;
+  method: "trained" | "nonneg" | "equal";   // the simplest of equal, non-negative, trained that tests best
+  trained: Record<string, number>; nonneg?: Record<string, number>; equal: Record<string, number>; used: Record<string, number>;
   sample: number; picks: number; folds: RatingFold[];
 }
 /** rating is null where the position has no overall rating (no_overall); scores holds that position's
