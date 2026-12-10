@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import league_table
 from upsets import is_upset
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,20 +53,9 @@ def simulate(fx, rating):
     gh = rng.poisson(lam_h, size=(N_SIMS, len(fx)))
     ga = rng.poisson(lam_a, size=(N_SIMS, len(fx)))
     nT = len(clubs)
-    pts = np.zeros((N_SIMS, nT)); gd = np.zeros((N_SIMS, nT)); gf = np.zeros((N_SIMS, nT))
-    hp = np.where(gh > ga, 3, np.where(gh == ga, 1, 0))
-    ap = np.where(ga > gh, 3, np.where(gh == ga, 1, 0))
-    for k in range(len(fx)):
-        pts[:, h[k]] += hp[:, k]; pts[:, a[k]] += ap[:, k]
-        gd[:, h[k]] += gh[:, k] - ga[:, k]; gd[:, a[k]] += ga[:, k] - gh[:, k]
-        gf[:, h[k]] += gh[:, k]; gf[:, a[k]] += ga[:, k]
-    # UEFA tiebreaks start with goal difference then goals scored; a tiny random
-    # term settles anything left (the real rules go on to away goals, wins, etc.).
-    score = pts * 1e6 + (gd + 500) * 1e3 + gf + rng.random((N_SIMS, nT))
-    order = np.argsort(-score, axis=1)
-    rank = np.empty_like(order)
-    rows = np.arange(N_SIMS)[:, None]
-    rank[rows, order] = np.arange(1, nT + 1)
+    # UEFA's tiebreak order (Article 18.01, league_table.py); a random draw settles anything
+    # left after criterion 8 (the real rules go on to disciplinary points and coefficients).
+    rank, pts = league_table.rank_sims(h, a, gh, ga, nT, rng.random((N_SIMS, nT)))
     return clubs, pts, rank
 
 
@@ -158,18 +148,10 @@ for r in played.itertuples():
 lh = np.array([lam(r.home, r.away, 1) for r in fixtures.itertuples()])
 la = np.array([lam(r.away, r.home, 0) for r in fixtures.itertuples()])
 gh, ga = rng.poisson(lh, (N_SIMS, len(fixtures))), rng.poisson(la, (N_SIMS, len(fixtures)))
-pts = np.tile(base_pts, (N_SIMS, 1)); gd = np.tile(base_gd, (N_SIMS, 1)); gf = np.tile(base_gf, (N_SIMS, 1))
+base = league_table.base_arrays(played[played.phase == "League"], clubs)
 hi_ = np.array([ix[x] for x in fixtures.home]); ai_ = np.array([ix[x] for x in fixtures.away])
-for k in range(len(fixtures)):
-    pts[:, hi_[k]] += np.where(gh[:, k] > ga[:, k], 3, np.where(gh[:, k] == ga[:, k], 1, 0))
-    pts[:, ai_[k]] += np.where(ga[:, k] > gh[:, k], 3, np.where(gh[:, k] == ga[:, k], 1, 0))
-    gd[:, hi_[k]] += gh[:, k] - ga[:, k]; gd[:, ai_[k]] += ga[:, k] - gh[:, k]
-    gf[:, hi_[k]] += gh[:, k]; gf[:, ai_[k]] += ga[:, k]
-score = pts * 1e6 + (gd + 500) * 1e3 + gf + rng.random(pts.shape)
-order = np.argsort(-score, axis=1)
-rank = np.empty_like(order); rank[np.arange(N_SIMS)[:, None], order] = np.arange(1, len(clubs) + 1)
-cur_score = base_pts * 1e6 + (base_gd + 500) * 1e3 + base_gf
-cur_rank = {clubs[i]: int(r_) + 1 for r_, i in enumerate(np.argsort(-cur_score))}
+rank, pts = league_table.rank_sims(hi_, ai_, gh, ga, len(clubs), rng.random((N_SIMS, len(clubs))), base=base)
+cur_rank = league_table.ranks(played[played.phase == "League"])
 played_n = {c: int(((played.home == c) | (played.away == c)).sum()) for c in clubs}
 live = []
 for c, i in ix.items():

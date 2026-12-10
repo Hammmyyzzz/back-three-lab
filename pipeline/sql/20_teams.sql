@@ -41,12 +41,33 @@ WITH base AS (
     FROM club_matches JOIN stage_order o USING (stage)
     GROUP BY season, team
 ),
+-- UEFA's tiebreaks (Article 18.01, league_table.py): away goals, wins, away wins, then the
+-- league-phase opponents' points, goal difference and goals scored, all counted together.
+league_extra AS (
+    SELECT season, team,
+           coalesce(sum(gf) FILTER (WHERE NOT at_home), 0) AS league_away_gf,
+           count(*) FILTER (WHERE gf > ga) AS league_wins,
+           count(*) FILTER (WHERE gf > ga AND NOT at_home) AS league_away_wins
+    FROM club_matches WHERE phase = 'League'
+    GROUP BY season, team
+),
+opponents AS (
+    SELECT c.season, c.team,
+           sum(b.league_pts) AS opp_pts,
+           sum(b.league_gf - b.league_ga) AS opp_gd,
+           sum(b.league_gf) AS opp_gf
+    FROM club_matches c JOIN base b ON b.season = c.season AND b.team = c.opponent
+    WHERE c.phase = 'League'
+    GROUP BY c.season, c.team
+),
 reached AS (
-    SELECT b.*,
+    SELECT b.*, x.league_away_gf, x.league_wins, x.league_away_wins, p.opp_pts, p.opp_gd, p.opp_gf,
            CASE WHEN c.champion IS NULL THEN 0            -- no final yet: every club 'In progress'
                 WHEN c.champion = b.team THEN 7            -- 'Winners'
                 ELSE b.furthest END AS stage_rank
     FROM base b LEFT JOIN champions c USING (season)
+    LEFT JOIN league_extra x USING (season, team)
+    LEFT JOIN opponents p USING (season, team)
 )
 SELECT r.season, r.team, r.country, r.played, r.won, r.drawn, r.lost, r.gf, r.ga, r.gf - r.ga AS gd,
        round_even(r.gf / r.played, 2) AS gf_pg, round_even(r.ga / r.played, 2) AS ga_pg,
@@ -55,9 +76,11 @@ SELECT r.season, r.team, r.country, r.played, r.won, r.drawn, r.lost, r.gf, r.ga
        r.league_pts, r.league_played, r.league_gf, r.league_ga, r.league_gf - r.league_ga AS league_gd,
        o.stage AS reached, r.stage_rank,
        round_even(e.elo_end, 0)::INTEGER AS elo_end,
-       -- league-phase table: points, then goal difference, then goals scored; still level, by name
+       -- league-phase table by Article 18.01 criteria 1-8; still level, by name
        row_number() OVER (PARTITION BY r.season
-                          ORDER BY r.league_pts DESC, r.league_gf - r.league_ga DESC, r.league_gf DESC, r.team) AS league_rank
+                          ORDER BY r.league_pts DESC, r.league_gf - r.league_ga DESC, r.league_gf DESC,
+                                   r.league_away_gf DESC, r.league_wins DESC, r.league_away_wins DESC,
+                                   r.opp_pts DESC, r.opp_gd DESC, r.opp_gf DESC, r.team) AS league_rank
 FROM reached r
 JOIN stage_order o USING (stage_rank)
 JOIN elo_season_end e USING (season, team);

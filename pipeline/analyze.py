@@ -12,6 +12,7 @@ import pandas as pd
 from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.metrics import accuracy_score, brier_score_loss, log_loss
 
+import league_table
 import player_source
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -137,9 +138,10 @@ for season, g in m.groupby("season"):
             "elo_end": None,
         })
 tdf = pd.DataFrame(teams)
+# League position by UEFA's full tiebreak order (Article 18.01), see league_table.py.
 for season, g in tdf.groupby("season"):
-    ordered = g.sort_values(["league_pts", "league_gd", "league_gf"], ascending=False)
-    tdf.loc[ordered.index, "league_rank"] = range(1, len(ordered) + 1)
+    pos = league_table.ranks(m[(m.season == season) & (m.phase == "League")])
+    tdf.loc[g.index, "league_rank"] = g.team.map(pos)
 tdf["league_rank"] = tdf.league_rank.astype(int)
 
 # Elo at the end of each season.
