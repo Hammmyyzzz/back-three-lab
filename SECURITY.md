@@ -7,8 +7,10 @@ is rebuilt by GitHub Actions.
 
 Please report security problems privately, not in a public issue:
 
-- Use **Report a vulnerability** on the repository's [Security tab](../../security/advisories/new), if it is shown.
-- Otherwise, open an issue titled "Security contact", with no details, and you will be given a private way to send them.
+- Use **Report a vulnerability** on the repository's [Security tab](../../security/advisories/new). Only the
+  maintainer sees the report.
+- If you cannot use that, open an issue titled "Security contact", with no details, and you will be given a private
+  way to send them.
 
 Say what you found and how to reproduce it. You should get a reply within a week. Please give a reasonable time
 for a fix before making anything public.
