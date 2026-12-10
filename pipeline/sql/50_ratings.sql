@@ -1,0 +1,149 @@
+-- Position ratings (ratings.py sections 2 and 4): per-90 figures, percentiles within position,
+-- the weighted rating and the midfield sub-scores, over all new-format seasons.
+-- Inputs from build_db.py: player_seasons (the published player-stats source, one row per player,
+-- club and season), club_names, and the parameter tables rating_stats, rating_features
+-- (with the weights ratings.py fitted), rating_scores, rating_no_overall and params.
+
+-- Opponent strength: each club's mean opponent rating before kick-off (rounded, as in elo_history).
+CREATE OR REPLACE TABLE rating_opponents AS
+SELECT season, home AS club, round_even(pre_away, 0) AS opp_elo FROM elo_matches
+UNION ALL
+SELECT season, away, round_even(pre_home, 0) FROM elo_matches;
+
+CREATE OR REPLACE TABLE rating_mean_opponent AS SELECT avg(opp_elo) AS mean_opp FROM rating_opponents;
+
+CREATE OR REPLACE TABLE rating_player_seasons AS
+WITH club_opp AS (SELECT season, club, avg(opp_elo) AS opp_elo FROM rating_opponents GROUP BY ALL)
+SELECT p.file_row, p.season, p.player, p.minutes,
+       coalesce(n.club, p.team) AS club,
+       substr(coalesce(p.position, ''), 1, 2) AS main,
+       substr(coalesce(p.position, ''), 3, 2) AS alt,
+       o.opp_elo,
+       exp((SELECT elo_coef FROM params) * (o.opp_elo - (SELECT mean_opp FROM rating_mean_opponent)) / 100) AS factor
+FROM player_seasons p
+LEFT JOIN club_names n ON n.source_name = p.team
+JOIN club_opp o ON o.season = p.season AND o.club = coalesce(n.club, p.team);
+
+-- Every count, one row per player-season and stat; attacking counts scaled up against stronger
+-- opponents and goals against scaled down (the opponent adjustment).
+CREATE OR REPLACE VIEW rating_count_columns AS
+SELECT file_row, * EXCLUDE (file_row, season, team, player, position), goals - penalties AS np_goals FROM player_seasons;
+
+CREATE OR REPLACE TABLE rating_counts AS
+WITH long AS (
+    SELECT * FROM rating_count_columns UNPIVOT INCLUDE NULLS (value FOR stat IN (COLUMNS(* EXCLUDE (file_row))))
+),
+wanted AS (   -- per-90 stats, plus the numerators and denominators of the rate stats
+    SELECT stat, direction, adjusted FROM rating_stats WHERE ratio_num IS NULL
+    UNION SELECT ratio_num, 1, FALSE FROM rating_stats WHERE ratio_num IS NOT NULL
+    UNION SELECT ratio_den, 1, FALSE FROM rating_stats WHERE ratio_den IS NOT NULL
+)
+SELECT ps.player, ps.season, ps.file_row, w.stat, l.value,
+       CASE WHEN NOT w.adjusted THEN l.value
+            WHEN w.direction > 0 THEN l.value * ps.factor ELSE l.value / ps.factor END AS adj_value
+FROM long l JOIN wanted w USING (stat) JOIN rating_player_seasons ps USING (file_row);
+
+-- One row per player: minutes, position from his busiest season, clubs in season order.
+CREATE OR REPLACE TABLE rating_players AS
+WITH first_club AS (SELECT player, club, min((season, file_row)) AS first FROM rating_player_seasons GROUP BY ALL),
+seasons AS (SELECT player, list(DISTINCT season ORDER BY season) AS seasons FROM rating_player_seasons GROUP BY ALL)
+SELECT p.player, sum(p.minutes) AS minutes,
+       arg_max(p.main, (p.minutes, p.file_row)) AS main,
+       arg_max(p.alt, (p.minutes, p.file_row)) AS alt,
+       kahan_sum(p.opp_elo * p.minutes) / sum(p.minutes) AS opp_elo,
+       (SELECT list(club ORDER BY first) FROM first_club c WHERE c.player = p.player) AS clubs,
+       (SELECT seasons FROM seasons s WHERE s.player = p.player) AS seasons
+FROM rating_player_seasons p
+GROUP BY p.player
+HAVING sum(p.minutes) >= (SELECT min_rated FROM params)
+   AND arg_max(p.main, (p.minutes, p.file_row)) IN (SELECT DISTINCT grp FROM rating_features);
+
+-- Per-90 figures (raw) and opponent-adjusted per-90 (rated); a stat he never has a figure for stays null.
+CREATE OR REPLACE TABLE rating_values AS
+WITH t AS (
+    SELECT c.player, c.stat, kahan_sum(c.value) AS total, kahan_sum(c.adj_value) AS adj_total, count(c.value) > 0 AS present
+    FROM rating_counts c JOIN rating_players USING (player) GROUP BY ALL
+)
+SELECT p.player, s.stat, s.direction,
+       CASE WHEN s.ratio_num IS NOT NULL THEN CASE WHEN d.total > 0 THEN 100 * n.total / d.total END
+            WHEN t.present THEN t.total / (p.minutes / 90) END AS raw,
+       CASE WHEN s.ratio_num IS NOT NULL THEN CASE WHEN d.total > 0 THEN 100 * n.total / d.total END
+            WHEN t.present THEN t.adj_total / (p.minutes / 90) END AS rated
+FROM rating_players p
+CROSS JOIN rating_stats s
+LEFT JOIN t ON t.player = p.player AND t.stat = s.stat
+LEFT JOIN t n ON n.player = p.player AND n.stat = s.ratio_num
+LEFT JOIN t d ON d.player = p.player AND d.stat = s.ratio_den;
+
+-- Positions a player is compared in: his main one, and a second one listed after it.
+CREATE OR REPLACE TABLE rating_groups AS
+SELECT player, main AS grp FROM rating_players
+UNION
+SELECT player, alt FROM rating_players WHERE alt <> main AND alt IN (SELECT DISTINCT grp FROM rating_features);
+
+-- Share of the position's players below each value, ties counting half (0-100), both for the
+-- raw per-90 (shown) and the adjusted per-90 (used by the rating). Population: players whose main position it is.
+CREATE OR REPLACE TABLE rating_percentiles AS
+WITH pop AS (
+    SELECT p.main AS grp, v.stat, v.raw * v.direction AS raw, v.rated * v.direction AS rated
+    FROM rating_players p JOIN rating_values v USING (player)
+)
+SELECT g.player, g.grp, f.stat, f.ord, f.weight,
+       CASE WHEN v.raw IS NOT NULL AND x.n_raw > 0 THEN 100 * (x.raw_lt + x.raw_le) / 2 / x.n_raw END AS pct_raw,
+       CASE WHEN v.rated IS NOT NULL AND x.n_rated > 0 THEN 100 * (x.rated_lt + x.rated_le) / 2 / x.n_rated END AS pct_rated
+FROM rating_groups g
+JOIN rating_features f ON f.grp = g.grp
+JOIN rating_values v ON v.player = g.player AND v.stat = f.stat
+CROSS JOIN LATERAL (
+    SELECT count(pop.raw) AS n_raw, count(pop.rated) AS n_rated,
+           count(*) FILTER (WHERE pop.raw < v.raw * v.direction) AS raw_lt,
+           count(*) FILTER (WHERE pop.raw <= v.raw * v.direction) AS raw_le,
+           count(*) FILTER (WHERE pop.rated < v.rated * v.direction) AS rated_lt,
+           count(*) FILTER (WHERE pop.rated <= v.rated * v.direction) AS rated_le
+    FROM pop WHERE pop.grp = g.grp AND pop.stat = f.stat
+) x;
+
+-- Weighted score: sum of weight x adjusted percentile / 100, term by term in feature order; null if any is missing.
+CREATE OR REPLACE TABLE rating_scores_raw AS
+SELECT player, grp,
+       CASE WHEN count(pct_rated) = count(*)
+            THEN list_reduce(list(weight * pct_rated / 100 ORDER BY ord), lambda a, b: a + b, 0.0) END AS score
+FROM rating_percentiles GROUP BY ALL;
+
+CREATE OR REPLACE TABLE rating_overall AS
+SELECT s.player, s.grp,
+       CASE WHEN s.score IS NOT NULL AND s.grp NOT IN (SELECT grp FROM rating_no_overall) AND x.n > 0
+            THEN round_even(100 * (x.lt + x.le) / 2 / x.n, 1) END AS rating
+FROM rating_scores_raw s
+CROSS JOIN LATERAL (
+    SELECT count(p.score) AS n,
+           count(*) FILTER (WHERE p.score < s.score) AS lt,
+           count(*) FILTER (WHERE p.score <= s.score) AS le
+    FROM rating_scores_raw p JOIN rating_players rp ON rp.player = p.player AND rp.main = s.grp
+    WHERE p.grp = s.grp
+) x;
+
+-- Sub-scores (midfielders on FBref): the mean of the named stats' adjusted percentiles, as a percentile
+-- among the position (the same mean of percentile / 100 for him and for the population, which skips a missing stat;
+-- his own needs every stat).
+CREATE OR REPLACE TABLE rating_subscores AS
+WITH parts AS (
+    SELECT p.player, p.grp, sc.score, p.ord, p.pct_rated
+    FROM rating_percentiles p JOIN rating_scores sc ON sc.grp = p.grp AND sc.stat = p.stat
+),
+s AS (
+    SELECT player, grp, score,
+           CASE WHEN count(pct_rated) = count(*)
+                THEN list_reduce(list(pct_rated / 100 ORDER BY ord), lambda a, b: a + b, 0.0) / count(*) END AS own,
+           list_reduce(list(pct_rated / 100 ORDER BY ord) FILTER (WHERE pct_rated IS NOT NULL), lambda a, b: a + b, 0.0)
+               / count(pct_rated) AS pop
+    FROM parts GROUP BY ALL
+)
+SELECT s.player, s.grp, s.score,
+       CASE WHEN s.own IS NOT NULL AND x.n > 0 THEN round_even(100 * (x.lt + x.le) / 2 / x.n, 1) END AS value
+FROM s
+CROSS JOIN LATERAL (
+    SELECT count(p.pop) AS n, count(*) FILTER (WHERE p.pop < s.own) AS lt, count(*) FILTER (WHERE p.pop <= s.own) AS le
+    FROM s p JOIN rating_players rp ON rp.player = p.player AND rp.main = s.grp
+    WHERE p.grp = s.grp AND p.score = s.score
+) x;

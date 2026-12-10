@@ -33,8 +33,8 @@ jobs:
         env:
           FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
         run: python pipeline/update_live.py --log-predictions
-      - name: Check no logged prediction was changed
-        run: python -m unittest discover -s tests -v
+      - name: Tests (no logged prediction changed; SQL tables match pandas)
+        run: python -m pytest tests -v
       - name: Commit and redeploy if the results or the predictions log changed
         env:
           GH_TOKEN: ${{ github.token }}

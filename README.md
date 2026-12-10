@@ -76,6 +76,30 @@ disagrees, such as a score, a date or a missing match, it stops without changing
 it reruns the full pipeline, commits the new data and redeploys the site. It can also be started by hand
 from the Actions tab.
 
+## SQL
+
+The cleaned data is also loaded into a DuckDB database, `data/backthree.duckdb`, by
+[`pipeline/build_db.py`](pipeline/build_db.py). It holds the matches, fixtures, old-format baseline,
+player leaderboards, player season and match stats (the published source only) and the predictions log.
+The database is rebuilt on every pipeline run and in CI, and is not committed.
+
+The main analysis tables are written again as SQL in [`pipeline/sql/`](pipeline/sql/):
+
+- Elo ratings, replayed match by match with a recursive query
+- team-season tables, with strength of schedule
+- the format effect (which clubs and countries gained from the 36-team format)
+- the all-seasons player leaderboards
+- the position ratings: per-90s, percentiles within each position, the weighted rating and the midfield sub-scores
+
+The rating weights are fitted in Python by a logistic regression and passed to SQL as a table.
+[`pipeline/sql_check.py`](pipeline/sql_check.py) compares every SQL table with the pandas output, value
+for value, and the build stops if any number differs. `python -m pytest tests` runs the same comparison.
+To explore the data:
+
+```powershell
+.\.venv\Scripts\python.exe -c "import duckdb; print(duckdb.connect('data/backthree.duckdb').sql('SELECT * FROM team_seasons ORDER BY elo_end DESC LIMIT 10').df())"
+```
+
 ## Run it locally
 
 Python 3.12 and Node 22 (Windows commands; on macOS/Linux use `.venv/bin/python`).
@@ -88,6 +112,10 @@ python -m venv .venv
 .\.venv\Scripts\python.exe pipeline\predictor.py
 .\.venv\Scripts\python.exe pipeline\simulate.py
 .\.venv\Scripts\python.exe pipeline\availability.py
+.\.venv\Scripts\python.exe pipeline\ratings.py
+.\.venv\Scripts\python.exe pipeline\team_ranges.py
+.\.venv\Scripts\python.exe pipeline\track_record.py
+.\.venv\Scripts\python.exe pipeline\build_db.py
 .\.venv\Scripts\python.exe pipeline\readme_results.py
 Copy-Item data\app_data.json web\public\
 cd web; npm install; npm run dev    # http://localhost:5173

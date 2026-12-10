@@ -230,10 +230,11 @@ agg.update({"minutes": "sum"})
 adj["opp_x_min"] = adj.opp_elo * adj.minutes
 agg["opp_x_min"] = "sum"
 tot = adj.groupby("player").agg(agg)
-# Position: the code listed in the player's busiest season.
-busiest = adj.sort_values("minutes").groupby("player").tail(1).set_index("player")
+# Position: the code listed in the player's busiest season (level on minutes: the later row). Stable sorts
+# keep the file's order among ties, so clubs within a season are listed as the source lists them.
+busiest = adj.sort_values("minutes", kind="stable").groupby("player").tail(1).set_index("player")
 tot["main"], tot["alt"] = busiest.main, busiest.alt
-tot["clubs"] = adj.sort_values("season").groupby("player").club.agg(lambda s: list(dict.fromkeys(s)))
+tot["clubs"] = adj.sort_values("season", kind="stable").groupby("player").club.agg(lambda s: list(dict.fromkeys(s)))
 tot["seasons"] = adj.groupby("player").season.agg(lambda s: sorted(set(s)))
 tot["opp_elo"] = tot.opp_x_min / tot.minutes
 tot = tot[(tot.minutes >= MIN_RATED) & tot.main.isin(GROUPS)]
@@ -319,11 +320,16 @@ else:
 
 players = []
 pop = {g: tot.index[tot.main == g] for g in GROUPS}
+def weighted_score(pa, g: str) -> float:
+    """Sum of weight x adjusted percentile / 100 in feature order (NaN if any is missing). One formula for a
+    player and for the population he is ranked in, so float rounding never puts him above or below himself."""
+    return sum(weights[g]["used"][k] * pa[k] / 100 for k in FEATURES[g])
+
+
 score_pop = {}
 for g in GROUPS:   # composite scores of each position's own players, for the 0-100 scale
     P = pd.DataFrame({k: pct_against(rated.loc[pop[g], k], rated.loc[pop[g], k], STATS[k][1]) for k in FEATURES[g]})
-    w = np.array([weights[g]["used"][k] for k in FEATURES[g]])
-    score_pop[g] = (P[FEATURES[g]] / 100) @ w
+    score_pop[g] = P.apply(lambda r: weighted_score(r, g), axis=1)
 # Sub-scores (midfielders): the mean of the named stats' percentiles, for the 0-100 scale.
 sub_pop = {}
 for g, subs in SUBSCORES.items():
@@ -338,7 +344,7 @@ def sub_scores(name: str, g: str) -> dict:
     for s, (_, ks) in SUBSCORES[g].items():
         vals = [pa[k] for k in ks]
         out[s] = None if any(math.isnan(v) for v in vals) else \
-            round(float(pct_against(pd.Series([np.mean(vals) / 100]), sub_pop[(g, s)], 1)[0]), 1)
+            round(float(pct_against(pd.Series([pd.Series(vals).div(100).mean()]), sub_pop[(g, s)], 1)[0]), 1)
     return out
 
 
@@ -476,7 +482,7 @@ for name, r in tot.sort_index().iterrows():
         pa = {k: pct_against(pd.Series([rated.at[name, k]]), rated.loc[pop[g], k], STATS[k][1])[0] for k in FEATURES[g]}
         rating = None
         if g not in NO_OVERALL and all(not math.isnan(v) for v in pa.values()):
-            s = sum(weights[g]["used"][k] * pa[k] / 100 for k in FEATURES[g])
+            s = weighted_score(pa, g)
             rating = round(float(pct_against(pd.Series([s]), score_pop[g], 1)[0]), 1)
         groups[g] = {"pct": {k: None if math.isnan(v) else round(float(v), 1) for k, v in pr.items()}, "rating": rating}
         if g in SUBSCORES:

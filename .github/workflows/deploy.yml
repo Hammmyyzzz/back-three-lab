@@ -27,10 +27,11 @@ jobs:
           python pipeline/ratings.py
           python pipeline/team_ranges.py
           python pipeline/track_record.py
+          python pipeline/build_db.py   # DuckDB copy of the data; stops if the SQL tables differ from pandas
           python pipeline/og_image.py
           cp data/app_data.json web/public/app_data.json
-      - name: Check no logged prediction was changed
-        run: python -m unittest discover -s tests -v
+      - name: Tests (no logged prediction changed; SQL tables match pandas)
+        run: python -m pytest tests -v
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: "22" }
       - run: npm ci

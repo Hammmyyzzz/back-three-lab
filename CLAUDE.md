@@ -43,6 +43,12 @@ is parsed only as a baseline for the "Who benefits" comparison.
   (gitignored until published): `player_matches.csv`, `coverage.csv` (share of matches and player-matches with each stat),
   `unmatched.csv` (players with no FBref name match, with club and minutes; only used for the Team of the Season labels).
   Fixtures are tied to matches.csv by date and score; fixtures played but not yet in matches.csv are left out
+- `pipeline/build_db.py` → `data/backthree.duckdb` (gitignored, rebuilt every run and in CI): the cleaned CSVs (published
+  player source only) plus parameter tables, then runs `pipeline/sql/*.sql` in name order (Elo, team seasons, strength of
+  schedule, format effect, player leaderboards, position ratings). `pipeline/sql_check.py` compares each with app_data.json
+  and the build stops on any difference; `tests/test_sql_layer.py` (pytest) does the same. Run after track_record. When a
+  pandas table changes, change its SQL in the same change. Ratings use one score formula for a player and his population
+  and stable sorts, so ties never depend on float noise
 - `tests/test_predictions_log.py` fails if any committed row of the log changes (needs full git history)
 - `pipeline/readme_results.py` → rewrites the README Results table (between `<!-- results:start/end -->`) from `predictor.json`
 - `pipeline/og_image.py` redraws `web/public/og.png` (the link preview) from app_data.json on every run, in the site's fonts
@@ -63,7 +69,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
 
 ## Commands (Windows)
 - Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` (pinned; CI uses the same file)
-- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, ratings --preview, team_ranges, track_record, readme_results, og_image in that order, then copy `data/app_data.json` to `app/` and `web/public/`
+- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, ratings --preview, team_ranges, track_record, build_db, readme_results, og_image in that order, then copy `data/app_data.json` to `app/` and `web/public/`
 - After each matchday: results, the whole pipeline (ratings included) and the deploy run automatically in the
   scheduled workflow (`update_live.py`; `--dry-run` to only check, `--pipeline-only` to rebuild without fetching).
   If it reports a conflict, fix the CSV by hand from UEFA.com. Sportmonks is the one manual step: run `.\update_local.ps1`
@@ -81,7 +87,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - When a field changes in `app_data.json`, update `web/src/types.ts` in the same change.
 - Run `npm run build` (type-check) and the Python scripts before committing.
 - Never edit, reorder or delete rows of `data/predictions_log.csv`, and never log by hand or backfill;
-  `python -m unittest discover -s tests` must pass.
+  `python -m unittest discover -s tests` and `python -m pytest tests` must pass.
 - No UEFA logos or branding; the name is Back Three Lab.
 - Security (see SECURITY.md): keys only in `.env` / Actions secrets, never in code, logs or the bundle (no `VITE_` secrets).
   Workflows start from `permissions: {}` and each job asks only for what it needs; actions are pinned to commit SHAs.
