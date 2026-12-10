@@ -9,6 +9,7 @@ const SECTIONS: [string, string, string][] = [
   ["ratings", "By position", "A statistical rating for every player, ranked within his position."],
   ["benefit", "Who benefits", "The old 32-team format against the new one, club by club and country by country."],
   ["simulator", "Simulator", "Each league phase replayed 10,000 times, and live odds for 2026/27."],
+  ["bracket", "Bracket", "Every club's odds through the knockouts, the most likely bracket, and your own picks."],
   ["predictor", "Predictor", "Any two clubs: win, draw and loss chances, expected goals and likely scores."],
   ["record", "Track record", "The model's logged forecasts for 2026/27, scored against the results."],
   ["matches", "Matches", "Every result with the model's pre-match odds, and forecasts for the fixtures left."],

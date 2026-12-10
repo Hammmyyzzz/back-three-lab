@@ -91,6 +91,29 @@ const segWidth = (ctx: CanvasRenderingContext2D, ss: Seg[]) => ss.reduce((w, s) 
 export const keepTogether = (t: string) =>
   t.replace(/(\d[\d.,%]*) (v|–) (\d)/g, "$1 $2 $3").replace(/(\S) (\d+%)/g, "$1 $2");
 
+/** Footer: the sample and the data date on the left, the site on the right. */
+function drawFooter(ctx: CanvasRenderingContext2D, c: Record<Tone, string>, footTop: number, X: number, W: number, meta: string) {
+  ctx.fillStyle = c.rule; ctx.fillRect(X, footTop, W, 1);
+  const fy = footTop + 52;
+  ctx.font = `${W_BRAND} 30px ${DISPLAY}`;
+  const brandA = "Back Three ", brandB = "Lab", site = ` · ${SITE}`;
+  const wA = ctx.measureText(brandA).width, wB = ctx.measureText(brandB).width;
+  ctx.font = `${W_TEXT} 20px ${TEXT}`;
+  const wS = ctx.measureText(site).width;
+  let bx = X + W - (wA + wB + wS);
+  ctx.font = `${W_BRAND} 30px ${DISPLAY}`;
+  ctx.fillStyle = c.ink; ctx.fillText(brandA, bx, fy); bx += wA;
+  ctx.fillStyle = c.accent; ctx.fillText(brandB, bx, fy); bx += wB;
+  ctx.font = `${W_TEXT} 20px ${TEXT}`; ctx.fillStyle = c.mute; ctx.fillText(site, bx, fy);
+
+  const leftW = W - (wA + wB + wS) - 32;
+  const m = fit(ctx, meta, (p) => `${W_TEXT} ${p}px ${TEXT}`, [20, 18, 16], leftW, 2);
+  ctx.font = `${W_TEXT} ${m.px}px ${TEXT}`; ctx.fillStyle = c.mute;
+  const my = m.lines.length > 1 ? fy - m.px * 0.7 : fy;
+  m.lines.forEach((l, j) => ctx.fillText(l, X, my + j * Math.round(m.px * 1.3)));
+
+}
+
 export async function renderCard(spec: CardSpec, theme: Theme = currentTheme(), scale = 1): Promise<HTMLCanvasElement> {
   await fontsReady();
   const c = palette(theme);
@@ -158,41 +181,97 @@ export async function renderCard(spec: CardSpec, theme: Theme = currentTheme(), 
     lab.lines.forEach((l, j) => ctx.fillText(l, x, statTop + 112 + j * Math.round(lab.px * 1.35)));
   });
 
-  // Footer: the sample and the data date on the left, the site on the right.
-  ctx.fillStyle = c.rule; ctx.fillRect(X, footTop, W, 1);
-  const fy = footTop + 52;
-  ctx.font = `${W_BRAND} 30px ${DISPLAY}`;
-  const brandA = "Back Three ", brandB = "Lab", site = ` · ${SITE}`;
-  const wA = ctx.measureText(brandA).width, wB = ctx.measureText(brandB).width;
-  ctx.font = `${W_TEXT} 20px ${TEXT}`;
-  const wS = ctx.measureText(site).width;
-  let bx = X + W - (wA + wB + wS);
-  ctx.font = `${W_BRAND} 30px ${DISPLAY}`;
-  ctx.fillStyle = c.ink; ctx.fillText(brandA, bx, fy); bx += wA;
-  ctx.fillStyle = c.accent; ctx.fillText(brandB, bx, fy); bx += wB;
-  ctx.font = `${W_TEXT} 20px ${TEXT}`; ctx.fillStyle = c.mute; ctx.fillText(site, bx, fy);
-
-  const leftW = W - (wA + wB + wS) - 32;
-  const meta = `${spec.sample} · ${spec.date}`;
-  const m = fit(ctx, meta, (p) => `${W_TEXT} ${p}px ${TEXT}`, [20, 18, 16], leftW, 2);
-  ctx.font = `${W_TEXT} ${m.px}px ${TEXT}`; ctx.fillStyle = c.mute;
-  const my = m.lines.length > 1 ? fy - m.px * 0.7 : fy;
-  m.lines.forEach((l, j) => ctx.fillText(l, X, my + j * Math.round(m.px * 1.3)));
+  drawFooter(ctx, c, footTop, X, W, `${spec.sample} · ${spec.date}`);
 
   return canvas;
 }
 
-/** Draw the card in the current theme and save it as a PNG. */
-export async function downloadCard(spec: CardSpec) {
-  const canvas = await renderCard(spec);
+/** "Make your own bracket": the picks from the quarter-finals on, as a small tree, with the champion. */
+export interface BracketCardSpec {
+  kicker: string;
+  headline: string;
+  /** Quarter-finalists (8), semi-finalists (4), finalists (2), winner (1), top to bottom in tree order. */
+  rounds: { label: string; clubs: string[] }[];
+  line: string;        // one line under the tree: the overall chance and the boldest pick
+  sample: string;
+  date: string;
+  file: string;
+}
+
+export async function renderBracketCard(spec: BracketCardSpec, theme: Theme = currentTheme(), scale = 1): Promise<HTMLCanvasElement> {
+  await fontsReady();
+  const c = palette(theme);
+  const canvas = document.createElement("canvas");
+  canvas.width = CARD_W * scale; canvas.height = CARD_H * scale;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(scale, scale);
+  ctx.textBaseline = "alphabetic";
+  const X = 72, W = CARD_W - 2 * X;
+  ctx.fillStyle = c.bg; ctx.fillRect(0, 0, CARD_W, CARD_H);
+  ctx.fillStyle = c.accent; ctx.fillRect(0, 0, CARD_W, 10);
+  let y = 80;
+  ctx.font = `${W_BOLD} 21px ${TEXT}`; ctx.fillStyle = c.accent;
+  ctx.fillText(spec.kicker, X, y);
+  const head = fit(ctx, keepTogether(spec.headline), (px) => `${W_DISPLAY} ${px}px ${DISPLAY}`, [60, 54, 48, 44, 40], W, 1);
+  ctx.font = `${W_DISPLAY} ${head.px}px ${DISPLAY}`; ctx.fillStyle = c.ink;
+  y += 14 + head.px * 0.8;
+  ctx.fillText(head.lines[0], X, y);
+
+  // The tree: one column per round, each club centred between the two it came from.
+  const footTop = CARD_H - 96;
+  const top = y + 74, bottom = footTop - 64;
+  const n = spec.rounds.length, colW = W / n;
+  ctx.font = `${W_BOLD} 17px ${TEXT}`; ctx.fillStyle = c.mute;
+  spec.rounds.forEach((r, i) => ctx.fillText(r.label, X + i * colW, top - 18));
+  const rowsY: number[][] = [];
+  spec.rounds.forEach((r, i) => {
+    const ys = i === 0
+      ? r.clubs.map((_, j) => top + (j + 0.5) * ((bottom - top) / r.clubs.length))
+      : r.clubs.map((_, j) => (rowsY[i - 1][2 * j] + rowsY[i - 1][2 * j + 1]) / 2);
+    rowsY.push(ys);
+    const last = i === n - 1;
+    r.clubs.forEach((name, j) => {
+      const yy = ys[j];
+      const x = X + i * colW;
+      // connector from the two feeding clubs
+      if (i > 0) {
+        const px = x - 14, y1 = rowsY[i - 1][2 * j], y2 = rowsY[i - 1][2 * j + 1];
+        ctx.fillStyle = c.rule;
+        ctx.fillRect(px, y1 - 6, 1, y2 - y1); ctx.fillRect(px, yy - 6, 12, 1);
+      }
+      const px = last ? 30 : 21;
+      const f = fit(ctx, name, (p) => `${last ? W_DISPLAY : W_BOLD} ${p}px ${last ? DISPLAY : TEXT}`, last ? [40, 34, 30] : [px, 19, 17, 15], colW - 30, 1);
+      ctx.font = `${last ? W_DISPLAY : W_BOLD} ${f.px}px ${last ? DISPLAY : TEXT}`;
+      ctx.fillStyle = last ? c.accent : c.ink;
+      ctx.fillText(f.lines[0], x, yy);
+    });
+  });
+
+  const ln = fit(ctx, spec.line, (p) => `${W_TEXT} ${p}px ${TEXT}`, [21, 19, 17], W, 1);
+  ctx.font = `${W_TEXT} ${ln.px}px ${TEXT}`; ctx.fillStyle = c.ink;
+  ctx.fillText(ln.lines[0], X, footTop - 26);
+  drawFooter(ctx, c, footTop, X, W, `${spec.sample} · ${spec.date}`);
+  return canvas;
+}
+
+async function save(canvas: HTMLCanvasElement, file: string) {
   const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
   if (!blob) return;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${spec.file.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase()}.png`;
+  a.download = `${file.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase()}.png`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function downloadBracketCard(spec: BracketCardSpec) {
+  await save(await renderBracketCard(spec), spec.file);
+}
+
+/** Draw the card in the current theme and save it as a PNG. */
+export async function downloadCard(spec: CardSpec) {
+  await save(await renderCard(spec), spec.file);
 }

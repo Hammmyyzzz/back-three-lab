@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "check:bracket": "node --experimental-strip-types --no-warnings scripts/check-bracket.mts .."
   },
   "dependencies": {
     "react": "^19.2.0",

@@ -17,6 +17,9 @@
   who also play a second position are listed there too.
 - **Who benefits:** the old 32-team format (2021/22-2023/24) against the new one, by club and by country.
 - **Simulator:** each league phase replayed 10,000 times, and live 2026/27 odds for the top 8, play-offs and elimination.
+- **Bracket:** the same runs carried through the knockouts under UEFA's rules: each club's odds of reaching every round
+  and winning, the most likely bracket with draw-dependent pairings shown both ways, and a make-your-own bracket with the
+  model's chance for every pick, the chance it all comes true, a boldest-pick badge, a share link and an image card.
 - **Predictor:** any two clubs, with win/draw/loss odds, expected goals and likely scores.
 - **Track record:** every forecast is logged before kick-off in an append-only file, then scored against the result:
   running accuracy and RPS against an Elo-only baseline, and a calibration chart (did 30% chances happen 30% of the time?).
@@ -45,6 +48,9 @@ view, which are next to port ([roadmap](web/README.md)).
   then predicts that day. Nine candidate models were compared this way on 2025/26 (the tuning
   season). The chosen one was then checked on 2026/27, which was held out. Head-to-head, recent form and
   old-format records were tested and left out.
+- **Knockouts.** Each run goes on through the play-offs, round of 16, quarter-finals, semi-finals and final:
+  draws as coin flips under UEFA's rules (only the real pairings once drawn), two legs with home advantage in each,
+  extra time, penalties as 50/50, and a neutral final except for the stadium's own club (Atlético Madrid in 2027).
 - **Monte Carlo.** The remaining fixtures are played 10,000 times from the model's expected goals,
   ranked by points, then UEFA's tiebreaks in order (goal difference, goals, away goals, wins, away wins,
   then opponents' points, goal difference and goals).
@@ -95,9 +101,10 @@ Unofficial project, not affiliated with UEFA. No UEFA logos or branding are used
 ## How it updates
 
 A GitHub Actions workflow ([`update-results.yml`](.github/workflows/update-results.yml)) runs every
-Wednesday and Thursday at 06:00 UTC from September to January, after the Tuesday and Wednesday games.
-It fetches results from football-data.org and checks them against the stored file. If anything
-disagrees, such as a score, a date or a missing match, it stops without changing anything. Otherwise
+Wednesday and Thursday at 06:00 UTC from September to June, after the Tuesday and Wednesday games, and on
+Sundays in May and June for the final. It fetches results from football-data.org and checks them against the
+stored file. If anything disagrees, such as a score, a date or a missing match, or a knockout pairing or host
+breaks UEFA's rules, it stops without changing anything. Otherwise
 it reruns the full pipeline, logs forecasts for any fixture not yet logged, redraws the link-preview image,
 commits the new data and redeploys the site. It can also be started by hand from the Actions tab. Every
 deploy runs the tests first (including the SQL check, the append-only prediction log and the design tokens).
@@ -179,8 +186,9 @@ To pull new results yourself, put `FOOTBALL_DATA_KEY=...` in a `.env` file and r
 
 ## Limitations
 
-- **League phase only so far.** The 2026/27 simulation and live odds cover the league phase; knockout
-  rounds aren't simulated yet.
+- **Knockout odds rest on assumptions.** Penalties are a coin flip and extra time runs at a third of the normal
+  scoring rate (too few shoot-outs and extra times in the data to test either), and every draw outcome counts as equally
+  likely. The bracket rules are checked against the real 2024/25 and 2025/26 knockouts (`tests/test_bracket_rules.py`).
 - **Injuries are a manual adjustment.** Absences come from a hand-kept file
   ([format](data/availability_README.md)). The Predictor shows their effect separately, labelled as an
   adjustment; it isn't part of the tested model, because there is no injury history to test it on.

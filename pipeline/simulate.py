@@ -190,11 +190,17 @@ fixed_table = league_table.ranks(played, strict=True) if league_done else None
 ko = bracket.simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27", fixed_table=fixed_table)
 base_table = fixed_table or bracket.likely_table(clubs, rank)
 draws = ko.pop("draw_outcomes")
+# The most likely bracket: the knockouts again from the single most likely final table (the real one once the
+# league phase is over, when this is the same run), so each slot holds a definite club or the clubs a draw
+# decides between. The reach odds above keep the full uncertainty of the table.
+likely = ko if fixed_table else bracket.simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27",
+                                                          fixed_table=base_table)
 app["bracket"] = {
     "season": "2026/27", "sims": N_SIMS, "after": str(played.date.max()), "league_complete": league_done,
     "final_venue": bracket_rules.FINAL_VENUE["2026/27"], "et_share": bracket.ET_SHARE, "penalties": 0.5,
     "teams": sorted(({"team": c, **v} for c, v in ko["reach"].items()), key=lambda x: (-x["win"], -x["final"], -x["ko"])),
-    "slots": ko["slots"], "opponents": ko["opponents"],
+    "opponents": ko["opponents"],
+    "slots": likely["slots"],   # from the most likely final table (see above)
     # positions 1-24 for "Make your own bracket": the real table once the league phase ends, else the most likely one
     "table": [c for c, _ in sorted(base_table.items(), key=lambda x: x[1])][:24],
     # draw outcomes still possible (bracket.encode_draw); null = every outcome (no draw made yet)

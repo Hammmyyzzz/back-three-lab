@@ -34,7 +34,6 @@ Still in the HTML prototype (`app/index.html`), ready to port:
 
 Bigger features after that:
 
-- **Knockout simulation:** extend `simulate.py` to play out the bracket and give title odds
 - **Database:** move `data/` into DuckDB and query it with SQL in the pipeline
 
 ## Deploy
