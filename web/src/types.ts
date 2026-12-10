@@ -108,6 +108,8 @@ export interface BigGamesInfo {
   clubs: Record<Season, string[]>;              // each season's top clubs by end-of-season Elo (to date for 2026/27)
   peers: Record<PosGroup, number>;              // rated players per group with min_minutes+ big-game minutes
   matches: number; through: Record<Season, string>;
+  fetched: Partial<Record<Season, string>>;    // date each season's match reports were last downloaded
+  coverage: Record<Season, { reports: number; played: number }>;  // reports fetched vs matches played
 }
 export interface TeamOfSeasonPick { season: Season; uefa_name: string; fbref_name: string; club: string; uefa_position: string; source_url: string }
 export interface PlayerRatings {

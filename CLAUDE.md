@@ -24,7 +24,10 @@ is parsed only as a baseline for the "Who benefits" comparison.
   stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
 - `pipeline/fetch_fbref.py` advanced player stats via soccerdata (run locally; FBref blocks servers)
 - `pipeline/fetch_match_logs.py` per-match player stats from FBref match reports → `data/players_matches.csv`
-  (run locally after each matchday; ratings.py uses it for the Compare page's "vs top-8 Elo" line and checks it against season totals)
+  and the fetch date per season → `data/players_matches_fetched.json` (shown on Compare). ratings.py uses it for the
+  "vs top-8 Elo" lines and checks it against season totals. FBref requests wait 7 s+ (`MIN_SECONDS` in fetch_fbref.py); keep it so
+- `update_local.ps1` the post-matchday refresh in one command (the FBref part GitHub cannot do): pull, re-fetch 2026/27 FBref
+  season totals and match reports, update_live.py (results + pipeline + copies), build, commit, push
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)
 - `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`
 - `.github/workflows/deploy.yml` builds data + site and publishes to GitHub Pages
@@ -34,8 +37,10 @@ is parsed only as a baseline for the "Who benefits" comparison.
 ## Commands (Windows)
 - Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy soccerdata`
 - Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, readme_results in that order, then copy `data/app_data.json` to `app/` and `web/public/`
-- After each matchday: `.\.venv\Scripts\python.exe pipeline/update_live.py` (`--dry-run` to only check);
-  the scheduled workflow does this automatically. If it reports a conflict, fix the CSV by hand from UEFA.com
+- After each matchday: results, the whole pipeline (ratings included) and the deploy run automatically in the
+  scheduled workflow (`update_live.py`; `--dry-run` to only check, `--pipeline-only` to rebuild without fetching).
+  If it reports a conflict, fix the CSV by hand from UEFA.com. FBref is the one manual step: run `.\update_local.ps1`
+  (about 15 min a matchday; `-SkipResults`, `-NoPush`)
 - Web app: `cd web`, `npm install`, `npm run dev` (http://localhost:5173), `npm run build`
 
 ## Rules

@@ -183,7 +183,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--dry-run", action="store_true", help="fetch and check only; write nothing")
     ap.add_argument("--no-pipeline", action="store_true", help="update the CSV but skip the rebuild")
+    ap.add_argument("--pipeline-only", action="store_true",
+                    help="skip football-data.org; only rerun the pipeline and copy app_data.json")
     args = ap.parse_args()
+    if args.pipeline_only:
+        run_pipeline()
+        return
 
     matches = fetch_matches(api_key())
     rows, newline = read_csv()

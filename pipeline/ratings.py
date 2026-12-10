@@ -212,6 +212,7 @@ for t in app["teams"]:
     ranked.setdefault(t["season"], []).append((t["elo_end"], t["team"]))
 top = {s: [n for _, n in sorted(v, reverse=True)[:TOP_N]] for s, v in sorted(ranked.items())}
 pm_file = DATA / "players_matches.csv"
+fetched_file = DATA / "players_matches_fetched.json"
 big_rows = None
 if pm_file.exists():
     pm = pd.read_csv(pm_file)
@@ -323,6 +324,11 @@ app["player_ratings"] = {
         "peers": {g: sum(p in big_ok for p in pop[g]) for g in GROUPS},
         "matches": int(pm.game_id.nunique()),
         "through": {s: str(d) for s, d in pm.groupby("season").date.max().items()},
+        # When each season's reports were downloaded, and how many of its played matches they cover,
+        # so the page can say when the season in progress is behind the results.
+        "fetched": json.loads(fetched_file.read_text(encoding="utf-8")) if fetched_file.exists() else {},
+        "coverage": {s: {"reports": int(pm[pm.season == s].game_id.nunique()), "played": int((m.season == s).sum())}
+                     for s in sorted(m.season.unique())},
     },
     "players": players,
 }

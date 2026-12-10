@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { PlayerRatings, PosGroup, RatedPlayer } from "../types";
-import { clubName, ordinal, playerHref } from "../data";
+import type { PlayerRatings, PosGroup, RatedPlayer, Season } from "../types";
+import { clubName, fmtDate, ordinal, playerHref } from "../data";
 import { GROUP_ONE, GROUP_PLURAL, compareHref, fmtStat, groupsOf, population } from "./ratingUtil";
 
 /** Pick one player by typing: the list offers every rated player; only an exact name is taken. */
@@ -45,6 +45,23 @@ function Side({ p, group, setGroup, tone, data }: {
   );
 }
 
+/** When the match reports behind the top-8 lines were fetched, and whether the season in progress has
+ *  results they do not include yet: those lines go stale between local refreshes. */
+function Freshness({ data, topN }: { data: PlayerRatings; topN: number }) {
+  const bg = data.big_games;
+  if (bg == null) return <p className="freshness behind">Top-{topN} lines: no FBref match reports fetched yet.</p>;
+  const live = (Object.keys(bg.coverage) as Season[]).sort().at(-1)!;
+  const c = bg.coverage[live], when = bg.fetched[live];
+  const missing = c.played - c.reports;
+  return (
+    <p className={`freshness${missing > 0 ? " behind" : ""}`}>
+      Top-{topN} lines use FBref match reports{when ? <> fetched <b>{fmtDate(when)}</b></> : null}:
+      {" "}{c.reports} of {c.played} played {live} matches
+      {missing > 0 ? `, so the ${missing} latest ${missing === 1 ? "match is" : "matches are"} not in them yet` : ", all of them"}.
+    </p>
+  );
+}
+
 export function Compare({ data, args }: { data: PlayerRatings; args: string[] }) {
   const byName = new Map(data.players.map((p) => [p.player, p]));
   const names = [...byName.keys()].sort((x, y) => x.localeCompare(y));
@@ -86,6 +103,8 @@ export function Compare({ data, args }: { data: PlayerRatings; args: string[] })
         <Side p={A} group={ga} setGroup={setGa} tone="a" data={data} />
         <Side p={B} group={gb} setGroup={setGb} tone="b" data={data} />
       </div>
+
+      <Freshness data={data} topN={topN} />
 
       <div className="cmp-rows" role="table" aria-label={`${a} and ${b}, per 90 minutes and percentile`}>
         {keys.map((k) => {

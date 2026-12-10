@@ -10,17 +10,25 @@ rerun only fetches matches it does not have yet (new 2026/27 matchdays).
 Writes data/players_matches.csv: one row per player per match, from the match
 report's summary table (goals, shots, tackles won, interceptions, fouls, crosses...)
 plus, for goalkeepers, the keepers table (shots on target faced, goals against,
-saves). Only what FBref prints; nothing is derived here.
+saves). Only what FBref prints; nothing is derived here. The date of each season's
+fetch goes to data/players_matches_fetched.json, shown on the Compare page.
+
+Requests are kept slow (fetch_fbref.MIN_SECONDS plus jitter, about one page every
+10-60 s with Chrome's load time): a matchday of 18 matches takes about 15 minutes.
+The schedule is downloaded once per run; finished match pages always come from cache.
 """
+import json
 import sys
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
 
 from adv_from_cache import LEAGUE, SEASONS
-from fetch_fbref import ensure_league_config
+from fetch_fbref import ensure_league_config, polite
 
 OUT = Path(__file__).resolve().parent.parent / "data" / "players_matches.csv"
+FETCHED = OUT.with_name("players_matches_fetched.json")   # season -> date its reports were last fetched
 
 SUMMARY = {  # FBref column (last header level) -> our name
     "Pos": "position", "min": "minutes", "Gls": "goals", "Ast": "assists", "PK": "penalties",
@@ -45,12 +53,12 @@ def main(codes: list[str]) -> None:
 
     frames = []
     for code in codes:
-        fb = sd.FBref(leagues=LEAGUE, seasons=[code])
-        sched = fb.read_schedule().reset_index()
+        fb = polite(sd.FBref(leagues=LEAGUE, seasons=[code]))
+        sched = fb.read_schedule().reset_index()   # a season in progress is re-downloaded here, once
         played = sched[sched["match_report"].notna() & sched["score"].notna()]
         print(f"{SEASONS[code]}: {len(played)} played matches", flush=True)
-        summ = flat(fb.read_player_match_stats(stat_type="summary"), SUMMARY)
-        keep = flat(fb.read_player_match_stats(stat_type="keepers"), KEEPERS)
+        summ = flat(fb.read_player_match_stats(stat_type="summary", force_cache=True), SUMMARY)
+        keep = flat(fb.read_player_match_stats(stat_type="keepers", force_cache=True), KEEPERS)
         df = summ.merge(keep.drop(columns=["game"]), on=["season", "game_id", "team", "player"], how="left")
         df = df.merge(played[["game_id", "date", "home_team", "away_team"]], on="game_id", how="left")
         df["season"] = SEASONS[code]
@@ -64,6 +72,9 @@ def main(codes: list[str]) -> None:
     out["date"] = pd.to_datetime(out["date"]).dt.date
     out = out.sort_values(["season", "date", "game_id", "team", "player"])
     out.to_csv(OUT, index=False)
+    fetched = json.loads(FETCHED.read_text(encoding="utf-8")) if FETCHED.exists() else {}
+    fetched.update({SEASONS[c]: date.today().isoformat() for c in codes})
+    FETCHED.write_text(json.dumps(dict(sorted(fetched.items())), indent=2) + chr(10), encoding="utf-8")
     print(f"Wrote {OUT.name}: {len(out)} rows, {out['game_id'].nunique()} matches")
 
 
