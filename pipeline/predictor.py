@@ -251,6 +251,36 @@ for nm, f, a, h in [("chosen", feats, alpha, hl), ("elo_only", ("elo",), results
     hold_report[nm] = evaluate(m[hold], lh, la, rho if nm == "chosen" else 0.0)
     print("holdout", nm, {k: round(v, 4) for k, v in hold_report[nm].items()})
 
+# ---------- Pre-match forecast for every played match (Matches page, upsets) ----------
+# The chosen model, fitted only on matches before each match day, as it would have been at kick-off.
+# A forecast in the prediction log (logged before the match) is used as it was published instead.
+# The first matchday of 2024/25 has no earlier new-format match to fit on, so it gets none.
+pre_h, pre_a = np.full(len(m), np.nan), np.full(len(m), np.nan)
+for d in sorted(m.date.unique()):
+    train, test = m[m.date < d], m[m.date == d]
+    if len(train):
+        pre_h[test.index], pre_a[test.index], _, _ = fit_predict(train, test, feats, alpha, hl)
+log_path = DATA / "predictions_log.csv"
+logged = {}
+if log_path.exists():
+    for r in pd.read_csv(log_path).itertuples():
+        logged.setdefault((r.date, r.home, r.away), (r.p_home, r.p_draw, r.p_away))
+prematch = []
+for r, a, b in zip(m.itertuples(), pre_h, pre_a):
+    key = (r.date, r.home, r.away)
+    if key in logged:
+        p, src = logged[key], "log"
+    elif np.isnan(a):
+        continue
+    else:
+        g = score_grid(a, b, rho)
+        p, src = (np.tril(g, -1).sum(), np.trace(g), np.triu(g, 1).sum()), "walk-forward"
+    prematch.append({"date": r.date, "home": r.home, "away": r.away,
+                     "p_home": round(float(p[0]), 3), "p_draw": round(float(p[1]), 3), "p_away": round(float(p[2]), 3),
+                     "source": src})
+print(f"Pre-match forecasts: {len(prematch)} of {len(m)} played matches "
+      f"({sum(x['source'] == 'log' for x in prematch)} from the prediction log)")
+
 # ---------- Final fit on every match, for the app ----------
 lh_f, la_f, model, cols = fit_predict(m, m.iloc[:1], feats, alpha, hl)
 coef = dict(zip(cols, model.coef_))
@@ -280,6 +310,7 @@ out = {
     # The Elo-gap-only model (the previous app model), refitted on every match: the baseline the
     # Track record page scores the chosen model against. Same Poisson maths, no Dixon-Coles step.
     "elo_only": elo_only,
+    "prematch": prematch,
     "report": {"candidates": results, "tune_with_dc": tune_dc, "holdout": hold_report,
                "tune_matches": int(tune.sum()), "holdout_matches": int(hold.sum())},
 }

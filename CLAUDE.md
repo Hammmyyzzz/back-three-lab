@@ -12,7 +12,10 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/analyze.py` → `data/app_data.json` (team tables, Elo, regressions, all-seasons, format effect)
   and `players.coverage` (how far each player source runs in 2026/27). When `players_2026-27.csv` is refreshed,
   update `LEADERBOARD_THROUGH` in analyze.py to the matchday the leaderboards cover; FBref's is worked out from minutes
-- `pipeline/predictor.py` → `data/predictor.json` (goals model chosen by walk-forward testing)
+- `pipeline/predictor.py` → `data/predictor.json` (goals model chosen by walk-forward testing) and `prematch`: every played
+  match's pre-kick-off home/draw/away chances (the chosen model fitted only on earlier matches, or the logged forecast)
+- `pipeline/upsets.py` the upset rule: the winner had under 20% (1 in 5) before kick-off, home or away; draws and
+  shoot-outs never count. simulate.py adds `pre` and `upset` to each match; `tests/test_upsets.py`
 - `pipeline/simulate.py` → adds simulations, 2026/27 live odds, fixture forecasts and the predictor to `app_data.json`
 - `pipeline/availability.py` → adds `availability` (absences from `data/availability_2026-27.csv`, filled by hand,
   format in `data/availability_README.md`) to `app_data.json`. An adjustment shown in the Predictor, not part of the tested model

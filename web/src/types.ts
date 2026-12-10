@@ -18,8 +18,11 @@ export interface Match {
   ag: number;
   ht: string;              // half-time score, "" after extra time
   decided: string;         // "FT", "AET" or "PEN 4-3"
-  p_home_win: number;      // logistic model, pre-match
-  upset: boolean;
+  p_home_win: number;      // logistic model on the Elo gap (Methods' calibration curve)
+  /** The goals model's forecast before kick-off (predictor.py `prematch`): fitted only on earlier matches,
+   *  or the prediction log's when the match was logged. null for the first matchday of 2024/25. */
+  pre: { p_home: number; p_draw: number; p_away: number; source: "walk-forward" | "log" } | null;
+  upset: boolean;          // the winner had under 20% (1 in 5) before kick-off (pipeline/upsets.py); never a draw
   highlights: string;
 }
 

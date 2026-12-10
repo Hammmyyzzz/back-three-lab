@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from upsets import is_upset
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 N_SIMS = 10_000
@@ -199,6 +201,15 @@ app["simulation"]["2026/27|live"] = {"season": "2026/27", "mode": "live", "sims"
                                      "after": str(played.date.max()), "remaining": int(len(fixtures))}
 app["upcoming"] = upcoming
 app["predictor"] = {k: PR[k] for k in ("model", "features", "alpha", "half_life_days", "rho", "intercept", "coef", "teams", "h2h", "report")}
+
+# Each played match gets the model's pre-match forecast and the upset flag that follows from it (upsets.py).
+pre = {(x["date"], x["home"], x["away"]): x for x in PR["prematch"]}
+for mt in app["matches"]:
+    x = pre.get((mt["date"], mt["home"], mt["away"]))
+    mt["pre"] = {k: x[k] for k in ("p_home", "p_draw", "p_away", "source")} if x else None
+    mt["upset"] = is_upset(mt["hg"], mt["ag"], x and x["p_home"], x and x["p_away"])
+print("Upsets:", sum(mt["upset"] for mt in app["matches"]), "of", len(app["matches"]), "matches;",
+      sum(mt["pre"] is None for mt in app["matches"]), "without a pre-match forecast")
 (DATA / "app_data.json").write_text(json.dumps(app, ensure_ascii=False), encoding="utf-8")
 print("live:", [(t["team"], t["pts_now"], t["p_top8"]) for t in live[:8]])
 print("next:", upcoming[2])
