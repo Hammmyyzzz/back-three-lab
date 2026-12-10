@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import type { PlayerRatings, PosGroup, RatedPlayer, Season } from "../types";
+import type { PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
 import { clubName, fmtDate, ordinal, playerHref } from "../data";
-import { GROUP_ONE, GROUP_PLURAL, compareHref, fmtStat, groupsOf, population } from "./ratingUtil";
+import { GROUP_ONE, GROUP_PLURAL, compareHref, fmtRange, fmtStat, groupsOf, population, verdict } from "./ratingUtil";
 
 /** Pick one player by typing: the list offers every rated player; only an exact name is taken. */
 function Picker({ label, value, names, onPick }: { label: string; value: string; names: string[]; onPick: (n: string) => void }) {
@@ -35,7 +35,8 @@ function Side({ p, group, setGroup, tone, data }: {
         ))}
       </div>
       <p className="cmp-rating"><b>{r?.rating == null ? "–" : Math.round(r.rating)}</b>
-        <span>statistical rating among {population(data, group).length} {GROUP_PLURAL[group]}, 0 to 100</span></p>
+        <span>statistical rating among {population(data, group).length} {GROUP_PLURAL[group]}, 0 to 100</span>
+        {p.ci?.rating[group] && <span className="ci-text">90% range {Math.round(p.ci.rating[group]![0])}–{Math.round(p.ci.rating[group]![1])}, from {p.ci.matches} matches</span>}</p>
       <dl className="cmp-mins">
         <div><dt>All matches</dt><dd>{p.minutes.toLocaleString()} min</dd></div>
         <div><dt>Vs top-{data.big_games?.top_n ?? 8} Elo</dt>
@@ -79,10 +80,13 @@ export function Compare({ data, args }: { data: PlayerRatings; args: string[] })
   const keys = [...new Set([...data.features[ga], ...data.features[gb]])];
   const ra = A.groups[ga]?.rating, rb = B.groups[gb]?.rating;
   const same = ga === gb;
+  const mins = (x: number, y: number) => `${x.toLocaleString()} v ${y.toLocaleString()} min`;
+  const rv = verdict({ name: a, range: A.ci?.rating[ga] }, { name: b, range: B.ci?.rating[gb] }, false,
+    `${A.ci?.matches ?? "–"} v ${B.ci?.matches ?? "–"} matches`);
+  const scores = ra != null && rb != null ? `${Math.round(ra)} v ${Math.round(rb)}` : "";
   const title = ra != null && rb != null && same
-    ? (Math.round(ra) === Math.round(rb)
-      ? `${a} and ${b} both rate ${Math.round(ra)} as ${GROUP_PLURAL[ga]}`
-      : `${ra > rb ? a : b} rates higher as ${GROUP_PLURAL[ga]}: ${Math.round(Math.max(ra, rb))} to ${Math.round(Math.min(ra, rb))}`)
+    ? (rv.edge ? `Clear edge to ${rv.edge === "a" ? a : b} as ${GROUP_PLURAL[ga]}: ${scores}`
+      : `${a} v ${b} as ${GROUP_PLURAL[ga]}: too close to call (${scores})`)
     : `${a} and ${b}, per 90 minutes`;
 
   return (
@@ -92,7 +96,8 @@ export function Compare({ data, args }: { data: PlayerRatings; args: string[] })
       <p className="lede">
         Per-90 figures from FBref across every new-format season, each set against players of the same position with
         {" "}{data.min_minutes}+ minutes. The bar is the percentile: 90 means better than 90% of that group. Each stat shows all
-        matches and, below, only matches against the {topN} strongest clubs by Elo: how a player does in big games.
+        matches and, below, only matches against the {topN} strongest clubs by Elo: how a player does in big games. The thin
+        line on each bar is its 90% range from resampling the player's matches; a clear edge needs ranges that do not overlap.
       </p>
       <div className="controls">
         <Picker label="First player" value={a} names={names} onPick={setA} />
@@ -109,11 +114,15 @@ export function Compare({ data, args }: { data: PlayerRatings; args: string[] })
       <div className="cmp-rows" role="table" aria-label={`${a} and ${b}, per 90 minutes and percentile`}>
         {keys.map((k) => {
           const s = data.stats[k];
-          const line = (tag: string, v: number | null | undefined, pc: number | null | undefined, inGroup: boolean, why?: string) => (
-            <div className="cmp-line">
+          const line = (tag: string, v: number | null | undefined, pc: number | null | undefined, inGroup: boolean,
+            ci: Range | undefined, ci90: Range | undefined, tone: "a" | "b", why?: string) => (
+            <div className="cmp-line" title={ci90 ? `90% range ${fmtRange(k, ci90)} per ${k === "save_pct" ? "shot on target" : "90"}` : undefined}>
               <span className="k">{tag}</span>
               <span className="v">{fmtStat(k, v ?? null)}</span>
-              <span className="track">{inGroup && pc != null && <i style={{ width: `${pc}%` }} />}</span>
+              <span className="track">
+                {inGroup && pc != null && <i style={{ width: `${pc}%` }} />}
+                {inGroup && pc != null && ci && <s className="ci" style={{ [tone === "a" ? "right" : "left"]: `${ci[0]}%`, width: `${Math.max(ci[1] - ci[0], 0.6)}%` }} />}
+              </span>
               <span className="p">{!inGroup ? "not in this role" : pc == null ? (why ?? "–") : ordinal(Math.round(pc))}</span>
             </div>
           );
@@ -123,16 +132,26 @@ export function Compare({ data, args }: { data: PlayerRatings; args: string[] })
             const short = big != null && big.minutes < minBig;
             return (
               <div className={`cmp-side ${tone}`} role="cell">
-                {line("All", p.per90[k], p.groups[g]?.pct[k], inGroup)}
-                {line(`Top ${topN}`, big?.per90[k], big?.pct[g]?.[k], inGroup, big?.minutes === 0 ? `no top-${topN} matches` : short ? `under ${minBig} min` : undefined)}
+                {line("All", p.per90[k], p.groups[g]?.pct[k], inGroup, p.ci?.pct[g]?.[k], p.ci?.per90[k], tone)}
+                {line(`Top ${topN}`, big?.per90[k], big?.pct[g]?.[k], inGroup, big?.ci?.pct[g]?.[k], big?.ci?.per90[k], tone,
+                  big?.minutes === 0 ? `no top-${topN} matches` : short ? `under ${minBig} min` : undefined)}
               </div>
             );
           };
+          const vAll = verdict({ name: a, range: A.ci?.per90[k] }, { name: b, range: B.ci?.per90[k] }, s.lower_is_better, mins(A.minutes, B.minutes));
+          const vBig = A.big?.minutes === 0 || B.big?.minutes === 0
+            ? { text: `No top-${topN} matches for ${[A, B].filter((p) => p.big?.minutes === 0).map((p) => p.player).join(" or ")}`, edge: null }
+            : verdict({ name: a, range: A.big?.ci?.per90[k] }, { name: b, range: B.big?.ci?.per90[k] }, s.lower_is_better,
+                mins(A.big?.minutes ?? 0, B.big?.minutes ?? 0));
           return (
             <div className="cmp-row" role="row" key={k}>
               {cell(A, ga, "a")}
               <div className="cmp-label" role="rowheader">{s.label}<small>{k === "save_pct" ? "per shot on target" : "per 90"}{s.lower_is_better ? ", lower is better" : ""}</small></div>
               {cell(B, gb, "b")}
+              <p className="cmp-verdict" role="cell">
+                <span>All: <b className={vAll.edge ?? ""}>{vAll.text}</b></span>
+                <span>Top {topN}: <b className={vBig.edge ?? ""}>{vBig.text}</b></span>
+              </p>
             </div>
           );
         })}

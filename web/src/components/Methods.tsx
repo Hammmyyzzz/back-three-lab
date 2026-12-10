@@ -39,7 +39,7 @@ export function Methods({ data }: { data: AppData }) {
       </p>
       <ul className="toc">
         {[["elo", "Elo ratings"], ["poisson", "The goals model"], ["dc", "Dixon-Coles"], ["walk", "Walk-forward testing"],
-          ["results", "Test results"], ["mc", "Monte Carlo"], ["rating", "Statistical player rating"], ["limits", "Limitations"]].map(([id, t]) => (
+          ["results", "Test results"], ["mc", "Monte Carlo"], ["rating", "Statistical player rating"], ["ranges", "Confidence ranges"], ["limits", "Limitations"]].map(([id, t]) => (
           <li key={id}><a href={`#methods`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView(); }}>{t}</a></li>
         ))}
       </ul>
@@ -215,6 +215,34 @@ export function Methods({ data }: { data: AppData }) {
       <p className="caption">Weights in bold are the ones used. Trained weights apply to percentiles on a 0-to-1 scale; a negative weight means that, with the other stats held level, more of it went with fewer UEFA picks. With so few picks some of these signs are likely to be noise.</p>
 
       <div className="prose">
+        <h3 id="ranges">Confidence ranges</h3>
+        <p>
+          A per-90 figure from 30 matches could easily have come out a bit higher or lower: a couple of goals either way
+          changes it a lot. To show how much, every comparison carries a <b>90% range</b>, worked out by resampling.
+        </p>
+        <p>
+          <b>How.</b> Take the matches a player actually played, say 31. Draw 31 of them at random, allowing the same match to be
+          drawn twice and others not at all, and work out his per-90 from that pretend set of matches. Do it
+          {" "}{(PR.bootstrap?.resamples ?? 2000).toLocaleString()} times. Leaving out the lowest 5% and highest 5% of the results
+          gives the range: the per-90 figures a season like his could plausibly have produced. A player with many matches, or a
+          very steady output, gets a narrow range; a few matches or a couple of big nights give a wide one. The random draws
+          use a fixed seed, so the ranges are the same every time the data is rebuilt.
+        </p>
+        <p>
+          <b>Where.</b> On the <a href="#compare">Compare</a> page every per-90 bar carries its range (a thin line with end marks),
+          drawn as percentiles of the same position group, for all matches and for matches against the top-8 Elo clubs, each
+          resampled from those matches only. The statistical rating gets a range too: the whole rating, opponent adjustment and
+          weights included, is redone for every resample. On the <a href="#predictor">Predictor</a>, each club's goals scored
+          and conceded per match since {data.team_ranges.seasons[0]} are resampled the same way, by match.
+        </p>
+        <p>
+          <b>The verdict.</b> &ldquo;Clear edge to X&rdquo; means the two 90% ranges do not overlap at all; anything else is
+          &ldquo;Too close to call&rdquo;, with the minutes or matches behind it. That is a cautious rule: two ranges can overlap a
+          little while one player is still probably better, so &ldquo;too close to call&rdquo; means the data cannot separate
+          them with confidence, not that they are equal. Ranges come only from the match reports already downloaded; a stat FBref
+          does not record still has no figure and no range.
+        </p>
+
         <h3 id="limits">Limitations</h3>
         <ul>
           <li><b>League phase only, so far.</b> The live simulation stops at the end of the league phase; the play-offs and knockout rounds are not simulated yet.</li>

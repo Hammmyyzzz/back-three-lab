@@ -294,7 +294,110 @@ def big_for(name: str):
             "pct": pct}
 
 
-for name, r in tot.iterrows():
+# ---------- 6. confidence: every per-90 bootstrapped by match ----------
+# Resample a player's own matches with replacement (as many as he played), recompute each per-90
+# from the resampled totals, 2,000 times with a fixed seed; the 5th-95th percentiles are the 90%
+# range. Percentile ranges place those per-90 bounds against the same position's point figures;
+# the rating range redoes the whole weighted rating for each resample. Needs the match reports.
+BOOT_N, BOOT_SEED, BOOT_CI = 2000, 20261210, (5, 95)
+CNT = [k for k in STATS if k not in RATE] + ["saves", "shots_on_target_against"]
+
+
+def pct_sorted(values: np.ndarray, pop_sorted: np.ndarray, direction: int) -> np.ndarray:
+    """pct_against for an array, against a population already multiplied by direction and sorted."""
+    v = values * direction
+    out = 100 * (np.searchsorted(pop_sorted, v, "left") + np.searchsorted(pop_sorted, v, "right")) / 2 / len(pop_sorted)
+    return np.where(np.isnan(values), np.nan, out)
+
+
+def sorted_pop(series: pd.Series, direction: int) -> np.ndarray:
+    return np.sort(series.dropna().to_numpy() * direction)
+
+
+def rng_range(x: np.ndarray):
+    x = x[~np.isnan(x)]
+    if len(x) < BOOT_N * 0.9:     # too many resamples without a figure (e.g. no shots on target faced)
+        return None
+    lo, hi = np.percentile(x, BOOT_CI)
+    return [round(float(lo), 3), round(float(hi), 3)]
+
+
+boot_rng = np.random.default_rng(BOOT_SEED)
+pop_raw = {(g, k): sorted_pop(raw.loc[pop[g], k], STATS[k][1]) for g in GROUPS for k in STATS}
+pop_rated = {(g, k): sorted_pop(rated.loc[pop[g], k], STATS[k][1]) for g in GROUPS for k in FEATURES[g]}
+pop_score = {g: np.sort(score_pop[g].dropna().to_numpy()) for g in GROUPS}
+if big_rows is not None:
+    pm_played = pm[pm.minutes > 0].copy()
+    pm_played["factor"] = [math.exp(elo_coef * (club_opp[(s, c)] - mean_opp) / 100) for s, c in zip(pm_played.season, pm_played.team)]
+    by_player = dict(tuple(pm_played.groupby("player")))
+    by_player_big = dict(tuple(pm_played[pm_played.big].groupby("player")))
+
+
+def boot(rows: pd.DataFrame, groups_of: list[str], present: pd.Series, peers=None, rating=True):
+    """90% ranges for one player's per-90s (and percentiles, rating) from his match rows."""
+    M = len(rows)
+    W = boot_rng.multinomial(M, np.full(M, 1 / M), size=BOOT_N).astype(float)   # B x M match weights
+    mins = W @ rows.minutes.to_numpy(float)
+    C = rows[CNT].to_numpy(float)
+    C = np.nan_to_num(C)
+    tot_b = W @ C
+    with np.errstate(divide="ignore", invalid="ignore"):
+        p90 = tot_b / mins[:, None] * 90
+        sp = np.where(tot_b[:, CNT.index("shots_on_target_against")] > 0,
+                      100 * tot_b[:, CNT.index("saves")] / tot_b[:, CNT.index("shots_on_target_against")], np.nan)
+    sample = {k: (sp if k == "save_pct" else p90[:, CNT.index(k)]) for k in STATS}
+    sample = {k: (v if present.get(k, False) else np.full(BOOT_N, np.nan)) for k, v in sample.items()}
+    out = {"matches": int(M), "per90": {k: rng_range(v) for k, v in sample.items()}, "pct": {}, "rating": {}}
+    for g in groups_of:
+        out["pct"][g] = {}
+        for k in FEATURES[g]:
+            r = out["per90"][k]
+            ref = peers[(g, k)] if peers is not None else pop_raw[(g, k)]
+            if r is None or not len(ref):
+                out["pct"][g][k] = None
+                continue
+            a, b = pct_sorted(np.array(r), ref, STATS[k][1])
+            out["pct"][g][k] = [round(float(min(a, b)), 1), round(float(max(a, b)), 1)]
+        if rating:
+            f = rows.factor.to_numpy(float)
+            P = []
+            for k in FEATURES[g]:
+                _, direction, adj = STATS[k]
+                if k == "save_pct":
+                    v = sample[k]
+                elif adj:
+                    col = C[:, CNT.index(k)] * (f if direction > 0 else 1 / f)
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        v = (W @ col) / mins * 90
+                    v = v if present.get(k, False) else np.full(BOOT_N, np.nan)
+                else:
+                    v = sample[k]
+                P.append(pct_sorted(v, pop_rated[(g, k)], direction))
+            P = np.vstack(P).T
+            w = np.array([weights[g]["used"][k] for k in FEATURES[g]])
+            score = (P / 100) @ w
+            out["rating"][g] = rng_range(pct_sorted(score, pop_score[g], 1))
+    return out
+
+
+def ci_for(name: str, r) -> tuple:
+    if big_rows is None:
+        return None, None
+    gs = list(dict.fromkeys([r.main] + ([r.alt] if r.alt in GROUPS and r.alt != r.main else [])))
+    rows = by_player[name]
+    assert abs(rows.minutes.sum() - r.minutes) < 1, f"{name}: match reports and season totals disagree on minutes"
+    present = raw.loc[name].notna()
+    ci = boot(rows, gs, present)
+    big_ci = None
+    if name in by_player_big:
+        peers = {(g, k): sorted_pop(big_raw.loc[[p for p in pop[g] if p in big_ok], k], STATS[k][1])
+                 for g in gs for k in FEATURES[g]} if name in big_ok else None
+        b = boot(by_player_big[name], gs if peers else [], big_raw.loc[name].notna(), peers, rating=False)
+        big_ci = {"matches": b["matches"], "per90": b["per90"], "pct": b["pct"]}
+    return ci, big_ci
+
+
+for name, r in tot.sort_index().iterrows():
     groups = {}
     for g in dict.fromkeys([r.main] + ([r.alt] if r.alt in GROUPS and r.alt != r.main else [])):
         pr = {k: pct_against(pd.Series([raw.at[name, k]]), raw.loc[pop[g], k], STATS[k][1])[0] for k in FEATURES[g]}
@@ -304,13 +407,18 @@ for name, r in tot.iterrows():
             s = sum(weights[g]["used"][k] * pa[k] / 100 for k in FEATURES[g])
             rating = round(float(pct_against(pd.Series([s]), score_pop[g], 1)[0]), 1)
         groups[g] = {"pct": {k: None if math.isnan(v) else round(float(v), 1) for k, v in pr.items()}, "rating": rating}
+    ci, big_ci = ci_for(name, r)
+    big = big_for(name)
+    if big is not None:
+        big["ci"] = big_ci
     players.append({
         "player": name, "clubs": r.clubs, "seasons": r.seasons, "minutes": int(r.minutes),
         "main": r.main, "alt": r.alt if r.alt in GROUPS and r.alt != r.main else None,
         "opp_elo": round(float(r.opp_elo)),
         "per90": {k: None if pd.isna(raw.at[name, k]) else round(float(raw.at[name, k]), 3) for k in STATS},
         "groups": groups,
-        "big": big_for(name),
+        "ci": ci,
+        "big": big,
     })
 
 app["player_ratings"] = {
@@ -319,6 +427,8 @@ app["player_ratings"] = {
     "features": FEATURES, "weights": weights,
     "opponent": {"elo_coef": round(elo_coef, 4), "mean_opp_elo": round(mean_opp)},
     "team_of_season": tots.to_dict(orient="records"),
+    "bootstrap": None if big_rows is None else {"resamples": BOOT_N, "seed": BOOT_SEED, "interval": 90,
+                                                 "unit": "match", "percentiles": list(BOOT_CI)},
     "big_games": None if big_rows is None else {
         "top_n": TOP_N, "min_minutes": MIN_BIG, "clubs": top,
         "peers": {g: sum(p in big_ok for p in pop[g]) for g in GROUPS},

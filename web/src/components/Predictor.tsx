@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Availability, AvailabilityPlayer, Match, Predictor as Model } from "../types";
+import type { Availability, AvailabilityPlayer, Match, Predictor as Model, TeamRanges } from "../types";
+import { verdict } from "./ratingUtil";
 import { fromGoals, pct, predict, teamHref, type Prediction } from "../data";
 
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -156,7 +157,55 @@ function Detail({ p, home, away, model, matches }: { p: Prediction; home: string
   );
 }
 
-export function Predictor({ model, availability, matches }: { model: Model; availability: Availability; matches: Match[] }) {
+/**
+ * The two clubs' goals scored and conceded per match since 2024/25, each with its 90% range from
+ * resampling the club's matches, and a plain verdict: a clear edge only when the ranges do not overlap.
+ */
+function TeamCompare({ home, away, ranges }: { home: string; away: string; ranges: TeamRanges }) {
+  const H = ranges.teams[home], A = ranges.teams[away];
+  if (!H || !A) return null;
+  const rows = [
+    { key: "gf" as const, label: "Goals scored per match", lowerIsBetter: false },
+    { key: "ga" as const, label: "Goals conceded per match", lowerIsBetter: true },
+  ];
+  const top = Math.max(H.gf.range[1], A.gf.range[1], H.ga.range[1], A.ga.range[1]);
+  const scale = Math.ceil(top * 2) / 2 || 1;
+  const w = (v: number) => `${(100 * v) / scale}%`;
+  const behind = `${H.matches} v ${A.matches} matches`;
+  return (
+    <div className="team-compare">
+      <h3>Goals per match since {ranges.seasons[0]}</h3>
+      {rows.map((r) => {
+        const v = verdict({ name: home, range: H[r.key].range }, { name: away, range: A[r.key].range }, r.lowerIsBetter, behind);
+        return (
+          <div key={r.key} className="tc-stat">
+            <p className="tc-label">{r.label}{r.lowerIsBetter ? <span className="muted">, lower is better</span> : null}</p>
+            {[{ team: home, t: H, tone: "a" }, { team: away, t: A, tone: "b" }].map(({ team, t, tone }) => (
+              <div key={team} className={`tc-line ${tone}`}
+                title={`${team}: ${t[r.key].value.toFixed(2)} a match, 90% range ${t[r.key].range[0].toFixed(2)}–${t[r.key].range[1].toFixed(2)}`}>
+                <span className="tc-team">{team}</span>
+                <span className="tc-v">{t[r.key].value.toFixed(2)}</span>
+                <span className="track">
+                  <i style={{ width: w(t[r.key].value) }} />
+                  <s className="ci" style={{ left: w(t[r.key].range[0]), width: w(Math.max(t[r.key].range[1] - t[r.key].range[0], 0.01)) }} />
+                </span>
+                <span className="tc-r">{t[r.key].range[0].toFixed(2)}–{t[r.key].range[1].toFixed(2)}</span>
+              </div>
+            ))}
+            <p className="tc-verdict"><b className={v.edge ?? ""}>{v.text}</b></p>
+          </div>
+        );
+      })}
+      <p className="caption">
+        Bars: goals a match in every new-format Champions League match. The thin line is the 90% range: each club's matches were
+        resampled {ranges.resamples.toLocaleString()} times, so a club with fewer matches has a wider range. Context only; the
+        chances above come from the tested model.
+      </p>
+    </div>
+  );
+}
+
+export function Predictor({ model, availability, matches, ranges }: { model: Model; availability: Availability; matches: Match[]; ranges: TeamRanges }) {
   const clubs = useMemo(() => Object.keys(model.teams).sort((a, b) => model.teams[b].elo - model.teams[a].elo), [model]);
   const [home, setHome] = useState("Arsenal");
   const [away, setAway] = useState("Real Madrid");
@@ -213,6 +262,7 @@ export function Predictor({ model, availability, matches }: { model: Model; avai
         Expected goals {p.xgHome.toFixed(2)} – {p.xgAway.toFixed(2)}. Most likely: {top.map((t) => `${t.score} (${pct(t.v)})`).join(", ")}.
       </p>
       {home !== away && <Detail p={p} home={home} away={away} model={model} matches={matches} />}
+      {home !== away && <TeamCompare home={home} away={away} ranges={ranges} />}
 
       {adj && (
         <aside className="availability" aria-label="Availability adjustment">

@@ -101,8 +101,23 @@ export interface RatedPlayer {
   // Against each season's top-8 Elo clubs, from FBref match reports; null when those were not fetched.
   // pct only for groups where he has big_games.min_minutes+ such minutes.
   big: BigGames | null;
+  ci: PlayerCI | null;                                // 90% ranges; null without match reports
 }
-export interface BigGames { minutes: number; matches: number; per90: Record<string, number | null>; pct: Partial<Record<PosGroup, Record<string, number | null>>> }
+/** A 90% range [low, high] from the match bootstrap; null where there is no figure to resample. */
+export type Range = [number, number] | null;
+export interface StatRanges {
+  matches: number;                                        // matches resampled
+  per90: Record<string, Range>;                           // per-90 (save_pct: %) ranges
+  pct: Partial<Record<PosGroup, Record<string, Range>>>;  // the same bounds as percentiles in each group
+}
+export interface PlayerCI extends StatRanges { rating: Partial<Record<PosGroup, Range>> }
+export interface BigGames {
+  minutes: number; matches: number; per90: Record<string, number | null>; pct: Partial<Record<PosGroup, Record<string, number | null>>>;
+  ci: StatRanges | null;                                  // only matches against top-8 clubs; null if none
+}
+export interface Bootstrap { resamples: number; seed: number; interval: number; unit: "match"; percentiles: [number, number] }
+export interface TeamRange { matches: number; gf: { value: number; range: [number, number] }; ga: { value: number; range: [number, number] } }
+export interface TeamRanges extends Omit<Bootstrap, "percentiles"> { seasons: Season[]; teams: Record<string, TeamRange> }
 export interface BigGamesInfo {
   top_n: number; min_minutes: number;
   clubs: Record<Season, string[]>;              // each season's top clubs by end-of-season Elo (to date for 2026/27)
@@ -120,6 +135,7 @@ export interface PlayerRatings {
   opponent: { elo_coef: number; mean_opp_elo: number };
   team_of_season: TeamOfSeasonPick[];
   big_games: BigGamesInfo | null;
+  bootstrap: Bootstrap | null;
   players: RatedPlayer[];
 }
 
@@ -257,6 +273,7 @@ export interface AppData {
   generated: string;             // YYYY-MM-DD the pipeline last ran
   player_ratings: PlayerRatings;
   track_record: TrackRecord;
+  team_ranges: TeamRanges;
   seasons: Record<Season, SeasonSummary>;
   all_teams: ClubTotal[];
   /** Elo after each of a club's matches: [index into matches, rating]. */

@@ -336,3 +336,34 @@ footer.site p { margin: 0 0 6px; }
 .freshness.behind { border-left-color: var(--support); }
 /* Track record: a header row naming the column groups (model, Elo only) */
 tr.group th { border-bottom: 1px solid var(--rule); color: var(--ink); padding-bottom: 2px; }
+/* Confidence: 90% bootstrap range drawn across a bar, and the plain verdict under each stat */
+.cmp-line .track { position: relative; }
+.cmp-line .track .ci { position: absolute; top: -3px; bottom: -3px; text-decoration: none;
+  border-left: 2px solid var(--ink); border-right: 2px solid var(--ink);
+  background: linear-gradient(var(--ink), var(--ink)) center / 100% 2px no-repeat; }
+.cmp-line + .cmp-line .track .ci { top: -4px; bottom: -4px; }
+.cmp-verdict { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 22px; margin: 2px 0 0; font-size: 13px; color: var(--mute); }
+.cmp-verdict b { font-weight: 600; color: var(--ink); }
+.cmp-verdict b.a { color: var(--accent); } .cmp-verdict b.b { color: var(--support); }
+.ci-text { display: block; }
+/* Predictor: the two clubs' goals per match with 90% ranges */
+.team-compare { margin-top: 28px; border-top: 1px solid var(--strong-rule); padding-top: 12px; max-width: 820px; }
+.tc-stat { margin: 10px 0 14px; }
+.tc-label { font-weight: 600; font-size: 14px; margin: 0 0 4px; }
+.tc-line { display: grid; grid-template-columns: minmax(7em, 11em) 3.2em minmax(0, 1fr) 6.5em; gap: 10px; align-items: center; font-size: 14px; padding: 3px 0; }
+.tc-team { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-v { font-weight: 700; text-align: right; }
+.tc-r { font-size: 13px; color: var(--mute); }
+.tc-line .track { position: relative; height: 14px; background: var(--hover); display: block; }
+.tc-line .track i { display: block; height: 100%; }
+.tc-line.a .track i { background: var(--accent); } .tc-line.b .track i { background: var(--support); }
+.tc-line .track .ci { position: absolute; top: -3px; bottom: -3px; text-decoration: none;
+  border-left: 2px solid var(--ink); border-right: 2px solid var(--ink);
+  background: linear-gradient(var(--ink), var(--ink)) center / 100% 2px no-repeat; }
+.tc-verdict { margin: 4px 0 0; font-size: 13px; color: var(--mute); }
+.tc-verdict b { font-weight: 600; color: var(--ink); }
+.tc-verdict b.a { color: var(--accent); } .tc-verdict b.b { color: var(--support); }
+@media (max-width: 700px) {
+  .tc-line { grid-template-columns: minmax(0, 1fr) 3em minmax(0, 1.3fr); gap: 4px 8px; }
+  .tc-r { grid-column: 2 / -1; text-align: right; }
+}

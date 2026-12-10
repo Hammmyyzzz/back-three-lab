@@ -103,7 +103,7 @@ export default function App() {
             {route.page === "ratings" && <Ratings data={data.player_ratings} args={"args" in route ? route.args ?? [] : []} />}
             {route.page === "benefit" && <Benefit effect={data.format_effect} players={data.players.all} />}
             {route.page === "simulator" && <Simulator sims={data.simulation} />}
-            {route.page === "predictor" && <Predictor model={data.predictor} availability={data.availability} matches={data.matches} />}
+            {route.page === "predictor" && <Predictor model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} />}
             {route.page === "record" && <TrackRecord data={data.track_record} />}
             {route.page === "matches" && <Matches matches={data.matches} upcoming={data.upcoming} />}
             {route.page === "methods" && <Methods data={data} />}
