@@ -621,7 +621,7 @@ function sim() {
     const d = t.rank_median - t.actual_rank, tag = d >= 5 ? 'hot' : d <= -5 ? 'cold' : '';
     return `<div class="sr"><div class="tm">${esc(t.team)}</div><div class="bar" title="Top 8 ${pc(t.p_top8)}, play-offs ${pc(t.p_playoff)}, out ${pc(t.p_out)}"><i style="width:${t.p_top8*100}%"></i><i style="width:${t.p_playoff*100}%"></i><i style="width:${t.p_out*100}%"></i></div><div class="v">${pc(t.p_top8)}</div><div class="act">Real: <b class="${tag}">${ord(t.actual_rank)}</b> · sim ${ord(t.rank_median)}</div></div>`;
   }).join('');
-  $('#sNote').textContent = `Sorted by top-8 chance. "Sim" is the median finish across ${X.sims.toLocaleString()} replays; green finished at least five places above it, coral five below. Ties are broken by goal difference, then goals scored. ${pre ? 'Clubs new to the competition start halfway between 1500 and the average 2024/25 rating of clubs from their league.' : 'End-of-season ratings include knockout results, so deep runs raise a club’s rating.'}`;
+  $('#sNote').textContent = `Sorted by top-8 chance. "Sim" is the median finish across ${X.sims.toLocaleString()} replays; green finished at least five places above it, coral five below. Clubs level on points are split by UEFA’s tiebreaks: goal difference, goals, away goals, wins, away wins, then their opponents’ results. ${pre ? 'Clubs new to the competition start halfway between 1500 and the average 2024/25 rating of clubs from their league.' : 'End-of-season ratings include knockout results, so deep runs raise a club’s rating.'}`;
 }
 
 

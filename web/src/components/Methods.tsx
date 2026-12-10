@@ -155,8 +155,10 @@ export function Methods({ data }: { data: AppData }) {
         <p>
           To turn match odds into table odds, the remaining league-phase fixtures are played out {live?.sims.toLocaleString() ?? "10,000"} times.
           In each run every fixture's goals are drawn at random from the model's expected goals, added to the real table,
-          and the clubs are ranked by points, then goal difference, then goals scored (UEFA's first tiebreaks; anything
-          still level is settled at random). A club's top-eight chance is simply the share of runs in which it finished in
+          and the clubs are ranked by points, then UEFA's tiebreaks in order: goal difference, goals scored, away goals,
+          wins, away wins, then the points, goal difference and goals of the clubs they played (anything still level is
+          settled at random; UEFA would go on to disciplinary points and club coefficients, which we don't have). The real
+          table uses the same order. A club's top-eight chance is simply the share of runs in which it finished in
           the top eight.{live?.remaining != null && <> The current run covers the {live.remaining} fixtures left after {fmtDate(live.after ?? "")}.</>}
           {" "}The completed seasons are replayed with a simpler goals model driven only by the Elo gap, using each club's
           end-of-season rating, to show who finished above or below where their strength suggested.

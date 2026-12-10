@@ -24,7 +24,7 @@ function words(sim: Simulation) {
   }
   const fav = T[0], shock = T.slice().sort((a, b) => a.p_as_good - b.p_as_good)[0];
   const flop = T.slice().sort((a, b) => (b.actual_rank - b.rank_median) - (a.actual_rank - a.rank_median) || b.p_top8 - a.p_top8)[0];
-  const note = `Sorted by top-eight chance. "Sim" is the median finish across ${n} replays. Ties are broken by goal difference, then goals scored. `;
+  const note = `Sorted by top-eight chance. "Sim" is the median finish across ${n} replays. Clubs level on points are split by UEFA’s tiebreaks: goal difference, goals, away goals, wins, away wins, then their opponents’ results. `;
   if (sim.mode === "preseason") return {
     title: `Before 2025/26, ${fav.team} had a ${pct(fav.p_top8)} chance of a top-eight finish`,
     lede: `Each club’s Elo going into the season, the real fixtures, and the Poisson model, replayed ${n} times. ${shock.team} beat its odds the most: it finished ${ordinal(shock.actual_rank)}, which happened in only ${pct(shock.p_as_good)} of simulations.`,
