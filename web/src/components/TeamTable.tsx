@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Season, Stage, TeamSeason } from "../types";
-import { teamHref } from "../data";
+import { num, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 
@@ -52,7 +52,7 @@ export function TeamTable({ teams }: { teams: TeamSeason[] }) {
                 <td className="n">{signed(t.pts_vs_expected)}</td>
                 <td className="n">{t.gf_pg.toFixed(2)}</td>
                 <td className="n">{t.ga_pg.toFixed(2)}</td>
-                <td className="n">{t.sos}</td>
+                <td className="n">{num(t.sos)}</td>
                 <td><span className={`pill ${t.reached === "Winners" ? "win" : ""}`}>{t.reached}</span></td>
               </tr>
             ))}

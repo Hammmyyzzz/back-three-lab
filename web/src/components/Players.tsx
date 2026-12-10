@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { AppData, PlayerAdvanced, Player2425, Position, Season } from "../types";
-import { fmtDate } from "../data";
+import { fmtDate, num } from "../data";
 import { Bars, type BarItem } from "./Bars";
 import { DataCredit } from "./DataCredit";
 
@@ -59,7 +59,7 @@ export function Players({ players }: { players: AppData["players"] }) {
         && (!rate || p.minutes >= 270) && (k !== "save_pct" || p.minutes >= 450))
       .sort((a, b) => val(b) - val(a)).slice(0, 20);
     title = `${ADV[k]}${rate ? " per 90" : ""}, ${advSeason}`;
-    lede = list.length ? `${list[0].player} leads with ${val(list[0])}.` : "No players in this group.";
+    lede = list.length ? `${list[0].player} leads with ${num(val(list[0]))}.` : "No players in this group.";
     items = list.map((p) => ({ key: p.team + p.id, id: p.id, player: p.player, club: p.team, value: val(p) }));
     {
       const md = [...new Set(Object.values(players.coverage.stats).map((c) => c.matchday))].sort((x, y) => x - y);
@@ -89,7 +89,7 @@ export function Players({ players }: { players: AppData["players"] }) {
     const list = players["2026/27"].filter((p) => k === "ga" || p[k] != null)
       .sort((a, b) => val(b) - val(a) || a.matches - b.matches).slice(0, 20);
     title = `${SIMPLE[k]}, 2026/27 league phase so far`;
-    lede = list.length ? `${list[0].player} leads with ${val(list[0])} in ${list[0].matches} matches.` : "No players yet.";
+    lede = list.length ? `${list[0].player} leads with ${num(val(list[0]))} in ${list[0].matches} matches.` : "No players yet.";
     items = list.map((p) => ({ key: p.id, id: p.id, player: p.player, club: p.club, value: val(p) }));
     note = `ESPN’s 2026/27 leaderboards through Matchday ${players.coverage.leaderboards.matchday} (${fmtDate(players.coverage.leaderboards.date)}): the top 50 scorers and top assisters, with players level at the bottom of each list only partly listed.`;
   } else {
@@ -98,7 +98,7 @@ export function Players({ players }: { players: AppData["players"] }) {
     const list = players.all.filter((p) => pos === "All" || p.position === pos)
       .sort((a, b) => val(b) - val(a) || b.goals - a.goals).slice(0, 20);
     title = `${SIMPLE[k]}, all three seasons of the new format${plural(pos)}`;
-    lede = list.length ? `${list[0].player} leads with ${val(list[0])}. Select a player for the season-by-season figures.` : "No players in this group.";
+    lede = list.length ? `${list[0].player} leads with ${num(val(list[0]))}. Select a player for the season-by-season figures.` : "No players in this group.";
     items = list.map((p) => ({
       key: p.id, id: p.id, player: p.player, club: p.club, value: val(p),
       title: Object.entries(p.by_season).map(([s, v]) => `${s}: ${v?.g ?? "–"} g, ${v?.a ?? "–"} a`).join(" · "),
@@ -116,8 +116,8 @@ export function Players({ players }: { players: AppData["players"] }) {
     <section>
       <p className="kicker">Players</p>
       <h1>{title}</h1>
-      {view === "adv" && adv && <DataCredit source={players.coverage.stats_source} />}
       <p className="lede">{lede}</p>
+      {view === "adv" && adv && <DataCredit source={players.coverage.stats_source} />}
       <div className="controls">
         <Chips items={views} value={view} onPick={pickView} />
         {view !== "2026/27" && <span className="sep" />}

@@ -183,12 +183,12 @@ footer a{color:var(--blue)}
     <h2 id="bTitle">Who benefits from the new format</h2>
     <p class="lede" id="bLede"></p>
     <div class="era" id="bEra"></div>
-    <h3 style="margin-top:26px">Clubs: points per game, old format → new format</h3>
+    <h3 style="margin-top:26px">Clubs: points per match, old format → new format</h3>
     <div class="ctl" id="bCtl"></div>
     <div class="leg" style="justify-content:flex-start;gap:18px;margin-bottom:8px"><span><i class="dot" style="background:var(--faint)"></i>Old format, 2021/22–2023/24</span><span><i class="dot" style="background:var(--green)"></i>New format, better</span><span><i class="dot" style="background:var(--coral)"></i>New format, worse</span></div>
     <div id="bRows"></div>
     <div class="two" style="margin-top:28px">
-      <div><h3>Countries</h3><p class="lede">Points per game for each country’s clubs, old format against new.</p><div class="scroll"><table id="bNat"></table></div></div>
+      <div><h3>Countries</h3><p class="lede">Points per match for each country’s clubs, old format against new.</p><div class="scroll"><table id="bNat"></table></div></div>
       <div><h3>Players</h3><p class="lede" id="bPlay"></p><div class="bars" id="bPBars"></div></div>
     </div>
     <p class="note">The old format (32 clubs, six group games) is used here only as a comparison baseline; every other stat in the app is new-format only. Clubs need 12+ matches in each era. Rounds reached count a league-phase or play-off exit and an old group-stage exit the same, as “out before the last 16”.</p>
@@ -386,7 +386,7 @@ function teamsAll() {
   const sort = S.tSort || {key:'ppg', dir:-1};
   const rows = D.all_teams.filter(t => t.played >= 15).sort((a,b) => (typeof a[sort.key] === 'string' ? a[sort.key].localeCompare(b[sort.key]) : a[sort.key]-b[sort.key]) * sort.dir || b.ppg - a.ppg);
   $('#tTitle').textContent = 'All three seasons of the new format';
-  $('#tLede').textContent = `Every Champions League match since September 2024 added together, for the ${rows.length} clubs with 15 or more matches. ${rows[0].team} leads on points per game (${rows[0].ppg.toFixed(2)}).`;
+  $('#tLede').textContent = `Every Champions League match since September 2024 added together, for the ${rows.length} clubs with 15 or more matches. ${rows[0].team} leads on points per match (${rows[0].ppg.toFixed(2)}).`;
   const head = '<tr><th class="n">#</th>' + ACOLS.map(([k,l,n]) => `<th class="${n?'n':''} ${AHIDE.has(k)?'hide-s':''}" data-k="${k}">${l}${sort.key===k?(sort.dir<0?' ↓':' ↑'):''}</th>`).join('') + '</tr>';
   const body = rows.map((t,i) => `<tr><td class="n">${i+1}</td>` + ACOLS.map(([k,,n]) => {
     let v = t[k];
@@ -627,7 +627,7 @@ function sim() {
 
 /* ---------- who benefits ---------- */
 function benefitCtl() {
-  $('#bCtl').innerHTML = chipGroup('bView', [['ppg','Points per game'],['depth','Rounds reached']]);
+  $('#bCtl').innerHTML = chipGroup('bView', [['ppg','Points per match'],['depth','Rounds reached']]);
   $('#bCtl').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; S.bView = b.dataset.v; $('#bCtl').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c===b)); benefit(); });
 }
 const DEPTH = ['', 'Out before last 16', 'Round of 16', 'Quarter-finals', 'Semi-finals', 'Final', 'Winners'];

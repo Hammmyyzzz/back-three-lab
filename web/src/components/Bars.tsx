@@ -1,4 +1,4 @@
-import { playerHref } from "../data";
+import { num, playerHref } from "../data";
 
 /** Horizontal bar list. The leader is drawn in the accent colour, the rest muted. */
 export interface BarItem { key: string; id: string; player: string; club: string; value: number; title?: string; link?: boolean }
@@ -13,7 +13,7 @@ export function Bars({ items, metric }: { items: BarItem[]; metric: string }) {
         <div className={`br ${i.value === top ? "lead" : ""}`} key={i.key} title={i.title} role="listitem">
           <div className="lab">{i.link === false ? <b>{i.player}</b> : <a href={playerHref(i.id)}>{i.player}</a>} <small>{i.club}</small></div>
           <div className="tr"><i style={{ width: `${((100 * i.value) / max).toFixed(1)}%` }} /></div>
-          <div className="v">{i.value}</div>
+          <div className="v">{num(i.value)}</div>
         </div>
       ))}
     </div>

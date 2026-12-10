@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
-import { clubName, fmtDate, fromSlug, ordinal, playerHref } from "../data";
+import { clubName, fmtDate, fromSlug, num, pctile, playerHref } from "../data";
 import { GROUP_ONE, GROUP_PLURAL, byJobs, jobLabel, toGroup, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, statUnit, verdict, cardSource, cardVerdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
@@ -23,24 +23,29 @@ function Picker({ label, value, names, onPick }: { label: string; value: string;
   );
 }
 
-function Side({ p, group, setGroup, tone, data }: {
-  p: RatedPlayer; group: PosGroup; setGroup: (g: PosGroup) => void; tone: "a" | "b"; data: PlayerRatings;
+function Side({ p, group, setGroup, tone, data, sharedNone }: {
+  p: RatedPlayer; group: PosGroup; setGroup: (g: PosGroup) => void; tone: "a" | "b"; data: PlayerRatings; sharedNone: boolean;
 }) {
+  const roles = groupsOf(p);
   const r = p.groups[group];
   return (
     <div className={`cmp-head ${tone}`}>
       <h2><a href={playerHref(p.id)}>{p.player}</a></h2>
-      <p className="muted">{p.clubs.map(clubName).join(", ")} · {p.minutes.toLocaleString()} minutes, {p.seasons.join(", ")}</p>
-      <div className="controls tight">
-        {groupsOf(p).map((g) => (
-          <button key={g} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>
-            As {article(GROUP_ONE[g])}{g === p.main ? "" : " (second role)"}
-          </button>
-        ))}
-      </div>
+      <p className="muted">{p.clubs.map(clubName).join(", ")} · {num(p.minutes)} minutes, {p.seasons.join(", ")}</p>
+      {roles.length === 1 ? (
+        <p className="role-label">As {article(GROUP_ONE[roles[0]])}</p>
+      ) : (
+        <div className="controls tight">
+          {roles.map((g) => (
+            <button key={g} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>
+              As {article(GROUP_ONE[g])}{g === p.main ? "" : " (second role)"}
+            </button>
+          ))}
+        </div>
+      )}
       {noOverall(data, group) ? (
         <>
-          <p className="cmp-none">{noOverall(data, group)}</p>
+          {!sharedNone && <p className="cmp-none">{noOverall(data, group)}</p>}
           {Object.keys(data.scores?.[group] ?? {}).map((s) => {
             const v = r?.scores?.[s], ci = p.ci?.scores?.[group]?.[s];
             return (
@@ -57,9 +62,9 @@ function Side({ p, group, setGroup, tone, data }: {
       )}
       {byJobs(data, group) && <Jobs data={data} p={p} group={group} />}
       <dl className="cmp-mins">
-        <div><dt>All matches</dt><dd>{p.minutes.toLocaleString()} min</dd></div>
+        <div><dt>All matches</dt><dd>{num(p.minutes)} min</dd></div>
         <div><dt>Vs top-{data.big_games?.top_n ?? 8} Elo</dt>
-          <dd>{p.big == null ? "–" : `${p.big.minutes.toLocaleString()} min, ${p.big.matches} ${p.big.matches === 1 ? "match" : "matches"}`}</dd></div>
+          <dd>{p.big == null ? "–" : `${num(p.big.minutes)} min, ${p.big.matches} ${p.big.matches === 1 ? "match" : "matches"}`}</dd></div>
       </dl>
     </div>
   );
@@ -231,7 +236,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
             {pc != null && <i style={{ width: `${pc}%` }} />}
             {pc != null && ci && <s className="ci" style={{ [tone === "a" ? "right" : "left"]: `${ci[0]}%`, width: `${Math.max(ci[1] - ci[0], 0.6)}%` }} />}
           </span>
-          <span className="p">{pc == null ? (why ?? "–") : ordinal(Math.round(pc))}</span>
+          <span className="p">{pc == null ? (why ?? "–") : pctile(pc)}</span>
         </div>
       );
       const cell = (p: RatedPlayer, g: PosGroup, tone: "a" | "b") => {
@@ -287,10 +292,10 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       return (
         <div className={`cmp-side ${tone}`} role="cell">
           <div className="cmp-line" title={x?.ci ? `90% range ${x.ci[0].toFixed(2)}–${x.ci[1].toFixed(2)} per 90` : undefined}>
-            <span className="k">{x ? `${x.minutes.toLocaleString()}′` : ""}</span>
+            <span className="k">{x ? `${num(x.minutes)}′` : ""}</span>
             <span className="v">{fmtStat(k, x?.per90 ?? null)}</span>
             <span className="track">{pc != null && <i style={{ width: `${pc}%` }} />}</span>
-            <span className="p">{x == null ? `under ${e.min_minutes} min` : pc == null ? "–" : ordinal(Math.round(pc))}</span>
+            <span className="p">{x == null ? `under ${e.min_minutes} min` : pc == null ? "–" : pctile(pc)}</span>
           </div>
         </div>
       );
@@ -308,18 +313,20 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
     );
   };
 
+  const noneA = noOverall(data, ga), sharedNone = noneA && noneA === noOverall(data, gb) ? noneA : null;
+
   return (
     <section>
       <p className="kicker">{kicker}</p>
       <h1>{title}</h1>
-      <DataCredit source={data.source} />
-      <Share card={card} />
       <p className="lede">
         Per-90 figures from {data.source} across every new-format season, each set against players of the same {data.roles ? "role" : "position"} with
         {" "}{data.min_minutes}+ minutes. The bar is the percentile: 90 means better than 90% of that group. Each stat shows all
         matches and, below, only matches against the {topN} strongest clubs by Elo: how a player does in big games. The thin
         line on each bar is its 90% range from resampling the player's matches; a clear edge needs ranges that do not overlap.
       </p>
+      <DataCredit source={data.source} />
+      <Share card={card} />
       <div className="controls">
         <Picker label="First player" value={a} names={names} onPick={setA} />
         <Picker label="Second player" value={b} names={names} onPick={setB} />
@@ -343,9 +350,10 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
         ))}
       </div>
 
+      {sharedNone && <p className="cmp-none">{sharedNone}</p>}
       <div className="cmp-heads">
-        <Side p={A} group={ga} setGroup={setGa} tone="a" data={data} />
-        <Side p={B} group={gb} setGroup={setGb} tone="b" data={data} />
+        <Side p={A} group={ga} setGroup={setGa} tone="a" data={data} sharedNone={!!sharedNone} />
+        <Side p={B} group={gb} setGroup={setGb} tone="b" data={data} sharedNone={!!sharedNone} />
       </div>
 
       <Freshness data={data} topN={topN} />
@@ -360,7 +368,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       ))}
 
       {other.length > 0 && <>
-        <h2 className="cmp-section">Not in the rating</h2>
+        <h2 className="section-rule gap">Not in the rating</h2>
         <p className="note">
           Recorded in every match but not in this position's rating: either not the core of the role, or adding them did not
           {" "}make the rating better at picking the Team of the Season (see <a href="#methods">Methods</a>). Percentiles are against
@@ -372,7 +380,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       </>}
 
       {extraKeys.length > 0 && <>
-        <h2 className="cmp-section">Chance creation, recorded in fewer matches</h2>
+        <h2 className="section-rule gap">Chance creation, recorded in fewer matches</h2>
         <p className="note">
           {extraKeys.map((k) => extraNote(k)).join(" ")} Percentiles are against the same position with
           {" "}{data.extra_stats![extraKeys[0]].min_minutes}+ minutes in those seasons; there are no top-{topN} lines.

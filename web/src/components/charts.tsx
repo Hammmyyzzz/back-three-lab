@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { teamHref } from "../data";
+import { num, teamHref } from "../data";
 
 /** Width of a container in CSS pixels, so charts are drawn at their real size and
  *  their text stays at 13px on a phone instead of being scaled down. */
@@ -52,7 +52,7 @@ export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, labelled,
   const narrow = width < 560;
   const labelW = narrow ? 104 : 150, changeW = narrow ? 42 : 64, rowH = 28, top = 34, bottom = 46;
   // Highlight mode writes values beside the highlighted dots, so leave room for them either side.
-  const pad = mode === "highlight" ? (narrow ? 32 : 40) : 0;
+  const pad = mode === "highlight" && !narrow ? 40 : 0;
   const plotL = labelW + 10 + pad, plotR = width - changeW - 10 - pad;
   const all = rows.flatMap((r) => [r.a, r.b]);
   const t = tickValues ? { values: tickValues } : ticks(Math.min(...all), Math.max(...all), narrow ? 4 : 6);
@@ -95,7 +95,7 @@ export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, labelled,
                   <text x={xb} y={y - 12} textAnchor={xa < xb ? "start" : "end"} className={c ? `${c}` : undefined}>{newLabel}</text>
                 </>
               )}
-              {named && (
+              {named && !narrow && (
                 <>
                   <text x={xa + (xa < xb ? -9 : 9)} y={y + 4.5} textAnchor={xa < xb ? "end" : "start"}>{fmt(r.a)}</text>
                   <text className={c} x={xb + (xa < xb ? 10 : -10)} y={y + 4.5} textAnchor={xa < xb ? "start" : "end"}>{fmt(r.b)}</text>
@@ -134,11 +134,11 @@ export function EloChart({ history, team, seasonStarts, total }: {
   return (
     <div ref={ref}>
       <svg className="chart" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img"
-        aria-label={`${team} Elo rating across the new format${last ? `, now ${Math.round(last[1])}` : ""}`}>
+        aria-label={`${team} Elo rating across the new format${last ? `, now ${num(Math.round(last[1]))}` : ""}`}>
         {t.values.map((v) => (
           <g key={v}>
             <line className="grid" x1={left} x2={width - right} y1={y(v)} y2={y(v)} />
-            <text x={left - 8} y={y(v) + 4.5} textAnchor="end">{v}</text>
+            <text x={left - 8} y={y(v) + 4.5} textAnchor="end">{num(v)}</text>
           </g>
         ))}
         <text className="axis-title" x={left} y={top - 4} textAnchor="start" dy={-2}>Elo rating</text>
@@ -159,7 +159,7 @@ export function EloChart({ history, team, seasonStarts, total }: {
         {last && (
           <>
             <circle className="accent" cx={x(last[0])} cy={y(last[1])} r={4.5} />
-            <text className="accent" x={x(last[0]) + 8} y={y(last[1]) + 4.5}>{Math.round(last[1])}</text>
+            <text className="accent" x={x(last[0]) + 8} y={y(last[1]) + 4.5}>{num(Math.round(last[1]))}</text>
           </>
         )}
       </svg>

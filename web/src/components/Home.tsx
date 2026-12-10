@@ -5,9 +5,12 @@ import { Dumbbell, Figure } from "./charts";
 const SECTIONS: [string, string, string][] = [
   ["teams", "Teams", "Every club's season, ranked by a performance index, with expected points and schedule strength."],
   ["players", "Players", "Scorers and assisters across three seasons, plus minutes, shots, tackles and saves."],
+  ["compare", "Compare", "Any two players side by side, per 90 and in big games, with 90% ranges."],
+  ["ratings", "By position", "A statistical rating for every player, ranked within his position."],
   ["benefit", "Who benefits", "The old 32-team format against the new one, club by club and country by country."],
   ["simulator", "Simulator", "Each league phase replayed 10,000 times, and live odds for 2026/27."],
   ["predictor", "Predictor", "Any two clubs: win, draw and loss chances, expected goals and likely scores."],
+  ["record", "Track record", "The model's logged forecasts for 2026/27, scored against the results."],
   ["matches", "Matches", "Every result with the model's pre-match odds, and forecasts for the fixtures left."],
   ["methods", "Methods", "How the ratings, the goals model and the simulations work, and how well they test."],
 ];
@@ -31,10 +34,10 @@ export function Home({ data }: { data: AppData }) {
     <>
       <section className="hero">
         <p className="kicker">The new format, three seasons in</p>
-        <h1>{top.team} gained most from the new format, rising from {top.old_ppg.toFixed(2)} to {top.new_ppg.toFixed(2)} points a match</h1>
+        <h1>{top.team} gained most from the new format, rising from {top.old_ppg.toFixed(2)} to {top.new_ppg.toFixed(2)} points per match</h1>
         <p className="standfirst">
           Comparing the last three old-format seasons (2021/22 to 2023/24) with the 36-team format since,
-          {" "}{fullName(top.team)} improved by {top.d.toFixed(2)} points a match, more than any other club with at
+          {" "}{fullName(top.team)} improved by {top.d.toFixed(2)} points per match, more than any other club with at
           least 12 matches in each format. {fullName(bot.team)} fell furthest, from {bot.old_ppg.toFixed(2)} to {bot.new_ppg.toFixed(2)}.
         </p>
         <div className="hero-chart">

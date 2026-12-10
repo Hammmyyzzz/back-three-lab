@@ -53,7 +53,6 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
       <h1>{none
         ? (top ? `${top.p.player} leads ${GROUP_PLURAL[group]} on ${data.scores![group]![scoreKeys[0]].label.toLowerCase()}` : cap(GROUP_PLURAL[group]))
         : top ? `${top.p.player} has the highest statistical rating among ${GROUP_PLURAL[group]}` : `Statistical rating: ${GROUP_PLURAL[group]}`}</h1>
-      <DataCredit source={data.source} />
       {none && <p className="freshness behind"><b>{none}.</b> {cap(GROUP_PLURAL[group])} get two separate scores instead:
         {" "}{scoreKeys.map((s) => scoreLabel(data, group, s)).join(" and ")}, each 0 to 100 among the {ranked.length} {GROUP_PLURAL[group]}.</p>}
       <p className="lede">
@@ -71,6 +70,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
           {" "}stats equally instead, so no single stat dominates (in the trained weights goals count most). It credits players whose
           {" "}game is spread across passing, creating and defending; it is not tested against UEFA's picks, which it predicts less well.</span>)}
       </p>
+      <DataCredit source={data.source} />
       <div className="controls">
         {groupChips}
         <span className="sep" />
