@@ -23,9 +23,12 @@ export const byJobs = (data: PlayerRatings, g: PosGroup) => data.weights[g]?.met
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Rates rather than per-90 counts: save % (per shot on target faced) and pass accuracy. */
-export const isRate = (key: string) => key === "save_pct" || key === "pass_pct";
+export const isRate = (key: string) => ["save_pct", "pass_pct", "duel_pct", "aerial_pct"].includes(key);
 /** What a figure is measured per: "per 90", or the rate's own base. */
-export const statUnit = (key: string) => (key === "save_pct" ? "per shot on target" : key === "pass_pct" ? "of passes completed" : "per 90");
+const RATE_UNIT: Record<string, string> = {
+  save_pct: "per shot on target", pass_pct: "of passes completed", duel_pct: "of duels", aerial_pct: "of aerial duels",
+};
+export const statUnit = (key: string) => RATE_UNIT[key] ?? "per 90";
 /** A per-90 figure as shown: rates as a percentage, everything else to two decimals; a dash if missing. */
 export function fmtStat(key: string, v: number | null | undefined) {
   if (v == null) return "–";
