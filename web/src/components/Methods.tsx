@@ -270,7 +270,9 @@ export function Methods({ data }: { data: AppData }) {
           <b>The verdict.</b> &ldquo;Clear edge to X&rdquo; means the two 90% ranges do not overlap at all; anything else is
           &ldquo;Too close to call&rdquo;, with the minutes or matches behind it. That is a cautious rule: two ranges can overlap a
           little while one player is still probably better, so &ldquo;too close to call&rdquo; means the data cannot separate
-          them with confidence, not that they are equal. Ranges come only from the match reports already downloaded; a stat FBref
+          them with confidence, not that they are equal. Image cards say &ldquo;too close to call&rdquo; only when the two are also
+          near each other (under 15 percentile points apart); a wider gap whose ranges still overlap is called apart (or far apart,
+          40+ points) but not settled. Card headlines use only clear edges, the biggest first. Ranges come only from the match reports already downloaded; a stat FBref
           does not record still has no figure and no range.
         </p>
 

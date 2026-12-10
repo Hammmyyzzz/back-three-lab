@@ -44,6 +44,16 @@ export function verdict(
   const edge = aHigher !== lowerIsBetter ? "a" : "b";
   return { text: `Clear edge to ${edge === "a" ? a.name : b.name} (${behind})`, edge };
 }
+/**
+ * A verdict as a card line says it, lower case and without the sample. "Too close to call" only when the two are
+ * near each other too (under 15 percentile points apart); a wider gap whose 90% ranges still overlap says so.
+ */
+export function cardVerdict(v: Verdict, gap: number) {
+  const t = v.text.replace(/ \(.*\)$/, "");
+  const plain = t.charAt(0).toLowerCase() + t.slice(1);
+  if (v.edge || !plain.startsWith("too close")) return plain;
+  return gap >= 40 ? "far apart, but the 90% ranges still overlap" : gap >= 15 ? "apart, but the 90% ranges still overlap" : plain;
+}
 export const fmtRange = (key: string, r: Range | undefined) => (r == null ? "–" : `${fmtStat(key, r[0])}–${fmtStat(key, r[1])}`);
 
 /** The card's source line: who the player stats are from, and a preview mark that cannot be missed. */
@@ -72,7 +82,7 @@ const PHRASE: Record<string, [string, string]> = {
   goals_against: ["concedes far fewer", "edges goals against"], clean_sheets: ["keeps far more clean sheets", "edges clean sheets"],
   attack: ["is far ahead on attacking output", "edges attacking output"], defence: ["is far ahead on defensive work", "edges defensive work"],
   rating: ["rates far higher overall", "edges the overall rating"],
-  key_passes: ["creates far more chances", "edges key passes"], passes: ["passes far more", "edges passes"],
+  key_passes: ["creates far more chances", "creates more chances"], passes: ["passes far more", "edges passes"],
   pass_pct: ["passes far more accurately", "edges pass accuracy"],
   final_third_passes: ["passes far more in the final third", "edges final-third passes"],
   dribbles: ["completes far more dribbles", "edges dribbles"], duels_won: ["wins far more duels", "edges duels"],

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
 import { clubName, fmtDate, fromSlug, ordinal, playerHref } from "../data";
-import { GROUP_ONE, GROUP_PLURAL, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, statUnit, verdict, cardSource } from "./ratingUtil";
+import { GROUP_ONE, GROUP_PLURAL, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, statUnit, verdict, cardSource, cardVerdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 
@@ -128,21 +128,20 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   // The card: the clearest verdicts as headline; the rating or the separate scores, then the stats
   // where the two differ most (clear edges first), each with its own verdict.
   const card = (): CardSpec => {
-    const plain = (t: string) => { const x = t.replace(/ \(.*\)$/, ""); return x.charAt(0).toLowerCase() + x.slice(1); };
     const pair = (x: string, y: string) => [{ text: x, tone: "a" as const }, { text: " v ", tone: "mute" as const }, { text: y, tone: "b" as const }];
     const round = (v: number | null | undefined) => (v == null ? "–" : String(Math.round(v)));
     const head = [
-      ...(ratingItems.length ? [{ value: pair(round(ra), round(rb)), label: `Statistical rating, 0 to 100, among ${population(data, ga).length} ${GROUP_PLURAL[ga]}: ${plain(rv.text)}` }] : []),
-      ...scoreItems.map((i) => ({ value: pair(round(i.x), round(i.y)), label: `${scoreLabel(data, ga, i.key)}: ${plain(i.v.text)}` })),
+      ...(ratingItems.length ? [{ value: pair(round(ra), round(rb)), label: `Statistical rating, 0 to 100, among ${population(data, ga).length} ${GROUP_PLURAL[ga]}: ${cardVerdict(rv, ratingItems[0].gap)}` }] : []),
+      ...scoreItems.map((i) => ({ value: pair(round(i.x), round(i.y)), label: `${scoreLabel(data, ga, i.key)}: ${cardVerdict(i.v, i.gap)}` })),
     ];
     const picks = statItems.slice().sort((x, y) => Number(!!y.edge) - Number(!!x.edge) || y.gap - x.gap).slice(0, 4 - head.length);
     return {
       kicker: cardSource(data).kicker + kicker, headline: title, note: none ?? undefined,
       stats: [
         ...head,
-        ...picks.map(({ key: k, v }) => ({
+        ...picks.map(({ key: k, v, gap }) => ({
           value: pair(fmtStat(k, A.per90[k] ?? null), fmtStat(k, B.per90[k] ?? null)),
-          label: `${data.stats[k].label} ${statUnit(k)}: ${plain(v.text)}`,
+          label: `${data.stats[k].label} ${statUnit(k)}: ${cardVerdict(v, gap)}`,
         })),
       ],
       sample: `${a} ${A.minutes.toLocaleString()} min in ${A.ci?.matches ?? "–"} matches, ${b} ${B.minutes.toLocaleString()} in ${B.ci?.matches ?? "–"}, ${[...new Set([...A.seasons, ...B.seasons])].sort()[0]} on`,

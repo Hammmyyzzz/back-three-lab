@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Availability, AvailabilityPlayer, Match, Predictor as Model, TeamRanges } from "../types";
-import { verdict } from "./ratingUtil";
+import { cardVerdict, verdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { fromGoals, fromSlug, pct, predict, slug, teamHref, type Prediction } from "../data";
@@ -257,7 +257,8 @@ export function Predictor({ model, availability, matches, ranges, args, generate
         { value: [{ text: String(Math.round(model.teams[home].elo)), tone: "a" }, { text: " v ", tone: "mute" }, { text: String(Math.round(model.teams[away].elo)), tone: "b" }], label: "Elo rating now" },
         ...(H && A && gv ? [{
           value: [{ text: H.gf.value.toFixed(2), tone: "a" as const }, { text: " v ", tone: "mute" as const }, { text: A.gf.value.toFixed(2), tone: "b" as const }],
-          label: `goals a match since ${ranges.seasons[0]}: ${gv.text.replace(/ \(.*\)$/, "").replace(/^./, (c) => c.toLowerCase())}`,
+          // "far apart" when one scores half as many again, "apart" from a fifth more; never "too close to call" beside such a gap
+          label: `goals a match since ${ranges.seasons[0]}: ${cardVerdict(gv, (() => { const r = Math.max(H.gf.value, A.gf.value) / Math.max(Math.min(H.gf.value, A.gf.value), 0.01); return r >= 1.5 ? 40 : r >= 1.2 ? 15 : 0; })())}`,
         }] : []),
       ],
       sample: `walk-forward tested goals model, ${model.report.holdout_matches} held-out matches${H && A ? `; ${H.matches} v ${A.matches} club matches` : ""}`,

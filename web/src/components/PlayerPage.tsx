@@ -205,7 +205,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
               </tbody>
             </table>
           </Scroll>
-          <p className="note">Published scorer and assist leaderboards: MyFootballFacts for 2024/25 (players with 3+ goals), ESPN for 2025/26 (3+ goals or 2+ assists) and 2026/27 (2+ goals or 1+ assists, through Matchday {P.coverage.leaderboards.matchday}). A dash means the player was below that list's cut for the stat, so totals are “at least”.</p>
+          <p className="note">Published scorer and assist leaderboards: MyFootballFacts for 2024/25 (the top 50 scorers, 3+ goals), ESPN for 2025/26 and 2026/27 (the top scorers and assisters, 50 or fewer each, 2026/27 through Matchday {P.coverage.leaderboards.matchday}). Each list stops part-way through the players level at its bottom count, so a dash means the player is not on that list, not that the figure is zero, and totals are “at least”.</p>
         </section>
       )}
 
