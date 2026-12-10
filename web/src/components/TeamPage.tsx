@@ -22,7 +22,7 @@ const SEASON_COLUMNS: Column<TeamSeason>[] = [
   { key: "ga", label: "GA", value: (t) => t.ga, numeric: true, ascending: true },
   { key: "league_pts", label: "League pts", value: (t) => t.league_pts, numeric: true },
   { key: "league_rank", label: "League pos.", value: (t) => t.league_rank, numeric: true, ascending: true },
-  { key: "reached", label: "Reached", value: (t) => ROUND[t.reached] ?? 0, numeric: true },
+  { key: "reached", label: "Reached", value: (t) => ROUND[t.reached] ?? 0, numeric: true, className: "txt" },
   { key: "performance_index", label: "Index", value: (t) => t.performance_index, numeric: true },
   { key: "sos", label: "SoS", value: (t) => t.sos, numeric: true },
 ];
@@ -169,7 +169,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
                   <td className="n">{s.played}</td><td className="n">{s.won}</td><td className="n">{s.drawn}</td><td className="n">{s.lost}</td>
                   <td className="n">{s.gf}</td><td className="n">{s.ga}</td>
                   <td className="n">{s.league_pts}</td><td className="n">{s.league_rank}</td>
-                  <td className="n"><span className={`pill ${s.reached === "Winners" ? "win" : ""}`}>{s.reached}</span></td>
+                  <td><span className={`pill ${s.reached === "Winners" ? "win" : ""}`}>{s.reached}</span></td>
                   <td className="n">{s.performance_index.toFixed(1)}</td><td className="n">{s.sos}</td>
                 </tr>
               ))}

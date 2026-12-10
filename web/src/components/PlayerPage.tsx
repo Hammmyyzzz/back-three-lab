@@ -237,7 +237,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
               <tbody>
                 {boardSort.sorted.map((r) => (
                   <tr key={r.season}>
-                    <td className="team pin">{r.season}</td><td><a href={teamHref(r.club)}>{r.club}</a></td>
+                    <td className="team pin">{r.season}</td><td className="team"><a href={teamHref(r.club)}>{r.club}</a></td>
                     <td className="n">{dash(r.matches)}</td><td className="n">{dash(r.goals)}</td><td className="n">{dash(r.assists)}</td>
                   </tr>
                 ))}
@@ -257,7 +257,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
               <tbody>
                 {fbSort.sorted.map((p) => (
                   <tr key={p.season + p.team}>
-                    <td className="team pin">{p.season}</td><td><a href={teamHref(clubName(p.team))}>{clubName(p.team)}</a></td>
+                    <td className="team pin">{p.season}</td><td className="team"><a href={teamHref(clubName(p.team))}>{clubName(p.team)}</a></td>
                     <td>{p.position ?? "–"}</td><td className="n">{p.minutes}</td>
                     <td className="n">{dash(p.goals)}</td><td className="n">{dash(p.assists)}</td>
                     <td className="n">{dash(p.shots)}</td><td className="n">{dash(p.shots_on_target)}</td>

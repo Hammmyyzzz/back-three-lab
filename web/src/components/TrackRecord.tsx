@@ -18,7 +18,7 @@ function Calibration({ model, baseline, empty }: { model: CalibrationBin[]; base
   const r = (n: number) => Math.max(3.5, Math.min(11, 2.5 + Math.sqrt(n) * 1.6));
   return (
     <div ref={ref}>
-      <svg className="chart" width={size} height={ih + m.t + m.b} role="img"
+      <svg className="chart fixed" width={size} height={ih + m.t + m.b} viewBox={`0 0 ${size} ${ih + m.t + m.b}`} role="img"
         aria-label="Calibration: predicted probability against how often it happened, in 10% bins">
         {grid.map((g) => (
           <g key={g}>
@@ -31,7 +31,7 @@ function Calibration({ model, baseline, empty }: { model: CalibrationBin[]; base
         <text className="axis-title" x={m.l + iw / 2} y={m.t + ih + 40} textAnchor="middle">Predicted probability</text>
         <text className="axis-title" x={12} y={m.t + ih / 2} textAnchor="middle" transform={`rotate(-90 12 ${m.t + ih / 2})`}>How often it happened</text>
         {baseline.filter((b) => b.n).map((b) => (
-          <circle key={`b${b.lo}`} cx={x(b.mean_p!)} cy={y(b.freq!)} r={r(b.n)} fill="none" stroke="var(--support)" strokeWidth={2} />
+          <circle key={`b${b.lo}`} cx={x(b.mean_p!)} cy={y(b.freq!)} r={r(b.n)} className="ring-support" />
         ))}
         {model.filter((b) => b.n).map((b) => (
           <g key={`m${b.lo}`}>
@@ -39,7 +39,7 @@ function Calibration({ model, baseline, empty }: { model: CalibrationBin[]; base
             <text className="lab" x={x(b.mean_p!) + r(b.n) + 4} y={y(b.freq!) - 4}>{b.n}</text>
           </g>
         ))}
-        {empty && <text className="lab" x={m.l + iw / 2} y={m.t + ih / 2} textAnchor="middle">No logged match has been played yet</text>}
+        {empty && <text className="lab halo" x={m.l + iw / 2} y={m.t + ih / 2} textAnchor="middle">No logged match has been played yet</text>}
       </svg>
     </div>
   );
@@ -50,7 +50,7 @@ function Probs({ p, outcome }: { p: [number, number, number]; outcome: LoggedPre
     <>
       {p.map((v, i) => {
         const hit = outcome === "HDA"[i];
-        return <td key={i} className="n" style={hit ? { fontWeight: 700, color: "var(--ink)" } : undefined}>{pc(v)}</td>;
+        return <td key={i} className={hit ? "n strong ink" : "n"}>{pc(v)}</td>;
       })}
     </>
   );

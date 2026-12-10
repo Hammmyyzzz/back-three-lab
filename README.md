@@ -109,6 +109,25 @@ To explore the data:
 .\.venv\Scripts\python.exe -c "import duckdb; print(duckdb.connect('data/backthree.duckdb').sql('SELECT * FROM team_seasons ORDER BY elo_end DESC LIMIT 10').df())"
 ```
 
+## Design
+
+Every font, size, colour, spacing step, border and radius is a token in one place, the `:root` block at the
+top of [`web/src/styles.css`](web/src/styles.css); `tests/test_design_tokens.py` fails if a font family, font
+size or colour is written anywhere else (styles, components, the download card or the link preview).
+
+| Tokens | Values |
+|---|---|
+| Fonts | `--display` Barlow Condensed, for headlines and big numbers only; `--text` Inter, for everything else, inputs and chart labels included. Tabular figures throughout |
+| Text sizes | `--fs-xs` 13px (captions, table headers, chart text) · `--fs-sm` 14px (tables, controls, notes) · `--fs-md` 16px (body) · `--fs-lg` 18px (standfirsts, Methods) |
+| Display sizes | `--fs-h1`, `--fs-h2`, `--fs-h3` (24px, also scores), `--fs-num` (key figures), `--fs-num-hero` (a report's headline figure) |
+| Weights | `--w-regular` 400 and `--w-bold` 600 for Inter; `--w-display` 700 for Barlow; `--w-brand` 800 for the wordmark only |
+| Colours | `--bg`, `--ink`, `--mute`, `--rule`, `--strong-rule`, `--faint`, `--hover`, `--track`, `--control-border`, `--accent` (blue), `--support` (orange), `--on-accent`; each a `light-dark()` pair, so dark mode follows the system |
+| Spacing | `--sp-0` to `--sp-7`: 2, 4, 8, 12, 16, 24, 32 and 48px |
+| Borders and controls | `--line` 1px rule, `--line-strong` 2px rule, `--bw-bar` 3px, `--radius` 2px; chips, selects and inputs share `--control-h` 40px and `--control-px` 12px |
+
+The download cards and `og.png` read the same tokens: `card.ts` resolves them from the stylesheet when it
+draws, and `og_image.py` reads the light colours from `styles.css`.
+
 ## Run it locally
 
 Python 3.12 and Node 22 (Windows commands; on macOS/Linux use `.venv/bin/python`).

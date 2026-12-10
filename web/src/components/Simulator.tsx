@@ -53,9 +53,9 @@ export function Simulator({ sims }: { sims: Record<string, Simulation> }) {
         ))}
       </div>
       <p className="keyline">
-        <span><i style={{ background: "var(--accent)" }} />Top eight, straight to the last 16</span>
-        <span><i style={{ background: "var(--faint)" }} />9th to 24th, knockout play-off</span>
-        <span><i style={{ background: "var(--support)" }} />25th or lower, out</span>
+        <span><i className="top8" />Top eight, straight to the last 16</span>
+        <span><i className="po" />9th to 24th, knockout play-off</span>
+        <span><i className="out" />25th or lower, out</span>
       </p>
       <div className="sim-head" aria-hidden="true">
         <span>Club</span>
