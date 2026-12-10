@@ -208,11 +208,15 @@ export function Methods({ data }: { data: AppData }) {
           <b>Weights.</b> For each position a logistic regression learned which stats separate UEFA's official Champions League
           Team of the Season, chosen by UEFA's Technical Observer Group
           ({tsLinks.map(([season, url], i) => <span key={season}>{i > 0 && ", "}<a href={safeUrl(url)} target="_blank" rel="noopener noreferrer">{season}</a></span>)}; names only),
-          from every other player in that position with {PR.min_train_minutes}+ minutes that season. Players are grouped by {SM ? "Sportmonks'" : "FBref's"}
+          from every other player in that position with {PR.min_train_minutes}+ minutes that season. Players are grouped by {SM ? "Sportmonks'" : "FBref's"}{" "}
           position, not UEFA's{SM ? ", and" : ": Lamine Yamal and Raphinha are FBref midfielders, Khvicha Kvaratskhelia an FBref forward, and"} UEFA's
           "Gabriel" is Gabriel Magalhães.{SM && " UEFA's picks are listed by FBref name; each is matched to Sportmonks by club and name."} To test it, the model was trained on one season and asked to rank the other season's picks
           (both ways round), against the same ranking with every stat weighted equally. The score is the area under the ROC curve:
-          0.5 is guessing, 1.0 puts every pick above every other player. The trained weights are used only where they did better.
+          0.5 is guessing, 1.0 puts every pick above every other player. A third version keeps every weight at zero or above, so a
+          stat can count for little but never against a player (free weights can go negative where stats overlap: among
+          midfielders who pass and intercept as much, those who also win many tackles tend to be holding players UEFA rarely
+          picks). The simplest version that tests best is used: equal weights, then non-negative, then free, each only if it
+          beats the simpler one.
         </p>
         {PR.selection && Object.keys(PR.selection).length > 0 && <p>
           <b>Which stats.</b> Each position starts from the core of its role. For {(Object.keys(PR.selection) as PosGroup[]).map((g) => GROUP_PLURAL[g]).join(" and ")},
@@ -224,17 +228,27 @@ export function Methods({ data }: { data: AppData }) {
           their core: too few picks to judge an extra stat. Every stat not kept is still on Compare, under &ldquo;Not in the
           rating&rdquo;. The same two seasons choose the stats and score them, so the scores in the table are a little flattering.
         </p>}
+        {(Object.keys(PR.scores ?? {}) as PosGroup[]).filter((g) => !PR.no_overall?.[g]).map((g) => Object.entries(PR.scores![g]!).map(([s, d]) => (
+          <p key={g + s}>
+            <b>{d.label}.</b> Beside the rating, {GROUP_PLURAL[g]} get an {d.label.toLowerCase()}: the same {d.stats.length} opponent-adjusted
+            {" "}percentiles, every one weighted equally, shown as a percentile among {GROUP_PLURAL[g]}. In the rating goals count
+            {" "}most, because they best separate UEFA's picks; this credits players whose game is spread across passing, creating and
+            {" "}defending. It is the &ldquo;equal&rdquo; column of the test above, so it ranks UEFA's picks less well
+            {" "}({PR.weights[g].folds.map((f) => `${f.auc_equal.toFixed(2)} against ${f.auc_trained.toFixed(2)} in ${f.test_season}`).join(", ")}): a
+            {" "}second view, not a better rating. Its 90% range comes from the same resampling.
+          </p>
+        )))}
       </div>
       <Scroll>
         <table>
           <thead><tr><th scope="col">Position</th><th scope="col" className="n">Players</th><th scope="col" className="n">UEFA picks</th>
-            {PR.train_seasons.map((s) => <th key={s} scope="col" className="n">Tested on {s}: trained / equal</th>)}<th scope="col">Weights used</th></tr></thead>
+            {PR.train_seasons.map((s) => <th key={s} scope="col" className="n">Tested on {s}: trained / non-negative / equal</th>)}<th scope="col">Weights used</th></tr></thead>
           <tbody>
             {GROUPS.map((g) => { const w = PR.weights[g]; return (
               <tr key={g}>
                 <td className="team">{cap(GROUP_PLURAL[g])}</td><td className="n">{w.sample}</td><td className="n">{w.picks}</td>
-                {w.folds.map((f) => <td key={f.test_season} className="n">{f.auc_trained.toFixed(2)} / {f.auc_equal.toFixed(2)} <span className="muted">({f.test_picks} of {f.test_players})</span></td>)}
-                <td className={w.method === "trained" ? "strong" : undefined}>{w.method === "trained" ? "Trained" : "Equal"}</td>
+                {w.folds.map((f) => <td key={f.test_season} className="n">{f.auc_trained.toFixed(2)} / {f.auc_nonneg == null ? "–" : f.auc_nonneg.toFixed(2)} / {f.auc_equal.toFixed(2)} <span className="muted">({f.test_picks} of {f.test_players})</span></td>)}
+                <td className={w.method !== "equal" ? "strong" : undefined}>{{ trained: "Trained", nonneg: "Non-negative", equal: "Equal" }[w.method]}</td>
               </tr>
             ); })}
           </tbody>
@@ -243,13 +257,14 @@ export function Methods({ data }: { data: AppData }) {
       <p className="caption">Training sample: player-seasons in {PR.train_seasons.join(" and ")} with {PR.min_train_minutes}+ minutes. Higher is better. In brackets: UEFA picks among the players in the tested season.</p>
       <Scroll>
         <table>
-          <thead><tr><th scope="col">Position</th><th scope="col">Stat</th><th scope="col" className="n">Trained weight</th><th scope="col" className="n">Equal weight</th><th scope="col" className="n">Opponent-adjusted</th></tr></thead>
+          <thead><tr><th scope="col">Position</th><th scope="col">Stat</th><th scope="col" className="n">Trained weight</th><th scope="col" className="n">Non-negative</th><th scope="col" className="n">Equal weight</th><th scope="col" className="n">Opponent-adjusted</th></tr></thead>
           <tbody>
             {GROUPS.flatMap((g) => PR.features[g].map((k, i) => (
               <tr key={g + k}>
                 <td className="team">{i === 0 ? `${cap(GROUP_PLURAL[g])} (${population(PR, g).length} rated)` : ""}</td>
                 <td>{PR.stats[k].label}{PR.stats[k].lower_is_better ? " (lower is better)" : ""}</td>
                 <td className={`n${PR.weights[g].method === "trained" ? " strong" : ""}`}>{PR.weights[g].trained[k].toFixed(2)}</td>
+                <td className={`n${PR.weights[g].method === "nonneg" ? " strong" : ""}`}>{PR.weights[g].nonneg?.[k]?.toFixed(2) ?? "–"}</td>
                 <td className={`n${PR.weights[g].method === "equal" ? " strong" : ""}`}>{PR.weights[g].equal[k].toFixed(2)}</td>
                 <td className="n">{PR.stats[k].opponent_adjusted ? "Yes" : "No"}</td>
               </tr>

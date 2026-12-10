@@ -68,8 +68,13 @@ export const noOverall = (data: PlayerRatings, g: PosGroup) =>
 /** "Attacking output (non-penalty goals, shots)": a separate score with the stats it uses. */
 export const scoreLabel = (data: PlayerRatings, g: PosGroup, s: string) => {
   const d = data.scores?.[g]?.[s];
-  return d ? `${d.label} (${d.stats.map((k) => data.stats[k]?.label.toLowerCase() ?? k).join(", ")})` : s;
+  if (!d) return s;
+  const all = d.stats.length === data.features[g].length && d.stats.every((k) => data.features[g].includes(k));
+  return all ? `${d.label} (all ${d.stats.length} rated stats, equally weighted)`
+    : `${d.label} (${d.stats.map((k) => data.stats[k]?.label.toLowerCase() ?? k).join(", ")})`;
 };
+/** Scores shown beside an overall rating (Sportmonks midfielders: the all-round score), not in place of one. */
+export const sideScores = (data: PlayerRatings, g: PosGroup) => (data.no_overall?.[g] ? [] : Object.keys(data.scores?.[g] ?? {}));
 
 /** How each figure reads in a headline: [a big clear edge, a smaller clear edge]. */
 const PHRASE: Record<string, [string, string]> = {

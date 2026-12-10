@@ -3,7 +3,7 @@ import type { AppData, PlayerAdvanced, Season } from "../types";
 import { clubName, fmtDate, playerHref, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
-import { GROUP_PLURAL, cardSource, noOverall, population, scoreLabel } from "./ratingUtil";
+import { GROUP_PLURAL, cardSource, noOverall, population, scoreLabel, sideScores } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
@@ -144,6 +144,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
     const ci = rated?.ci?.rating[rated.main];
     // No overall rating for his position (midfielders): his separate scores instead, minutes move to the sample line.
     const none = rated ? noOverall(data.player_ratings, rated.main) : null;
+    const side = rated && rg?.rating != null ? sideScores(data.player_ratings, rated.main).filter((s) => rg?.scores?.[s] != null) : [];
     const among = rated ? `among ${population(data.player_ratings, rated.main).length} ${GROUP_PLURAL[rated.main]}` : "";
     const stats: CardSpec["stats"] = [
       { value: String(goals), label: "goals" },
@@ -156,16 +157,22 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
           label: `${scoreLabel(data.player_ratings, rated.main, s)}, ${among}${r ? `, 90% range ${Math.round(r[0])}–${Math.round(r[1])}` : ""}` });
       }
     } else {
-      stats.push({ value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: `minutes, from ${cov.stats_source}` });
+      // Four figures fit the card: with an all-round score beside the rating, minutes move to the sample line.
+      if (!side.length) stats.push({ value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: `minutes, from ${cov.stats_source}` });
       if (rated && rg?.rating != null) stats.push({
         value: [{ text: String(Math.round(rg.rating)), tone: "a" }],
         label: `statistical rating ${among}${ci ? `, 90% range ${Math.round(ci[0])}–${Math.round(ci[1])}` : ""}`,
       });
+      for (const s of side) {
+        const v = rg?.scores?.[s];
+        if (v != null) stats.push({ value: [{ text: String(Math.round(v)), tone: "a" }],
+          label: `${data.player_ratings.scores![rated!.main]![s].label.toLowerCase()}, every rated stat equally weighted` });
+      }
     }
     return {
       kicker: `${cardSource(data.player_ratings).kicker}Scouting report${club ? ` · ${club}` : ""}${position ? ` · ${position}` : ""}`,
       headline, stats, note: none ?? undefined,
-      sample: [matches != null ? plural(matches, "match", "matches") : null, none && fbMinutes ? `${fbMinutes.toLocaleString()} ${cov.stats_source} minutes` : null,
+      sample: [matches != null ? plural(matches, "match", "matches") : null, (none || side.length) && fbMinutes ? `${fbMinutes.toLocaleString()} ${cov.stats_source} minutes` : null,
         rated?.ci ? `${none ? "scores" : "rating"} from ${rated.ci.matches} ${data.player_ratings.source === "Sportmonks" ? "matches of Sportmonks statistics" : "FBref match reports"}` : null,
         fb.length ? `${cov.stats_source} ${[...new Set(fb.map((f) => f.season))].sort().join(", ")}` : null].filter(Boolean).join(" · "),
       date: `data to ${fmtDate(data.generated)}${cardSource(data.player_ratings).date}`,
@@ -204,6 +211,12 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
             {GROUP_PLURAL[rated.main]} with {data.player_ratings.min_minutes}+ minutes
             {rated.ci?.rating[rated.main] ? ` (90% range ${Math.round(rated.ci.rating[rated.main]![0])}–${Math.round(rated.ci.rating[rated.main]![1])})` : ""},
             {" "}from {data.player_ratings.source} statistics adjusted for opponent strength.{" "}
+            {sideScores(data.player_ratings, rated.main).map((s) => {
+              const v = rg.scores?.[s], r = rated.ci?.scores?.[rated.main]?.[s];
+              return v == null ? null : <span key={s}>{scoreLabel(data.player_ratings, rated.main, s)} <b>{Math.round(v)}</b>
+                {r ? ` (90% range ${Math.round(r[0])}–${Math.round(r[1])})` : ""}: the same stats with none counting more than another,
+                {" "}not tested against UEFA's picks as the rating is.{" "}</span>;
+            })}
             <a href={`#ratings/${rated.main}`}>All {GROUP_PLURAL[rated.main]}</a>
           </p>
         ) : noOverall(data.player_ratings, rated.main) && (

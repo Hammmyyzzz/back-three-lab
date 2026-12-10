@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
 import { clubName, fmtDate, fromSlug, ordinal, playerHref } from "../data";
-import { GROUP_ONE, GROUP_PLURAL, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, statUnit, verdict, cardSource, cardVerdict } from "./ratingUtil";
+import { GROUP_ONE, GROUP_PLURAL, sideScores, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, statUnit, verdict, cardSource, cardVerdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
@@ -54,6 +54,14 @@ function Side({ p, group, setGroup, tone, data }: {
           <span>statistical rating among {population(data, group).length} {GROUP_PLURAL[group]}, 0 to 100</span>
           {p.ci?.rating[group] && <span className="ci-text">90% range {Math.round(p.ci.rating[group]![0])}–{Math.round(p.ci.rating[group]![1])}, from {p.ci.matches} matches</span>}</p>
       )}
+      {sideScores(data, group).map((s) => {
+        const v = r?.scores?.[s], ci = p.ci?.scores?.[group]?.[s];
+        return (
+          <p key={s} className="cmp-rating cmp-score"><b>{v == null ? "–" : Math.round(v)}</b>
+            <span>{scoreLabel(data, group, s)}, 0 to 100 among {population(data, group).length} {GROUP_PLURAL[group]}; not tested against UEFA's picks</span>
+            {ci && <span className="ci-text">90% range {Math.round(ci[0])}–{Math.round(ci[1])}</span>}</p>
+        );
+      })}
       <dl className="cmp-mins">
         <div><dt>All matches</dt><dd>{p.minutes.toLocaleString()} min</dd></div>
         <div><dt>Vs top-{data.big_games?.top_n ?? 8} Elo</dt>
@@ -118,7 +126,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
     const v = verdict({ name: a, range: A.ci?.per90[k] }, { name: b, range: B.ci?.per90[k] }, data.stats[k].lower_is_better, "");
     return { key: k, label: data.stats[k].label, edge: v.edge, gap: Math.abs((A.groups[ga]?.pct[k] ?? 50) - (B.groups[gb]?.pct[k] ?? 50)), v };
   });
-  const scoreItems = (same && none ? Object.keys(data.scores?.[ga] ?? {}) : []).map((s) => {
+  const scoreItems = (same ? Object.keys(data.scores?.[ga] ?? {}) : []).map((s) => {
     const x = A.groups[ga]?.scores?.[s] ?? null, y = B.groups[gb]?.scores?.[s] ?? null;
     const v = verdict({ name: a, range: A.ci?.scores?.[ga]?.[s] }, { name: b, range: B.ci?.scores?.[gb]?.[s] }, false, "");
     return { key: s, label: data.scores?.[ga]?.[s]?.label ?? s, edge: v.edge, gap: x != null && y != null ? Math.abs(x - y) : 0, v, x, y };
