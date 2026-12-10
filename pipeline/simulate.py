@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import bracket
+import bracket_rules
 import league_table
 from upsets import is_upset
 
@@ -125,15 +127,10 @@ PR = json.loads((DATA / "predictor.json").read_text(encoding="utf-8"))
 fixtures = pd.read_csv(DATA / "fixtures.csv")
 played = pd.read_csv(DATA / "matches.csv")
 played = played[played.season == "2026/27"]
+played = played[played.phase == "League"]   # the league-phase table; knockout results go to the bracket
 
 
-def lam(team, opp, home):
-    a, b = PR["teams"][team], PR["teams"][opp]
-    c = PR["coef"]
-    x = PR["intercept"] + a["att"] + b["def"] + c.get("home", 0) * home
-    x += c.get("elo", 0) * (a["elo"] - b["elo"]) / 100
-    x += c.get("country", 0) * (a["country"] - b["country"])
-    return math.exp(x)
+lam = bracket.make_lam(PR)   # the goals model's expected goals for team v opp (home 1/0)
 
 
 clubs = sorted(set(played.home) | set(played.away))
@@ -148,10 +145,10 @@ for r in played.itertuples():
 lh = np.array([lam(r.home, r.away, 1) for r in fixtures.itertuples()])
 la = np.array([lam(r.away, r.home, 0) for r in fixtures.itertuples()])
 gh, ga = rng.poisson(lh, (N_SIMS, len(fixtures))), rng.poisson(la, (N_SIMS, len(fixtures)))
-base = league_table.base_arrays(played[played.phase == "League"], clubs)
+base = league_table.base_arrays(played, clubs)
 hi_ = np.array([ix[x] for x in fixtures.home]); ai_ = np.array([ix[x] for x in fixtures.away])
 rank, pts = league_table.rank_sims(hi_, ai_, gh, ga, len(clubs), rng.random((N_SIMS, len(clubs))), base=base)
-cur_rank = league_table.ranks(played[played.phase == "League"])
+cur_rank = league_table.ranks(played)
 played_n = {c: int(((played.home == c) | (played.away == c)).sum()) for c in clubs}
 live = []
 for c, i in ix.items():
@@ -182,6 +179,30 @@ for r, a, b in zip(fixtures.itertuples(), lh, la):
 app["simulation"]["2026/27|live"] = {"season": "2026/27", "mode": "live", "sims": N_SIMS, "teams": live,
                                      "after": str(played.date.max()), "remaining": int(len(fixtures))}
 app["upcoming"] = upcoming
+
+# ---------- 2026/27 knockout phase (bracket.py), from the same 10,000 league-phase runs ----------
+legs = pd.read_csv(DATA / "knockout_2026-27.csv").to_dict("records")
+for l in legs:
+    for k in ("home_goals", "away_goals", "leg"):
+        l[k] = None if pd.isna(l[k]) else int(l[k])
+league_done = len(played) == 144
+fixed_table = league_table.ranks(played, strict=True) if league_done else None
+ko = bracket.simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27", fixed_table=fixed_table)
+base_table = fixed_table or bracket.likely_table(clubs, rank)
+draws = ko.pop("draw_outcomes")
+app["bracket"] = {
+    "season": "2026/27", "sims": N_SIMS, "after": str(played.date.max()), "league_complete": league_done,
+    "final_venue": bracket_rules.FINAL_VENUE["2026/27"], "et_share": bracket.ET_SHARE, "penalties": 0.5,
+    "teams": sorted(({"team": c, **v} for c, v in ko["reach"].items()), key=lambda x: (-x["win"], -x["final"], -x["ko"])),
+    "slots": ko["slots"], "opponents": ko["opponents"],
+    # positions 1-24 for "Make your own bracket": the real table once the league phase ends, else the most likely one
+    "table": [c for c, _ in sorted(base_table.items(), key=lambda x: x[1])][:24],
+    # draw outcomes still possible (bracket.encode_draw); null = every outcome (no draw made yet)
+    "draws": None if len(draws) == 2048 else [bracket.encode_draw(d) for d in draws],
+    "legs": legs,
+    "ties": bracket.tie_matrices(clubs, lam, "2026/27"),
+}
+print("bracket: win", [(t["team"], t["win"]) for t in app["bracket"]["teams"][:5]], "| draws possible:", len(draws))
 app["predictor"] = {k: PR[k] for k in ("model", "features", "alpha", "half_life_days", "rho", "intercept", "coef", "teams", "h2h", "report")}
 
 # Each played match gets the model's pre-match forecast and the upset flag that follows from it (upsets.py).

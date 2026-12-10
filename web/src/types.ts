@@ -334,6 +334,45 @@ export interface SeasonSummary {
   champion: string | null; final: string | null; last_date: string; biggest_win: string;
 }
 
+/** A club and how often it fills a bracket slot (share of the 10,000 runs), most likely first. */
+export type SlotCandidate = [string, number];
+
+export type KnockoutRound = "Playoffs" | "Round of 16" | "Quarterfinals" | "Semifinals" | "Final";
+
+/** One real knockout leg (data/knockout_2026-27.csv); goals include extra time, `decided` FT, AET or "PEN h-a". */
+export interface KnockoutLeg {
+  round: KnockoutRound; leg: number; date: string; home: string; away: string;
+  home_goals: number | null; away_goals: number | null; decided: string; status: "played" | "scheduled";
+}
+
+/** Each club's chance of getting to each stage (pipeline/bracket.py). */
+export interface BracketTeam {
+  team: string;
+  ko: number;      // league positions 1-24
+  top8: number;    // straight to the round of 16 (the Simulator's figure)
+  r16: number; qf: number; sf: number; final: number; win: number;
+}
+
+export interface Bracket {
+  season: Season; sims: number; after: string; league_complete: boolean;
+  final_venue: { stadium: string; home_club: string | null };
+  et_share: number; penalties: number;
+  teams: BracketTeam[];
+  /** Slot occupants. Keys: po{h}{k}s / po{h}{k}u (play-off seeded / unseeded club), po{h}{k}w (its winner),
+   *  r16{h}{k}t (top-8 club), r16{h}{k}w, qf{h}{j}w, sf{h}w, champion. h: 0 = the half holding league position 1;
+   *  k: path 1-4 (1/2, 3/4, 5/6, 7/8 with their play-off ties); j: 0 = paths 1 v 4, 1 = paths 2 v 3. */
+  slots: Record<string, SlotCandidate[]>;
+  /** Likely opponents by round (po, r16, qf, sf, final), given the club gets there. */
+  opponents: Record<string, Partial<Record<"po" | "r16" | "qf" | "sf" | "final", SlotCandidate[]>>>;
+  /** League positions 1-24 for "Make your own bracket": the real table once the league phase ends, else the most likely. */
+  table: string[];
+  /** Draw outcomes still possible as 11-bit numbers (bracket.ts decodeDraw); null = every outcome. */
+  draws: number[] | null;
+  legs: KnockoutLeg[];
+  /** Model chances: two_legs[x][y] = x goes through with y at home in the second leg; final[x][y] = x wins the final. */
+  ties: { clubs: string[]; two_legs: (number | null)[][]; final: (number | null)[][] };
+}
+
 export interface AppData {
   generated: string;             // YYYY-MM-DD the pipeline last ran
   player_ratings: PlayerRatings;
@@ -358,5 +397,6 @@ export interface AppData {
   predictor: Predictor;
   availability: Availability;
   simulation: Record<string, Simulation>;
+  bracket: Bracket;
   models: { poisson: PoissonModel; logistic: { test_accuracy: number; baseline_accuracy: number }; elo: { k: number; home_advantage: number } };
 }

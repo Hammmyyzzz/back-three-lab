@@ -24,6 +24,17 @@ is parsed only as a baseline for the "Who benefits" comparison.
   hosts each return leg (quarter- and semi-final order drawn in 2024/25, by seeding from 2025/26) and `FINAL_VENUE`
   (home advantage in a final only for the club whose stadium it is: 2026/27 Atlético Madrid, never Real Madrid).
   `tests/test_bracket_rules.py` proves the rules against the real 2024/25 and 2025/26 brackets
+- `pipeline/bracket.py` the 2026/27 knockout simulation, called by simulate.py on the same 10,000 league-phase runs
+  (so the Bracket page's top-eight odds are the Simulator's). Draws as coin flips per path (only outcomes producing
+  the real pairings once drawn), two legs with home advantage per leg, extra time at a third of the 90-minute rate,
+  penalties 50/50, a neutral final except for the stadium's own club (`bracket_rules.FINAL_VENUE`); real legs and
+  winners are used as played. → `bracket` in app_data (reach odds, slot occupants, opponents, exact tie chances
+  for Make your own bracket). `check_knockout` is the rules check update_live.py runs. `tests/test_bracket_sim.py`
+- Knockout results: update_live.py writes drawn ties and results from football-data.org to
+  `data/raw/cl_2026-27_knockout.csv` (goals include extra time; football-data's fullTime adds the shoot-out, so goals
+  come from regularTime + extraTime; `PEN h-a` kept apart) and stops on any rule break or a knockout fixture before
+  the league phase is complete. parse_matches.py → played legs into matches.csv, every leg into
+  `data/knockout_2026-27.csv`. The workflow runs Wed/Thu Sep-Jun and Sundays in May-Jun. `tests/test_update_knockout.py`
 - `pipeline/upsets.py` the upset rule: the winner had under 20% (1 in 5) before kick-off, home or away; draws and
   shoot-outs never count. simulate.py adds `pre` and `upset` to each match; `tests/test_upsets.py`
 - `pipeline/simulate.py` → adds simulations, 2026/27 live odds, fixture forecasts and the predictor to `app_data.json`
@@ -98,7 +109,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)
 - `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`
 - `.github/workflows/deploy.yml` builds data + site and publishes to GitHub Pages
-- `.github/workflows/update-results.yml` runs `update_live.py` Wed + Thu 06:00 UTC, Sep-Jan (secret `FOOTBALL_DATA_KEY`),
+- `.github/workflows/update-results.yml` runs `update_live.py` Wed + Thu 06:00 UTC, Sep-Jun, and Sundays in May-Jun (secret `FOOTBALL_DATA_KEY`),
   commits changed data and starts the deploy
 
 ## Commands (Windows)
