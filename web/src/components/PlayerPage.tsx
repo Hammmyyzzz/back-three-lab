@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { AppData, PlayerAdvanced, Season } from "../types";
-import { clubName, fmtDate, playerHref, plural, teamHref } from "../data";
+import { clubName, fmtDate, fmtPos, num, playerHref, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { GROUP_ONE, GROUP_PLURAL, byJobs, cardSource, noOverall, population, scoreLabel, sideScores } from "./ratingUtil";
@@ -189,11 +189,9 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
           <p className="crumb"><a href="#players">Players</a>{club && <> / <a href={teamHref(club)}>{club}</a></>}</p>
           <p className="kicker">Scouting report</p>
           <h1>{player}</h1>
-          <DataCredit source={data.player_ratings.source} />
         </div>
         <div className="headline-stat"><b>{head.value}</b><span>{head.label}</span></div>
       </div>
-      <Share card={card} />
 
       <div className="summary">
         {total ? (
@@ -202,7 +200,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
           </p>
         ) : fb.length > 0 ? (
           <p>
-            {player}{position ? `, a ${position},` : ""} has played {fbMinutes.toLocaleString()} minutes of Champions League football for {andList(clubs)} since the new format began.
+            {player}{position ? `, a ${position},` : ""} has played {num(fbMinutes)} minutes of Champions League football for {andList(clubs)} since the new format began.
           </p>
         ) : board.length > 0 && (
           <p>{player} is on the {andList(board.map((x) => x.season))} leaderboard{board.length > 1 ? "s" : ""} for {andList(clubs)}.</p>
@@ -227,6 +225,8 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
         {latest && <p>{seasonSentence(latest, current, clubs.length > 1)}</p>}
         {sources && <p className="sources">{sources}</p>}
       </div>
+      <DataCredit source={data.player_ratings.source} />
+      <Share card={card} />
 
       {board.length > 0 && (
         <section>
@@ -258,7 +258,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
                 {fbSort.sorted.map((p) => (
                   <tr key={p.season + p.team}>
                     <td className="team pin">{p.season}</td><td className="team"><a href={teamHref(clubName(p.team))}>{clubName(p.team)}</a></td>
-                    <td>{p.position ?? "–"}</td><td className="n">{p.minutes}</td>
+                    <td>{fmtPos(p.position)}</td><td className="n">{num(p.minutes)}</td>
                     <td className="n">{dash(p.goals)}</td><td className="n">{dash(p.assists)}</td>
                     <td className="n">{dash(p.shots)}</td><td className="n">{dash(p.shots_on_target)}</td>
                     <td className="n">{dash(p.tackles_won)}</td><td className="n">{dash(p.interceptions)}</td>

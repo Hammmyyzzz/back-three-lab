@@ -1,5 +1,5 @@
 import type { AppData, PosGroup } from "../types";
-import { safeUrl } from "../data";
+import { num, safeUrl } from "../data";
 import { Scroll } from "./Scroll";
 import { GROUP_PLURAL, cap, groupList, population } from "./ratingUtil";
 
@@ -66,7 +66,7 @@ export function RoleRatingText({ data }: { data: AppData }) {
         <b>Opponent strength.</b> Each player is credited with his club's average pre-match opponent Elo that season.
         {" "}{cap(list(opp))} are scaled by the goals model's own Elo effect ({Math.exp(PR.opponent.elo_coef).toFixed(3)} times per
         100 points), so the same output against stronger opponents counts for more. A keeper's goals against is scaled the
-        other way. The average opponent was rated {PR.opponent.mean_opp_elo}.
+        other way. The average opponent was rated {num(PR.opponent.mean_opp_elo)}.
       </p>
       <p>
         <b>Not fitted to UEFA's picks.</b> Earlier versions learned their weights from UEFA's Team of the Season

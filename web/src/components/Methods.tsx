@@ -1,5 +1,5 @@
 import type { AppData, FeatureSelection, PosGroup, PredictorReport, TestScores } from "../types";
-import { fmtDate, pct, plural, safeUrl } from "../data";
+import { fmtDate, num, pct, plural, safeUrl } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { GROUP_PLURAL, cap, groupList, population } from "./ratingUtil";
@@ -36,12 +36,12 @@ export function Methods({ data }: { data: AppData }) {
     <section className="prose-page">
       <p className="kicker">Methods</p>
       <h1>How the numbers are made, and how well they test</h1>
-      <DataCredit source={PR.source} />
       <p className="standfirst">
         Everything here is rebuilt from the match files after every matchday. The goals model was chosen on one
         season and then checked on another it never saw; the results below are from that check, not from the data
         it was fitted on.
       </p>
+      <DataCredit source={PR.source} />
       <ul className="toc">
         {[["elo", "Elo ratings"], ["poisson", "The goals model"], ["dc", "Dixon-Coles"], ["walk", "Walk-forward testing"],
           ["results", "Test results"], ["mc", "Monte Carlo"], ["rating", "Statistical player rating"], ["ranges", "Confidence ranges"], ["limits", "Limitations"]].map(([id, t]) => (
@@ -206,7 +206,7 @@ export function Methods({ data }: { data: AppData }) {
           club's average pre-match opponent Elo that season. {cap(Object.entries(PR.stats).filter(([k, v]) => v.opponent_adjusted && !v.lower_is_better && k !== "goals_against").map(([, v]) => v.label.toLowerCase()).join(", "))} are scaled by the goals model's own Elo
           effect ({Math.exp(PR.opponent.elo_coef).toFixed(3)} times per 100 points), so the same output against stronger opponents
           counts for more; a keeper's goals against is scaled the other way. {cap(Object.entries(PR.stats).filter(([, v]) => !v.opponent_adjusted).map(([, v]) => v.label.toLowerCase()).join(", "))} are
-          left as they are. The average opponent was rated {PR.opponent.mean_opp_elo}.
+          left as they are. The average opponent was rated {num(PR.opponent.mean_opp_elo)}.
         </p>
         <p>
           <b>Big games.</b>{" "}

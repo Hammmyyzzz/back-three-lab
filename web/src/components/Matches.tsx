@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Match, Season, Upcoming } from "../types";
-import { chancePct, fmtDate, safeUrl, teamHref, upsetText } from "../data";
+import { fmtDate, oddsLine, safeUrl, teamHref, upsetText } from "../data";
 
 const SEASONS = ["All", "2026/27", "2025/26", "2024/25", "Upcoming"] as const;
 const STAGES = ["All", "League phase", "Knockout play-offs", "Round of 16", "Quarter-finals", "Semi-finals", "Final"] as const;
@@ -32,7 +32,7 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
     <section>
       <p className="kicker">Matches</p>
       <h1>{matches.length} results, {matches.filter((m) => m.upset).length} of them upsets</h1>
-      <p className="lede">Every result, how it was decided and the model’s chance of a home win before kick-off, with a highlights search for each. A result is an upset when the winner had less than a 1‑in‑5 chance before kick-off, at home or away; draws, including ties settled on penalties, are never upsets. Switch to Upcoming for forecasts of the remaining 2026/27 fixtures.</p>
+      <p className="lede">Every result, how it was decided and the model’s chances for each side before kick-off, with a highlights search for each. A result is an upset when the winner had less than a 1‑in‑5 chance before kick-off, at home or away; draws, including ties settled on penalties, are never upsets. Switch to Upcoming for forecasts of the remaining 2026/27 fixtures.</p>
       <div className="controls">
         <input type="search" placeholder="Search a club" aria-label="Search a club" value={q} onChange={(e) => { setQ(e.target.value); reset(); }} />
         <select value={season} onChange={(e) => { setSeason(e.target.value as typeof season); reset(); }} aria-label="Season">
@@ -57,7 +57,7 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
             <div className="a"><a href={teamHref(u.away)}>{u.away}</a></div>
             <div className="pc">
               <div className="pb"><i style={{ width: pc(u.p_home) }} /></div>
-              <div className="pt">{pc(u.p_home)} · draw {pc(u.p_draw)} · {pc(u.p_away)}</div>
+              <div className="pt">{oddsLine(u.home, u.away, u.p_home, u.p_draw, u.p_away)}</div>
             </div>
             <div className="lk pt">xG {u.xg_home.toFixed(1)}–{u.xg_away.toFixed(1)}</div>
           </div>
@@ -72,7 +72,7 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
               <div className="a"><a href={teamHref(m.away)}>{m.away}</a></div>
               <div className="pc">
                 <div className="pb"><i style={{ width: m.pre ? pc(m.pre.p_home) : 0 }} /></div>
-                <div className="pt">{m.pre ? `Home win ${chancePct(m.pre.p_home)}` : "No forecast"} · {decided(m)}</div>
+                <div className="pt">{m.pre ? oddsLine(m.home, m.away, m.pre.p_home, m.pre.p_draw, m.pre.p_away) : "No forecast"} · {decided(m)}</div>
                 {up && <div className="up-tag">{up}</div>}
               </div>
               <div className="lk"><a href={safeUrl(m.highlights)} target="_blank" rel="noopener noreferrer">Highlights ↗</a></div>

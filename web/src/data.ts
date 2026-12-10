@@ -80,6 +80,8 @@ export function fromGoals(xgHome: number, xgAway: number, rho: number): Predicti
 }
 
 export const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
+/** A percentile as an ordinal; under 1 reads "<1st", never "0th". */
+export const pctile = (p: number) => (p < 1 ? "<1st" : ordinal(Math.round(p)));
 export const ordinal = (n: number) =>
   n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th");
 /** "2026-12-09" -> "9 Dec 2026", read as a calendar date (no time-zone shift). */
@@ -159,7 +161,16 @@ export function playerLabel(data: AppData, id: string): string | undefined {
 
 /** "Quarter-finals" -> "quarter-finals", for use mid-sentence. */
 export const stagePhrase = (s: string) => (s === "Final" ? "final" : s.charAt(0).toLowerCase() + s.slice(1));
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
+/** Every number with thousands separators: 1,170 minutes, Elo 1,528. */
+export const num = (n: number) => n.toLocaleString("en-GB");
+/** Lower-case a label for running text, keeping proper nouns: "Elo gap only" -> "Elo gap only". */
+export const lc = (s: string) => s.toLowerCase().replace(/\belo\b/g, "Elo").replace(/\buefa\b/g, "UEFA").replace(/\bxg\b/g, "xG");
+/** FBref's run-together position codes, one per position: "MFFW" -> "MF, FW". */
+export const fmtPos = (p: string | null | undefined) => (p ? (p.match(/[A-Z]{2}/g) ?? [p]).join(", ") : "–");
+/** Pre-match odds naming both clubs: "Arsenal 61% · draw 21% · Real Madrid 18%". */
+export const oddsLine = (home: string, away: string, ph: number, pd: number, pa: number, f: (v: number) => string = chancePct) =>
+  `${home} ${f(ph)} · draw ${f(pd)} · ${away} ${f(pa)}`;
 
 /** "Upset: Porto had a 9% chance": the winner's pre-match chance, on rows flagged as upsets (pipeline/upsets.py). */
 /** A pre-match chance as a whole percentage, except just under the 20% upset line: 0.197 is "19.7%", never "20%". */

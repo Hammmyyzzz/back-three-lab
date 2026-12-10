@@ -3,7 +3,7 @@ import type { Availability, AvailabilityPlayer, Match, Predictor as Model, TeamR
 import { cardVerdict, verdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
-import { fromGoals, fromSlug, pct, predict, safeUrl, slug, teamHref, type Prediction } from "../data";
+import { fromGoals, fromSlug, num, oddsLine, pct, predict, safeUrl, slug, teamHref, type Prediction } from "../data";
 import { DataCredit } from "./DataCredit";
 
 const fromIso = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -101,7 +101,7 @@ function Detail({ p, home, away, model, matches }: { p: Prediction; home: string
         <div>
           <h3>Score probabilities</h3>
           <table className="score-grid">
-            <caption className="caption">Rows: {home} goals. Columns: {away} goals. Percent chance of each exact score; the three most likely are in blue.</caption>
+            <caption className="caption">Rows: {home} goals. Columns: {away} goals. Percent chance of each exact score; the three most likely are highlighted.</caption>
             <thead><tr><th scope="col"><span className="sr-only">{home} goals</span></th>{[0, 1, 2, 3, 4, 5].map((j) => <th key={j} scope="col" className="n">{j}</th>)}</tr></thead>
             <tbody>
               {p.grid.map((row, i) => (
@@ -251,11 +251,11 @@ export function Predictor({ model, availability, matches, ranges, args, generate
     const where = venue === "neutral" ? "neutral venue" : `at ${venue === "home" ? home : away}`;
     return {
       kicker: `Predictor · ${home} v ${away}, ${where}`,
-      headline: `${home} ${pct(p.win)}, draw ${pct(p.draw)}, ${away} ${pct(p.loss)}`,
+      headline: oddsLine(home, away, p.win, p.draw, p.loss, (v) => pct(v)),
       stats: [
         { value: [{ text: p.xgHome.toFixed(2), tone: "a" }, { text: " – ", tone: "mute" }, { text: p.xgAway.toFixed(2), tone: "b" }], label: "expected goals" },
         { value: top[0].score, label: `most likely score, ${pct(top[0].v)}` },
-        { value: [{ text: String(Math.round(model.teams[home].elo)), tone: "a" }, { text: " v ", tone: "mute" }, { text: String(Math.round(model.teams[away].elo)), tone: "b" }], label: "Elo rating now" },
+        { value: [{ text: num(Math.round(model.teams[home].elo)), tone: "a" }, { text: " v ", tone: "mute" }, { text: num(Math.round(model.teams[away].elo)), tone: "b" }], label: "Elo rating now" },
         ...(H && A && gv ? [{
           value: [{ text: H.gf.value.toFixed(2), tone: "a" as const }, { text: " v ", tone: "mute" as const }, { text: A.gf.value.toFixed(2), tone: "b" as const }],
           // "far apart" when one scores half as many again, "apart" from a fifth more; never "too close to call" beside such a gap
@@ -272,10 +272,11 @@ export function Predictor({ model, availability, matches, ranges, args, generate
     <section>
       <p className="kicker">Predictor</p>
       <h1>{home === away ? "Pick two different clubs" : (
-        <><span className="nowrap">{home} {pct(p.win)},</span> <span className="nowrap">draw {pct(p.draw)},</span> <span className="nowrap">{away} {pct(p.loss)}</span></>
+        <><span className="nowrap">{home} {pct(p.win)} ·</span> <span className="nowrap">draw {pct(p.draw)} ·</span> <span className="nowrap">{away} {pct(p.loss)}</span></>
       )}</h1>
-      {home !== away && <Share card={card} />}
       <p className="lede">Pick any two clubs and a venue. The chances come from the walk-forward tested goals model, the same one behind the simulator.</p>
+      {adj && <DataCredit source={availability.stats_source.startsWith("Sportmonks") ? "Sportmonks" : "FBref"} />}
+      {home !== away && <Share card={card} />}
       <div className="controls">
         <span className="matchup">
           <select value={home} onChange={(e) => setHome(e.target.value)} aria-label="Home club">
@@ -306,7 +307,6 @@ export function Predictor({ model, availability, matches, ranges, args, generate
         <aside className="availability" aria-label="Availability adjustment">
           <h3>Availability adjustment</h3>
           <p className="muted small">Not part of the tested model. {availability.method}</p>
-          <DataCredit source={availability.stats_source.startsWith("Sportmonks") ? "Sportmonks" : "FBref"} />
           {sides.map((s) => (s.own.length > 0 || s.oppDef.length > 0) && (
             <p key={s.team}>
               {s.own.length > 0 && <>Without <Names players={s.own} /></>}
@@ -324,7 +324,7 @@ export function Predictor({ model, availability, matches, ranges, args, generate
                 {av.players.map((x) => (
                   <li key={x.player}>
                     <PlayerLink p={x} /> · {x.status}{!x.counted && " (not counted)"} · {x.goals + x.assists} of {av.team_goals_assists} goals + assists ({pct(x.attack_share)})
-                    {x.defender && <> · {x.minutes} of {av.team_defender_minutes} defender and goalkeeper minutes ({pct(x.defence_share)})</>}
+                    {x.defender && <> · {num(x.minutes)} of {num(av.team_defender_minutes)} defender and goalkeeper minutes ({pct(x.defence_share)})</>}
                     <span className="muted"> · checked {x.date_checked}</span>
                   </li>
                 ))}

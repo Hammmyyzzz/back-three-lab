@@ -146,6 +146,7 @@ tr.click:hover td.pin { background: var(--hover); }
 .fig { padding: var(--sp-3) 0 var(--sp-4); border-bottom: var(--line); }
 .fig b { display: block; font: var(--w-display) var(--fs-num)/1 var(--display); letter-spacing: var(--track-display); }
 .fig b.accent { color: var(--accent); }
+.fig b.pending { font-size: var(--fs-h3); line-height: var(--lh-display); }
 .fig span { display: block; color: var(--mute); font-size: var(--fs-sm); line-height: var(--lh-snug); margin-top: var(--sp-2); max-width: 30ch; }
 
 /* Home */
@@ -360,6 +361,7 @@ footer.site p { margin: 0 0 var(--sp-2); }
 .cmp-area { font-size: var(--fs-xs); font-weight: var(--w-bold); color: var(--mute); margin: var(--sp-5) 0 var(--sp-1); }
 .cmp-label .cmp-only { font-style: italic; }
 .cmp-line .track.off i { opacity: .35; }
+.role-label { margin: var(--sp-2) 0; font-size: var(--fs-sm); font-weight: var(--w-bold); color: var(--ink); }
 .cmp-none { margin: var(--sp-2) 0 var(--sp-0); font-size: var(--fs-sm); font-weight: var(--w-bold); color: var(--ink); }
 .cmp-score b { font-size: var(--fs-h2); } .cmp-score + .cmp-score { margin-top: var(--sp-1); }
 .none-note { font-weight: var(--w-bold); color: var(--ink); }
@@ -435,7 +437,6 @@ tr.group th:first-child { text-align: left; }
 /* Share: copy the exact view's link, or download its 1200×675 card. */
 .share { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0 var(--sp-1); }
 .share .chip:disabled { opacity: 0.6; cursor: progress; }
-.cmp-section { font-size: var(--fs-h3); margin: var(--sp-7) 0 0; }
 /* A role rating's parts (Compare, player pages): small labelled numbers in a wrapping row. */
 .jobs { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: var(--sp-2) 0 0; }
 .jobs > div { display: flex; flex-direction: column; min-width: 0; }

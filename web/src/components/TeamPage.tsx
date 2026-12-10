@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { AppData, Match, PlayerAdvanced, Stage, TeamSeason } from "../types";
-import { NAT, clubName, fmtDate, ordinal, pct, playerHref, plural, safeUrl, stagePhrase, teamHref, upsetText, chancePct } from "../data";
+import { NAT, clubName, fmtDate, fmtPos, num, oddsLine, ordinal, pct, playerHref, plural, safeUrl, stagePhrase, teamHref, upsetText } from "../data";
 import { EloChart, Figure } from "./charts";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
@@ -47,7 +47,7 @@ function MatchRow({ m, team }: { m: Match; team: string }) {
       <div className="sc">{m.hg}–{m.ag}</div>
       <div className="a">{other(m.away)}</div>
       <div className="pc"><div className="pb"><i style={{ width: `${p ?? 0}%` }} /></div>
-        <div className="pt">{m.pre ? `Home win ${chancePct(m.pre.p_home)} before kick-off` : "No forecast"}{m.decided.startsWith("PEN") ? ` · pens ${m.decided.split(" ")[1]}` : m.decided === "AET" ? " · after extra time" : ""}</div>
+        <div className="pt">{m.pre ? oddsLine(m.home, m.away, m.pre.p_home, m.pre.p_draw, m.pre.p_away) : "No forecast"}{m.decided.startsWith("PEN") ? ` · pens ${m.decided.split(" ")[1]}` : m.decided === "AET" ? " · after extra time" : ""}</div>
         {up && <div className="up-tag">{up}</div>}</div>
       <div className="lk"><a href={safeUrl(m.highlights)} target="_blank" rel="noopener noreferrer">Highlights ↗</a></div>
     </div>
@@ -86,8 +86,8 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
       ? `${team}: ${ordinal(live.rank_now)} in 2026/27, top eight in ${pct(live.p_top8)} of 10,000 simulations`
       : `${team}: ${ordinal(eloRank)} of ${data.all_teams.length} clubs by Elo in the new format`,
     stats: [
-      { value: String(club.elo_now), label: `Elo now, ${ordinal(eloRank)} of ${data.all_teams.length} clubs` },
-      { value: `${club.won}-${club.drawn}-${club.lost}`, label: `won, drawn, lost; ${club.ppg.toFixed(2)} points a match` },
+      { value: num(club.elo_now), label: `Elo now, ${ordinal(eloRank)} of ${data.all_teams.length} clubs` },
+      { value: `${club.won}-${club.drawn}-${club.lost}`, label: `won, drawn, lost; ${club.ppg.toFixed(2)} points per match` },
       { value: [{ text: club.gf_pg.toFixed(2), tone: "a" }, { text: "–", tone: "mute" }, { text: club.ga_pg.toFixed(2), tone: "b" }],
         label: tr ? `goals for and against a match; 90% ranges ${tr.gf.range[0].toFixed(2)}–${tr.gf.range[1].toFixed(2)} and ${tr.ga.range[0].toFixed(2)}–${tr.ga.range[1].toFixed(2)}` : "goals for and against a match" },
       live ? { value: [{ text: pct(live.p_top8), tone: "a" }], label: `chance of a 2026/27 top-eight finish, projected ${live.mean_pts} points` }
@@ -107,16 +107,15 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
           <h1>{team}</h1>
         </div>
         <div className="headline-stat">
-          <b>{club.elo_now}</b>
+          <b>{num(club.elo_now)}</b>
           <span>Elo rating now, {ordinal(eloRank)} of the {data.all_teams.length} clubs that have played in the new format</span>
         </div>
       </div>
-      <Share card={card} />
 
       <div className="summary">
         <p>
           {team} have played {plural(club.played, "Champions League match", "Champions League matches")} in the new format over {plural(club.seasons, "season")}:
-          {" "}{club.won} won, {club.drawn} drawn, {club.lost} lost, scoring {club.gf} and conceding {club.ga}. That is {club.ppg.toFixed(2)} points a match.
+          {" "}{club.won} won, {club.drawn} drawn, {club.lost} lost, scoring {club.gf} and conceding {club.ga}. That is {club.ppg.toFixed(2)} points per match.
         </p>
         {atk && def && (
           <p>
@@ -138,11 +137,13 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
           </p>
         )}
       </div>
+      {squad.length > 0 && <DataCredit source={data.players.coverage.stats_source} />}
+      <Share card={card} />
 
       <section>
         <div className="figs">
           <div className="fig"><b>{club.played}</b><span>matches: {club.won} won, {club.drawn} drawn, {club.lost} lost</span></div>
-          <div className="fig"><b>{club.ppg.toFixed(2)}</b><span>points a match</span></div>
+          <div className="fig"><b>{club.ppg.toFixed(2)}</b><span>points per match</span></div>
           <div className="fig"><b>{club.gf_pg.toFixed(2)}–{club.ga_pg.toFixed(2)}</b><span>goals for and against a match</span></div>
           {live
             ? <div className="fig"><b className="accent">{pct(live.p_top8)}</b><span>chance of a 2026/27 top-eight finish, projected {live.mean_pts} points</span></div>
@@ -152,7 +153,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
 
       <section>
         <h2 className="section-rule">Rating through the new format</h2>
-        <Figure caption={`${team} in blue; every other club in grey. Elo rating after each match, starting from 1500; wins against stronger sides and bigger margins move it more.`}>
+        <Figure caption={`${team} highlighted against every other club. Elo rating after each match, starting from 1500; wins against stronger sides and bigger margins move it more.`}>
           <EloChart history={data.elo_history} team={team} seasonStarts={data.season_starts} total={data.match_dates.length} />
         </Figure>
       </section>
@@ -170,7 +171,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
                   <td className="n">{s.gf}</td><td className="n">{s.ga}</td>
                   <td className="n">{s.league_pts}</td><td className="n">{s.league_rank}</td>
                   <td><span className={`pill ${s.reached === "Winners" ? "win" : ""}`}>{s.reached}</span></td>
-                  <td className="n">{s.performance_index.toFixed(1)}</td><td className="n">{s.sos}</td>
+                  <td className="n">{s.performance_index.toFixed(1)}</td><td className="n">{num(s.sos)}</td>
                 </tr>
               ))}
             </tbody>
@@ -189,18 +190,17 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
               <div className="sc mute-sc" title="Most likely score">{u.likely.replace("-", "–")}</div>
               <div className="a">{u.away === team ? u.away : <a href={teamHref(u.away)}>{u.away}</a>}</div>
               <div className="pc"><div className="pb"><i style={{ width: pct(u.p_home) }} /></div>
-                <div className="pt">{pct(u.p_home)} · draw {pct(u.p_draw)} · {pct(u.p_away)}</div></div>
+                <div className="pt">{oddsLine(u.home, u.away, u.p_home, u.p_draw, u.p_away)}</div></div>
               <div className="lk pt">xG {u.xg_home.toFixed(1)}–{u.xg_away.toFixed(1)}</div>
             </div>
           ))}
-          <p className="note">Most likely score in grey, then the goals model's chances of a home win, a draw and an away win.</p>
+          <p className="note">The most likely score, then each club's chance of winning and the chance of a draw, from the goals model.</p>
         </section>
       )}
 
       {squad.length > 0 && (
         <section>
           <h2 className="section-rule">Squad in 2026/27</h2>
-          <DataCredit source={data.players.coverage.stats_source} />
           <Scroll>
             <table>
               <thead><tr><SortHeaders columns={SQUAD_COLUMNS} {...squadSort} /></tr></thead>
@@ -208,8 +208,8 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
                 {squadSort.sorted.map((p) => (
                   <tr key={p.id}>
                     <td className="team pin"><a href={playerHref(p.id)}>{p.player}</a></td>
-                    <td>{p.position ?? "–"}</td>
-                    <td className="n">{p.minutes}</td><td className="n">{p.goals ?? "–"}</td><td className="n">{p.assists ?? "–"}</td>
+                    <td>{fmtPos(p.position)}</td>
+                    <td className="n">{num(p.minutes)}</td><td className="n">{p.goals ?? "–"}</td><td className="n">{p.assists ?? "–"}</td>
                     <td className="n">{p.shots ?? "–"}</td><td className="n">{p.tackles_won ?? "–"}</td>
                   </tr>
                 ))}

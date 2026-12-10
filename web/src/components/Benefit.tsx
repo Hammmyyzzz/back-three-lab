@@ -49,12 +49,12 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
         {era.map(([b, l]) => <div key={l}><b>{b}</b><small>{l}</small></div>)}
       </div>
 
-      <h3 className="gap">Clubs: {depth ? "rounds reached" : "points per game"}, old format → new format</h3>
+      <h2 className="section-rule gap">Clubs: {depth ? "rounds reached" : "points per match"}, old format → new format</h2>
       <div className="controls">
-        <button className="chip" aria-pressed={!depth} onClick={() => setDepth(false)}>Points per game</button>
+        <button className="chip" aria-pressed={!depth} onClick={() => setDepth(false)}>Points per match</button>
         <button className="chip" aria-pressed={depth} onClick={() => setDepth(true)}>Rounds reached</button>
       </div>
-      <Figure caption={<>Each row is a club with 12+ matches in both formats. Hollow dot: old format, 2021/22 to 2023/24. Solid dot: new format, from 2024/25; blue where the club improved, orange where it got worse.</>}>
+      <Figure caption={<>Each row is a club with 12+ matches in both formats. Hollow dot: old format, 2021/22 to 2023/24. Solid dot: new format, from 2024/25. Clubs that improved are highlighted; the change column gives the difference.</>}>
         <Dumbbell
           rows={rows.map((c) => ({ key: c.team, label: c.team, a: c.a, b: c.b, link: true }))}
           fmt={(v) => v.toFixed(depth ? 1 : 2)}
@@ -66,8 +66,8 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
 
       <div className="two gap">
         <div>
-          <h3>Countries</h3>
-          <p className="lede">Points per game for each country’s clubs, old format against new.</p>
+          <h2 className="section-rule">Countries</h2>
+          <p className="lede">Points per match for each country’s clubs, old format against new.</p>
           <Scroll>
             <table>
               <thead><tr><SortHeaders columns={COUNTRY_COLUMNS} {...countries} /></tr></thead>
@@ -86,7 +86,7 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
           </Scroll>
         </div>
         <div>
-          <h3>Players</h3>
+          <h2 className="section-rule">Players</h2>
           {scorers[0] && <p className="lede">Eight league games instead of six means more chances: {scorers[0].player} has at least {scorers[0].goals} Champions League goals across the three new-format seasons.</p>}
           <Bars items={scorers.map((p) => ({ key: p.id, id: p.id, player: p.player, club: p.club, value: p.goals }))} metric="Goals" />
         </div>

@@ -1,5 +1,5 @@
 import type { CalibrationBin, LoggedPrediction, TrackRecord as TR } from "../types";
-import { fmtDate, plural, teamHref } from "../data";
+import { fmtDate, lc, num, plural, teamHref } from "../data";
 import { Scroll } from "./Scroll";
 import { Figure, useWidth } from "./charts";
 
@@ -80,9 +80,9 @@ export function TrackRecord({ data }: { data: TR }) {
       </p>
 
       <div className="figs">
-        <div className="fig"><b className="accent">{data.logged}</b><span>forecasts logged; {plural(data.scored, "match", "matches")} played, {pending} still to come</span></div>
-        <div className="fig"><b>{s ? pc(s.accuracy) : "–"}</b><span>picked the right result{s ? `; Elo alone ${pc(s.base_accuracy)}` : ", once matches are played"}</span></div>
-        <div className="fig"><b>{s ? r3(s.rps) : "–"}</b><span>ranked probability score, lower is better{s ? `; Elo alone ${r3(s.base_rps)} (${better})` : ""}</span></div>
+        <div className="fig"><b className="accent">{num(data.logged)}</b><span>forecasts logged; {plural(data.scored, "match", "matches")} played, {pending} still to come</span></div>
+        <div className="fig">{s ? <b>{pc(s.accuracy)}</b> : <b className="pending">First scored after {data.first_round}</b>}<span>picked the right result{s ? `; Elo alone ${pc(s.base_accuracy)}` : ""}</span></div>
+        <div className="fig">{s ? <b>{r3(s.rps)}</b> : <b className="pending">First scored after {data.first_round}</b>}<span>ranked probability score, lower is better{s ? `; Elo alone ${r3(s.base_rps)} (${better})` : ""}</span></div>
       </div>
 
       <h2 className="section-rule">Running score</h2>
@@ -157,7 +157,7 @@ export function TrackRecord({ data }: { data: TR }) {
 
       <p className="note">
         Model: {data.model}, the goals model chosen by walk-forward testing (see <a href="#methods">Methods</a>). Baseline:
-        the {data.baseline.toLowerCase()} model, the same Poisson maths with only the Elo gap and home advantage. RPS (ranked
+        the {lc(data.baseline)} model, the same Poisson maths with only the Elo gap and home advantage. RPS (ranked
         probability score) measures the whole home/draw/away forecast, 0 being perfect; accuracy counts how often the most likely
         result happened. Bold figures are the probability given to what actually happened. Each row keeps the time it was logged,
         the code version and the date of the latest result the model had seen (hover the logged date). The log is
