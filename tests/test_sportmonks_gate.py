@@ -1,9 +1,11 @@
-"""Sportmonks player stats on the live site, and only derived numbers leave this machine.
+"""Sportmonks player stats stay off the live site until Sportmonks consents in writing.
 
-SPORTMONKS_PUBLISHED (pipeline/player_source.py) is on, with Sportmonks' written consent to store the data and
-publish derived numbers. The raw responses (data/raw/sportmonks/) and the per-match file (data/sportmonks/) are
-never committed or deployed; the only Sportmonks-derived files in git are the season totals
-(data/players_sportmonks.csv) and the built ratings (data/player_ratings.json), and the site gets only app_data.json.
+SPORTMONKS_PUBLISHED (pipeline/player_source.py) is off: consent to publish derived numbers is pending (it was
+switched on in error on 10 Dec 2026, the consent then on file being Sports Reference's for FBref). While it is off,
+nothing derived from Sportmonks is committed or deployed: not the raw responses (data/raw/sportmonks/), the per-match
+file (data/sportmonks/), the season totals (data/players_sportmonks.csv) or the ratings (data/player_ratings.json),
+and app_data.json is built from FBref with no Sportmonks-only field filled. Locally, `ratings.py --preview` writes the
+Sportmonks figures to web/preview/ (gitignored), read only by the dev server.
 """
 import json
 import subprocess
@@ -34,6 +36,24 @@ class SportmonksGate(unittest.TestCase):
         ignored = subprocess.run(["git", "check-ignore", "data/raw/sportmonks/x.json", "data/sportmonks/player_matches.csv",
                                   "web/preview/x.json"], cwd=ROOT, capture_output=True, text=True).stdout.split()
         self.assertEqual(len(ignored), 3, "the raw and per-match Sportmonks folders must stay gitignored")
+
+    def test_unpublished_means_nothing_derived_in_git_or_on_the_site(self):
+        if player_source.SPORTMONKS_PUBLISHED:
+            return
+        derived = ["data/players_sportmonks.csv", "data/player_ratings.json"]
+        tracked = subprocess.run(["git", "ls-files", *derived], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual(tracked, [], "Sportmonks-derived files are tracked by git while unpublished")
+        ignored = subprocess.run(["git", "check-ignore", *derived], cwd=ROOT, capture_output=True, text=True).stdout.split()
+        self.assertEqual(len(ignored), 2, "the Sportmonks-derived files must be gitignored while unpublished")
+        sm_only = set(player_source.TOTALS_COLUMNS) - set(player_source.season_totals("fbref").columns)
+        for f in APPS:
+            text = (ROOT / f).read_text(encoding="utf-8")
+            self.assertNotIn("sportmonks", text.lower(), f"{f} mentions Sportmonks")
+            pr = json.loads(text)["player_ratings"]
+            self.assertFalse(pr.get("roles") or pr.get("validation") or pr.get("possession_adjusted") or pr.get("extra_stats"),
+                             f"{f} has Sportmonks-only rating fields filled")
+            self.assertEqual(set(pr["stats"]) & sm_only, set(), f"{f} has stats only Sportmonks records")
+            self.assertFalse(any(p["id"].isdigit() for p in pr["players"]), f"{f} has Sportmonks player IDs")
 
     def test_derived_files_hold_no_per_match_rows(self):
         if not player_source.SPORTMONKS_PUBLISHED:

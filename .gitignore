@@ -18,6 +18,9 @@ web/preview/
 # Sportmonks: raw responses and everything derived from them stay local until the terms are confirmed
 data/raw/sportmonks/
 data/sportmonks/
+# Derived from Sportmonks: local until Sportmonks consents in writing to publishing derived numbers
+data/players_sportmonks.csv
+data/player_ratings.json
 # DuckDB copy of the data, rebuilt by pipeline/build_db.py on every run
 data/backthree.duckdb
 data/backthree.duckdb.tmp

@@ -18,19 +18,24 @@ is parsed only as a baseline for the "Who benefits" comparison.
   format in `data/availability_README.md`) to `app_data.json`. An adjustment shown in the Predictor, not part of the tested model
 - `pipeline/player_source.py` the player-stats source in one place: `season_totals(src)` and `match_rows(src)` give
   FBref's columns from either FBref (committed `players_advanced.csv`, `players_matches.csv`) or Sportmonks
-  (`data/sportmonks/player_matches.csv`, local). `SPORTMONKS_PUBLISHED = True` (10 Dec 2026, the user has Sportmonks'
-  written consent to store the data and publish derived numbers): the site's player stats are Sportmonks'. Only derived
-  numbers are committed: `data/players_sportmonks.csv` (season totals, `TOTALS_COLUMNS`, written by sportmonks_extract.py)
-  and `data/player_ratings.json` (ratings.py's output). Without the per-match file (CI) season_totals reads the totals,
-  match_rows is None, ratings.py keeps player_ratings.json and build_db skips the two rating checks.
-  `tests/test_sportmonks_gate.py` enforces it.
+  (`data/sportmonks/player_matches.csv`, local). **Sportmonks consent is still pending: `SPORTMONKS_PUBLISHED = False`.**
+  It was switched on 10 Dec 2026 in error (the written consent on file is from Sports Reference, for FBref, not from
+  Sportmonks) and switched off the same day; the live site's player stats are FBref's. Never set it to True, commit or
+  deploy anything derived from Sportmonks without the user confirming Sportmonks' own written consent. While off, nothing
+  from Sportmonks is committed: `data/players_sportmonks.csv` (season totals, `TOTALS_COLUMNS`) and
+  `data/player_ratings.json` (ratings.py's Sportmonks output) are gitignored and local, like the raw and per-match files.
+  Locally `ratings.py --preview` writes the Sportmonks figures to `web/preview/` (gitignored), which only the dev server
+  reads (banner "Preview, not published"); `npm run build` never includes it. If consent arrives: set the flag, un-ignore
+  the two derived files and commit them (then CI reads the totals and ratings.py keeps player_ratings.json).
+  `tests/test_sportmonks_gate.py` enforces both states (off: no derived file tracked, no Sportmonks field, stat or ID in
+  any app_data.json).
   analyze, availability and ratings read player stats only through it. Players are keyed by `pid`, never by name:
   the Sportmonks player ID, or on FBref (no IDs) the name's slug, split by hand in `data/player_identities.csv` where two
   people share a name. `player` is the display label (club added where names clash, accents ignored), `name` the plain
   name; app_data carries `id` on every player entry and web links use it (`#player/<id>`; old name links still resolve).
   `pipeline/player_identity.py` lists shared names; `tests/test_player_identity.py` fails if an id's clubs overlap in a
   season (two people merged), a published id is two Sportmonks players, or two ids would look alike on the page
-- `pipeline/ratings.py` → adds `player_ratings`. On Sportmonks (published): players are rated within their line-up role
+- `pipeline/ratings.py` → adds `player_ratings`. On Sportmonks (local preview until consent): players are rated within their line-up role
   (`player_source.ROLES`: GK, CB, FB, CM, AW attacking midfielder or winger, ST; `line_roles` reads each starter's
   `formation_field`; a player's role is where he started most minutes, a second one at 25%+). Each role is rated on its
   jobs (`COMPONENTS`: a job is the mean of its stats' percentiles in the role; the rating is the jobs' weighted mean,
@@ -72,10 +77,11 @@ is parsed only as a baseline for the "Who benefits" comparison.
   rejects unexpected data (`validate`: wrong shape, unknown or repeated clubs, matchday outside 1-8, duplicate fixtures,
   scores not whole numbers 0-15; `tests/test_update_validation.py`), stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
 - FBref is no longer fetched (the fetch scripts were removed once Sportmonks matched it). `data/players_advanced.csv`,
-  `data/players_matches.csv` and `players_matches_fetched.json` stay committed as the published source until Sportmonks is
+  `data/players_matches.csv` and `players_matches_fetched.json` stay committed as the published source (FBref's own
+  consent from Sports Reference) until Sportmonks is
   published, so the live player stats stay as they are (2026/27 through Matchday 5-6) until then
 - `update_local.ps1` the post-matchday refresh in one command: pull, fetch new Sportmonks matches and extract,
-  update_live.py (results + pipeline + copies), build, commit, push. From Sportmonks it commits only the two derived files
+  update_live.py (results + pipeline + copies), build, commit, push. It commits nothing from Sportmonks (consent pending)
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)
 - `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`
 - `.github/workflows/deploy.yml` builds data + site and publishes to GitHub Pages
