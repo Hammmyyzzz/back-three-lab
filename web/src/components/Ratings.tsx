@@ -11,7 +11,8 @@ interface Row { p: RatedPlayer; rating: number | null; second: boolean }
 export function Ratings({ data, args }: { data: PlayerRatings; args: string[] }) {
   const GROUPS = groupList(data);
   const [group, setGroup] = useState<PosGroup>(() => toGroup(data, args[0]) ?? (data.roles ? "CM" : "MF"));
-  const [withSecond, setWithSecond] = useState(false);
+  // Every player rated in the role is listed: his main role and, marked, a second one (a quarter of his starts or more).
+  const [withSecond, setWithSecond] = useState(true);
   useEffect(() => { history.replaceState(null, "", `#ratings/${group}`); }, [group]);
   const groupChips = GROUPS.map((g) => <button key={g} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>{cap(GROUP_PLURAL[g])}</button>);
 
@@ -73,7 +74,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
       <div className="controls">
         {groupChips}
         <span className="sep" />
-        <button className="chip" aria-pressed={withSecond} onClick={() => setWithSecond(!withSecond)}>Include second-role players</button>
+        <button className="chip" aria-pressed={withSecond} onClick={() => setWithSecond(!withSecond)}>Second-role players</button>
       </div>
       <Scroll>
         <table>

@@ -34,7 +34,7 @@ function Side({ p, group, setGroup, tone, data }: {
       <div className="controls tight">
         {groupsOf(p).map((g) => (
           <button key={g} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>
-            As {/^[aeiou]/.test(GROUP_ONE[g]) ? "an" : "a"} {GROUP_ONE[g]}{g === p.main ? "" : " (second role)"}
+            As {article(GROUP_ONE[g])}{g === p.main ? "" : " (second role)"}
           </button>
         ))}
       </div>
@@ -83,6 +83,40 @@ function Freshness({ data, topN }: { data: PlayerRatings; topN: number }) {
   );
 }
 
+const article = (s: string) => `${/^[aeiou]/.test(s) ? "an" : "a"} ${s}`;
+
+/** The roles a pair starts in: a role both are rated in (the first player's main one, else the second's,
+ *  else any shared), and only where they share none each in his own main role. */
+function defaultRoles(A: RatedPlayer, B: RatedPlayer): [PosGroup, PosGroup] {
+  const ga = groupsOf(A), gb = groupsOf(B);
+  const shared = [A.main, B.main, ...ga].find((g) => ga.includes(g) && gb.includes(g));
+  return shared ? [shared, shared] : [A.main, B.main];
+}
+
+/** The areas a role's jobs fall in, in this order; a job not listed is an area of its own. */
+const AREAS: [string, string[]][] = [
+  ["Defending", ["defending", "box", "duels"]], ["Passing", ["passing", "link", "distribution"]],
+  ["Creating", ["creating"]], ["Carrying", ["carrying"]], ["Scoring", ["scoring"]],
+];
+/** Rated stats grouped by area: each under the first role's job that has it, else the second role's.
+ *  Positions rated without jobs (FBref) come as one list. */
+function statAreas(data: PlayerRatings, keys: string[], ga: PosGroup, gb: PosGroup) {
+  if (!byJobs(data, ga) && !byJobs(data, gb)) return [{ area: "Rated stats", stats: keys }];
+  const jobOf = (k: string) => {
+    for (const g of [ga, gb]) for (const [j, d] of Object.entries(data.scores?.[g] ?? {})) if (d.stats.includes(k)) return { j, label: d.label };
+    return { j: "other", label: "Other" };
+  };
+  const out = new Map<string, string[]>();
+  const order = AREAS.map(([n]) => n);
+  for (const k of keys) {
+    const { j, label } = jobOf(k);
+    const area = AREAS.find(([, js]) => js.includes(j))?.[0] ?? label;
+    if (!order.includes(area)) order.push(area);
+    out.set(area, [...(out.get(area) ?? []), k]);
+  }
+  return order.filter((n) => out.has(n)).map((area) => ({ area, stats: out.get(area)! }));
+}
+
 export function Compare({ data, args, generated }: { data: PlayerRatings; args: string[]; generated: string }) {
   // Picked by label (unique: the club is added where two players share a name); links carry ids.
   const byName = new Map(data.players.map((p) => [p.player, p]));
@@ -93,22 +127,29 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   const [a, setA] = useState(() => pick(args[0], "Vitinha"));
   const [b, setB] = useState(() => pick(args[1], "Declan Rice"));
   const A = byName.get(a)!, B = byName.get(b)!;
-  // A link may name a second role ("#compare/A/B/DF/MF"); otherwise each player starts in his main one.
-  const role = (p: RatedPlayer, g: string | undefined) => {
+  // A link names the two roles ("#compare/A/B/CM/AW"); without them the two are compared in a role they
+  // share (the first player's main one, else the second's), and only where they share none each in his own.
+  const [ga0, gb0] = defaultRoles(A, B);
+  const role = (p: RatedPlayer, g: string | undefined, fallback: PosGroup) => {
     const r = toGroup(data, g);
-    return r && groupsOf(p).includes(r) ? r : p.main;
+    return r && groupsOf(p).includes(r) ? r : fallback;
   };
-  const [ga, setGa] = useState<PosGroup>(() => role(A, args[2])), [gb, setGb] = useState<PosGroup>(() => role(B, args[3]));
-  const firstA = useRef(A), firstB = useRef(B);
-  useEffect(() => { if (A !== firstA.current) setGa(A.main); firstA.current = A; }, [A]);
-  useEffect(() => { if (B !== firstB.current) setGb(B.main); firstB.current = B; }, [B]);
-  // Keep the exact view in the address so it can be shared, without the jump to the top a hash change makes.
+  const [ga, setGa] = useState<PosGroup>(() => role(A, args[2], ga0)), [gb, setGb] = useState<PosGroup>(() => role(B, args[3], gb0));
+  // A new pair of players (by id: the data can be rebuilt) starts in its default roles again.
+  const pairId = `${A.id}/${B.id}`, first = useRef(pairId);
   useEffect(() => {
-    history.replaceState(null, "", compareHref(A.id, B.id, ga === A.main && gb === B.main ? undefined : [ga, gb]));
-  }, [a, b, ga, gb, A, B]);
+    if (pairId === first.current) return;
+    first.current = pairId;
+    const [x, y] = defaultRoles(A, B);
+    setGa(x); setGb(y);
+  }, [pairId, A, B]);
+  // Keep the exact view in the address so it can be shared, without the jump to the top a hash change makes.
+  useEffect(() => { history.replaceState(null, "", compareHref(A.id, B.id, [ga, gb])); }, [ga, gb, A, B]);
 
   const topN = data.big_games?.top_n ?? 8, minBig = data.big_games?.min_minutes ?? 270;
+  // The stats either role is rated on, grouped by area (defending, passing, creating, carrying, scoring).
   const keys = [...new Set([...data.features[ga], ...data.features[gb]])];
+  const areas = statAreas(data, keys, ga, gb);
   const ra = A.groups[ga]?.rating, rb = B.groups[gb]?.rating;
   const same = ga === gb;
   const mins = (x: number, y: number) => `${x.toLocaleString()} v ${y.toLocaleString()} min`;
@@ -118,10 +159,14 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   const none = noOverall(data, ga) ?? noOverall(data, gb);
   // Every figure with a verdict, for the headline: the stats both are measured on, plus the overall
   // rating where both have one in the same position, or the separate scores where there is none.
-  const shared = keys.filter((k) => data.features[ga].includes(k) && data.features[gb].includes(k) && A.per90[k] != null && B.per90[k] != null);
-  const statItems = shared.map((k) => {
+  // In one role the gap is in percentile points against the same players; across two roles the percentiles are
+  // against different groups, so the gap is the per-90 difference as a share of the larger (0-100).
+  const statItems = keys.filter((k) => A.per90[k] != null && B.per90[k] != null).map((k) => {
     const v = verdict({ name: a, range: A.ci?.per90[k] }, { name: b, range: B.ci?.per90[k] }, data.stats[k].lower_is_better, "");
-    return { key: k, label: data.stats[k].label, edge: v.edge, gap: Math.abs((A.groups[ga]?.pct[k] ?? 50) - (B.groups[gb]?.pct[k] ?? 50)), v };
+    const x = A.per90[k]!, y = B.per90[k]!;
+    const gap = same ? Math.abs((A.groups[ga]?.pct[k] ?? 50) - (B.groups[gb]?.pct[k] ?? 50))
+      : Math.max(x, y) > 0 ? (100 * Math.abs(x - y)) / Math.max(x, y) : 0;
+    return { key: k, label: data.stats[k].label, edge: v.edge, gap, v };
   });
   const scoreItems = (same ? Object.keys(data.scores?.[ga] ?? {}) : []).map((s) => {
     const x = A.groups[ga]?.scores?.[s] ?? null, y = B.groups[gb]?.scores?.[s] ?? null;
@@ -134,7 +179,13 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   const jobs = same && byJobs(data, ga);
   const title = clearestHeadline(a, b, jobs ? [...ratingItems, ...scoreItems.map((i) => ({ ...i, label: data.scores![ga]![i.key].label }))]
     : [...ratingItems, ...statItems], jobs ? "the rating or any part of it" : "any stat");
-  const kicker = `Compare players${same ? ` · as ${GROUP_PLURAL[ga]}` : ""}`;
+  const kicker = `Compare players · ${same ? `as ${GROUP_PLURAL[ga]}` : `${a} as ${article(GROUP_ONE[ga])}, ${b} as ${article(GROUP_ONE[gb])}`}`;
+  const rolesNote = same ? `Compared as ${GROUP_PLURAL[ga]}`
+    : `Different roles: ${a} rated among ${GROUP_PLURAL[ga]}, ${b} among ${GROUP_PLURAL[gb]}`;
+  // One button for each role either player is rated in; it needs both to be rated there.
+  const bothAs = [...new Set([...groupsOf(A), ...groupsOf(B)])].map((g) => ({
+    g, missing: [A, B].filter((p) => !groupsOf(p).includes(g)).map((p) => p.player),
+  }));
 
   // The card: the clearest verdicts as headline; the rating or the separate scores, then the stats
   // where the two differ most (clear edges first), each with its own verdict.
@@ -150,7 +201,9 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       .map((i) => ({ value: pair(round(i.x), round(i.y)), label: `${jobLabel(data, ga, i.key)}, 0 to 100: ${cardVerdict(i.v, i.gap)}` })) : [];
     const picks = jobs ? [] : statItems.slice().sort((x, y) => Number(!!y.edge) - Number(!!x.edge) || y.gap - x.gap).slice(0, 4 - head.length);
     return {
-      kicker: cardSource(data).kicker + kicker, headline: title, note: none ?? undefined,
+      // The card has one line for each: the roles in short, and the page's notice.
+      kicker: cardSource(data).kicker + (same ? kicker : `Compare players · ${GROUP_ONE[ga]} v ${GROUP_ONE[gb]}`), headline: title,
+      note: none ?? (same ? undefined : rolesNote),
       stats: [
         ...head,
         ...jobCards,
@@ -161,36 +214,40 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       ],
       sample: `${a} ${A.minutes.toLocaleString()} min in ${A.ci?.matches ?? "–"} matches, ${b} ${B.minutes.toLocaleString()} in ${B.ci?.matches ?? "–"}, ${[...new Set([...A.seasons, ...B.seasons])].sort()[0]} on`,
       date: `data to ${fmtDate(generated)}${cardSource(data).date}`,
-      file: `${a} v ${b}`,
+      file: same ? `${a} v ${b} as ${GROUP_PLURAL[ga]}` : `${a} (${GROUP_ONE[ga]}) v ${b} (${GROUP_ONE[gb]})`,
     };
   };
 
   const statRow = (k: string, rated: boolean) => {
       const s = data.stats[k];
-      const line = (tag: string, v: number | null | undefined, pc: number | null | undefined, inGroup: boolean,
+      // Every row has both players' per 90 and each one's percentile against his own group. A stat his own role
+      // is not rated on still has its percentile there, drawn paler (the top-8 line then gives the per 90 only).
+      const line = (tag: string, v: number | null | undefined, pc: number | null | undefined, off: boolean,
         ci: Range | undefined, ci90: Range | undefined, tone: "a" | "b", why?: string) => (
         <div className="cmp-line" title={ci90 ? `90% range ${fmtRange(k, ci90)} ${statUnit(k)}` : undefined}>
           <span className="k">{tag}</span>
           <span className="v">{fmtStat(k, v ?? null)}</span>
-          <span className="track">
-            {inGroup && pc != null && <i style={{ width: `${pc}%` }} />}
-            {inGroup && pc != null && ci && <s className="ci" style={{ [tone === "a" ? "right" : "left"]: `${ci[0]}%`, width: `${Math.max(ci[1] - ci[0], 0.6)}%` }} />}
+          <span className={`track${off ? " off" : ""}`}>
+            {pc != null && <i style={{ width: `${pc}%` }} />}
+            {pc != null && ci && <s className="ci" style={{ [tone === "a" ? "right" : "left"]: `${ci[0]}%`, width: `${Math.max(ci[1] - ci[0], 0.6)}%` }} />}
           </span>
-          <span className="p">{!inGroup ? "not in this role" : pc == null ? (why ?? "–") : ordinal(Math.round(pc))}</span>
+          <span className="p">{pc == null ? (why ?? "–") : ordinal(Math.round(pc))}</span>
         </div>
       );
       const cell = (p: RatedPlayer, g: PosGroup, tone: "a" | "b") => {
-        const inGroup = rated ? data.features[g].includes(k) : p.groups[g]?.pct[k] !== undefined;
+        const off = rated && !data.features[g].includes(k);
         const big = p.big;
         const short = big != null && big.minutes < minBig;
         return (
           <div className={`cmp-side ${tone}`} role="cell">
-            {line("All", p.per90[k], p.groups[g]?.pct[k], inGroup, p.ci?.pct[g]?.[k], p.ci?.per90[k], tone)}
-            {line(`Top ${topN}`, big?.per90[k], big?.pct[g]?.[k], inGroup, big?.ci?.pct[g]?.[k], big?.ci?.per90[k], tone,
-              big?.minutes === 0 ? `no top-${topN} matches` : short ? `under ${minBig} min` : rated ? undefined : "per 90 only")}
+            {line("All", p.per90[k], p.groups[g]?.pct[k], off, p.ci?.pct[g]?.[k], p.ci?.per90[k], tone)}
+            {line(`Top ${topN}`, big?.per90[k], big?.pct[g]?.[k], off, big?.ci?.pct[g]?.[k], big?.ci?.per90[k], tone,
+              big?.minutes === 0 ? `no top-${topN} matches` : short ? `under ${minBig} min` : "per 90 only")}
           </div>
         );
       };
+      // Across two roles, say which role's rating a stat belongs to when it is only one of them.
+      const only = rated && !same ? ([ga, gb].filter((g) => data.features[g].includes(k))) : [];
       const vAll = verdict({ name: a, range: A.ci?.per90[k] }, { name: b, range: B.ci?.per90[k] }, s.lower_is_better, mins(A.minutes, B.minutes));
       const vBig = A.big?.minutes === 0 || B.big?.minutes === 0
         ? { text: `No top-${topN} matches for ${[A, B].filter((p) => p.big?.minutes === 0).map((p) => p.player).join(" or ")}`, edge: null }
@@ -199,7 +256,8 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       return (
         <div className="cmp-row" role="row" key={k}>
           {cell(A, ga, "a")}
-          <div className="cmp-label" role="rowheader">{s.label}<small>{statUnit(k)}{s.lower_is_better ? ", lower is better" : ""}</small></div>
+          <div className="cmp-label" role="rowheader">{s.label}<small>{statUnit(k)}{s.lower_is_better ? ", lower is better" : ""}</small>
+            {only.length === 1 && <small className="cmp-only">rated for {GROUP_PLURAL[only[0]]} only</small>}</div>
           {cell(B, gb, "b")}
           <p className="cmp-verdict" role="cell">
             <span>All: <b className={vAll.edge ?? ""}>{vAll.text}</b></span>
@@ -267,6 +325,24 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
         <Picker label="Second player" value={b} names={names} onPick={setB} />
       </div>
 
+      <div className="cmp-roles">
+        <p className={same ? "cmp-same" : "cmp-diff"}><b>{rolesNote}.</b>{same ? "" : " Each is rated and ranked against his own group, so the ratings are not set side by side and the verdicts rest on the per-90 figures and their 90% ranges."}</p>
+        {bothAs.length > 1 || !same ? (
+          <div className="controls tight">
+            {bothAs.map(({ g, missing }) => (
+              <button key={g} className="chip" aria-pressed={same && ga === g} disabled={missing.length > 0}
+                title={missing.length ? `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not rated as ${article(GROUP_ONE[g])}: under a quarter of ${missing.length > 1 ? "their" : "his"} starts there` : undefined}
+                onClick={() => { setGa(g); setGb(g); }}>
+                Compare both as {GROUP_PLURAL[g]}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {bothAs.filter((x) => x.missing.length).map(({ g, missing }) => (
+          <p key={g} className="note tight">{missing.join(" and ")} {missing.length > 1 ? "have" : "has"} no rating as {article(GROUP_ONE[g])}: under a quarter of {missing.length > 1 ? "their" : "his"} starts there.</p>
+        ))}
+      </div>
+
       <div className="cmp-heads">
         <Side p={A} group={ga} setGroup={setGa} tone="a" data={data} />
         <Side p={B} group={gb} setGroup={setGb} tone="b" data={data} />
@@ -274,9 +350,14 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
 
       <Freshness data={data} topN={topN} />
 
-      <div className="cmp-rows" role="table" aria-label={`${a} and ${b}, per 90 minutes and percentile`}>
-        {keys.map((k) => statRow(k, true))}
-      </div>
+      {areas.map(({ area, stats }) => (
+        <div key={area}>
+          {areas.length > 1 && <h3 className="cmp-area">{area}</h3>}
+          <div className="cmp-rows" role="table" aria-label={`${a} and ${b}, ${area.toLowerCase()}, per 90 minutes and percentile`}>
+            {stats.map((k) => statRow(k, true))}
+          </div>
+        </div>
+      ))}
 
       {other.length > 0 && <>
         <h2 className="cmp-section">Not in the rating</h2>

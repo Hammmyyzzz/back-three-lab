@@ -300,6 +300,14 @@ footer.site p { margin: 0 0 6px; }
 .cmp-rating b { display: block; font: 700 44px/1 var(--display); }
 .cmp-head.a .cmp-rating b { color: var(--accent); } .cmp-head.b .cmp-rating b { color: var(--support); }
 .cmp-rating span { font-size: 13px; color: var(--mute); }
+.cmp-roles { margin: 16px 0 4px; }
+.cmp-roles p { margin: 0 0 8px; font-size: 15px; max-width: 70ch; }
+.cmp-roles .cmp-diff { border-left: 3px solid var(--ink); padding-left: 10px; }
+.cmp-roles .note.tight { font-size: 13px; margin: 4px 0 0; border-top: 0; padding-top: 0; }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
+.cmp-area { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 22px 0 4px; }
+.cmp-label .cmp-only { font-style: italic; }
+.cmp-line .track.off i { opacity: .35; }
 .cmp-none { margin: 8px 0 2px; font-size: 14px; font-weight: 600; color: var(--ink); }
 .cmp-score b { font-size: 34px; } .cmp-score + .cmp-score { margin-top: 4px; }
 .none-note { font-weight: 600; color: var(--ink); }
