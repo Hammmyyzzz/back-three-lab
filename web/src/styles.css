@@ -31,6 +31,8 @@ h2 { font-size: clamp(28px, 3.4vw, 38px); margin: 0 0 6px; }
 h3 { font-size: 23px; margin: 0 0 6px; }
 .kicker { font: 600 14px/1.3 var(--text); color: var(--accent); margin: 0 0 10px; }
 .standfirst { font-size: 19px; line-height: 1.5; color: var(--ink); max-width: 62ch; margin: 14px 0 0; }
+.data-credit { font-size: 13px; color: var(--mute); margin: 6px 0 0; }
+.data-credit a { color: inherit; text-decoration: underline; }
 .lede { color: var(--mute); max-width: 66ch; margin: 8px 0 0; }
 .muted { color: var(--mute); }
 .small { font-size: 14px; }

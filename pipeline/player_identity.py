@@ -90,7 +90,7 @@ def main() -> None:
           overlapping_clubs(player_source.match_rows("fbref")) or "none")
     app = json.loads((DATA / "app_data.json").read_text(encoding="utf-8"))
     print("Published labels:", label_problems(app) or "every id has one label and no two players look alike")
-    if not player_source.available("sportmonks"):
+    if not player_source.SM_FILE.exists():
         print("No local Sportmonks data: the Sportmonks checks need data/sportmonks/player_matches.csv")
         return
     print("\nNames Sportmonks gives to more than one player:")

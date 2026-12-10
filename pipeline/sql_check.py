@@ -124,7 +124,19 @@ def first_difference(a, b, path="") -> str | None:
     return None if a == b else f"{path}: SQL {a!r}, pandas {b!r}"
 
 
+# Ratings rebuilt from the per-match file; without it (CI) the committed ratings are kept, built with the Elo of the
+# last local build, so those two checks run only where the per-match file is.
+NEEDS_MATCH_ROWS = {"position_ratings", "rating_opponent"}
+
+
+def runnable(con, name: str) -> bool:
+    has = con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'player_matches'").fetchone()[0]
+    return name not in NEEDS_MATCH_ROWS or bool(has)
+
+
 def compare(con, name: str, app: dict | None = None) -> str | None:
+    if not runnable(con, name):
+        return None
     got, want = CHECKS[name](con, app or app_data())
     return first_difference(got, want, name)
 

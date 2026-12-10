@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { AppData, PlayerAdvanced, Player2425, Position, Season } from "../types";
 import { fmtDate } from "../data";
 import { Bars, type BarItem } from "./Bars";
+import { DataCredit } from "./DataCredit";
 
 type View = "adv" | "all" | Season;
 type AdvKey = keyof Omit<PlayerAdvanced, "season" | "team" | "player" | "position">;
@@ -115,6 +116,7 @@ export function Players({ players }: { players: AppData["players"] }) {
     <section>
       <p className="kicker">Players</p>
       <h1>{title}</h1>
+      {view === "adv" && adv && <DataCredit source={players.coverage.stats_source} />}
       <p className="lede">{lede}</p>
       <div className="controls">
         <Chips items={views} value={view} onPick={pickView} />

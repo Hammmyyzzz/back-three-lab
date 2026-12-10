@@ -55,6 +55,20 @@ if PREVIEW and (player_source.SPORTMONKS_PUBLISHED or not player_source.availabl
                                    else "no local Sportmonks data (run sportmonks_extract.py)") + "; nothing to do")
     sys.exit(0)
 
+# Published Sportmonks ratings need its per-match file, which stays on the machine that fetched it. Without it
+# (CI), keep the ratings last built from it (data/player_ratings.json, derived numbers only; update_local.ps1
+# rebuilds them after each matchday).
+SNAPSHOT = DATA / "player_ratings.json"
+if not PREVIEW and SRC == "sportmonks" and player_source.match_rows(SRC) is None:
+    if not SNAPSHOT.exists():
+        sys.exit("ratings: no Sportmonks per-match file and no data/player_ratings.json; run update_local.ps1")
+    app = json.loads((DATA / "app_data.json").read_text(encoding="utf-8"))
+    app["player_ratings"] = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    (DATA / "app_data.json").write_text(json.dumps(app, ensure_ascii=False), encoding="utf-8")
+    print(f"ratings: kept the Sportmonks ratings built locally ({len(app['player_ratings']['players'])} players, "
+          f"statistics through {max(app['player_ratings']['big_games']['through'].values())})")
+    sys.exit(0)
+
 # key, label, direction (+1 higher is better, -1 lower is better), opponent-adjusted
 STATS = {
     "np_goals": ("Non-penalty goals", 1, True), "assists": ("Assists", 1, True),
@@ -547,5 +561,7 @@ if PREVIEW:
 else:
     app["player_ratings"] = result
     (DATA / "app_data.json").write_text(json.dumps(app, ensure_ascii=False), encoding="utf-8")
+    if SRC == "sportmonks":   # the copy CI keeps (see SNAPSHOT)
+        SNAPSHOT.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
 print(f"{player_source.LABEL[SRC]}: rated {len(players)} players with {MIN_RATED}+ minutes: "
       + ", ".join(f"{g} {len(pop[g])}" for g in GROUPS))

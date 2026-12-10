@@ -4,6 +4,7 @@ import { clubName, fmtDate, fromSlug, ordinal, playerHref } from "../data";
 import { GROUP_ONE, GROUP_PLURAL, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, statUnit, verdict, cardSource, cardVerdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
+import { DataCredit } from "./DataCredit";
 
 /** Pick one player by typing: the list offers every rated player; only an exact name is taken. */
 function Picker({ label, value, names, onPick }: { label: string; value: string; names: string[]; onPick: (n: string) => void }) {
@@ -157,6 +158,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
     <section>
       <p className="kicker">{kicker}</p>
       <h1>{title}</h1>
+      <DataCredit source={data.source} />
       <Share card={card} />
       <p className="lede">
         Per-90 figures from {data.source} across every new-format season, each set against players of the same position with

@@ -62,7 +62,8 @@ Both models picked the right result in 67 of 108 matches; the clearer gain is in
 | Matches 2024/25, 2025/26 and the 2021/22-2023/24 baseline | [openfootball/champions-league](https://github.com/openfootball/champions-league) | CC0 1.0 (public domain), [copy here](data/raw/OPENFOOTBALL_LICENSE.md) |
 | 2026/27 results and fixtures | UEFA.com fixtures and results page, cross-checked against Wikipedia (Matchdays 1-3) | Facts only; Wikipedia text is CC BY-SA 4.0 |
 | 2026/27 automatic updates | [football-data.org](https://www.football-data.org) API, free tier | Used under football-data.org's terms |
-| Player minutes, shots, tackles, saves | [FBref](https://fbref.com) | Used under Sports Reference's terms; no open licence |
+| Player statistics: minutes, goals, shots, passing, key passes, tackles, duels, saves | [Sportmonks](https://www.sportmonks.com) football API | Stored and published as derived numbers with Sportmonks' written consent. Raw responses and per-match rows are not in this repository; only season totals and the ratings built from them |
+| Earlier player stats (kept for the Team of the Season names) | [FBref](https://fbref.com) | Used under Sports Reference's terms; no open licence |
 | Scorer and assist leaderboards | MyFootballFacts (2024/25), ESPN (2025/26, 2026/27) | Facts only; no open licence |
 
 Unofficial project, not affiliated with UEFA. No UEFA logos or branding are used.

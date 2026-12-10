@@ -3,6 +3,7 @@ import { fmtDate, pct, safeUrl } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { GROUPS, GROUP_PLURAL, cap, population } from "./ratingUtil";
+import { DataCredit } from "./DataCredit";
 
 type Candidate = PredictorReport["candidates"][number];
 const f3 = (v: number) => v.toFixed(3);
@@ -33,6 +34,7 @@ export function Methods({ data }: { data: AppData }) {
     <section className="prose-page">
       <p className="kicker">Methods</p>
       <h1>How the numbers are made, and how well they test</h1>
+      <DataCredit source={PR.source} />
       <p className="standfirst">
         Everything here is rebuilt from the match files after every matchday. The goals model was chosen on one
         season and then checked on another it never saw; the results below are from that check, not from the data

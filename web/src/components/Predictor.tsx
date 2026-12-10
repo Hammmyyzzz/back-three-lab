@@ -4,6 +4,7 @@ import { cardVerdict, verdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { fromGoals, fromSlug, pct, predict, safeUrl, slug, teamHref, type Prediction } from "../data";
+import { DataCredit } from "./DataCredit";
 
 const fromIso = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -305,6 +306,7 @@ export function Predictor({ model, availability, matches, ranges, args, generate
         <aside className="availability" aria-label="Availability adjustment">
           <h3>Availability adjustment</h3>
           <p className="muted small">Not part of the tested model. {availability.method}</p>
+          <DataCredit source={availability.stats_source.startsWith("Sportmonks") ? "Sportmonks" : "FBref"} />
           {sides.map((s) => (s.own.length > 0 || s.oppDef.length > 0) && (
             <p key={s.team}>
               {s.own.length > 0 && <>Without <Names players={s.own} /></>}

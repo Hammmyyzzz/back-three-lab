@@ -205,6 +205,11 @@ def main() -> None:
     pm["fbref_name"] = [matched.get((s, p)) for s, p in zip(pm.season, pm.player_id)]
     pm.to_csv(OUT / "player_matches.csv", index=False)
     print(f"Names: {len(matched)} player-seasons matched to FBref, {len(unmatched)} not")
+    # The derived season totals, the only Sportmonks file that is committed (player_source.write_totals).
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import player_source
+    tot = player_source.write_totals()
+    print(f"Season totals: {len(tot)} player-seasons to {player_source.TOTALS_FILE.name}")
 
 
 if __name__ == "__main__":
