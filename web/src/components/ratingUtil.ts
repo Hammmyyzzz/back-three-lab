@@ -116,6 +116,20 @@ const PHRASE: Record<string, [string, string]> = {
   dribbles: ["completes far more dribbles", "edges dribbles"], duels_won: ["wins far more duels", "edges duels"],
   aerials_won: ["wins far more in the air", "edges aerial duels"], clearances: ["makes far more clearances", "edges clearances"],
   recoveries: ["recovers the ball far more", "edges ball recoveries"],
+  touches: ["is on the ball far more", "edges touches"], long_balls_won: ["lands far more long balls", "edges long balls"],
+  blocks: ["blocks far more", "edges blocks"], accurate_crosses: ["lands far more crosses", "edges accurate crosses"],
+  dispossessed: ["loses the ball far less", "loses the ball less"], duels_lost: ["loses far fewer duels", "loses fewer duels"],
+  duel_pct: ["wins a far higher share of duels", "edges duels won %"],
+  aerial_pct: ["wins a far higher share in the air", "edges aerial duels won %"],
+  dribbled_past: ["is dribbled past far less", "is dribbled past less"],
+  // A role rating's jobs (Sportmonks).
+  scoring: ["is far ahead on scoring", "edges scoring"], creating: ["creates far more", "edges creating"],
+  passing: ["is far ahead on passing", "edges passing"], carrying: ["carries the ball far better", "edges carrying"],
+  defending: ["is far ahead on defending", "edges defending"], duels: ["wins far more of his duels", "edges duels"],
+  box: ["is far ahead in the box", "edges box defending"], link: ["is far ahead on link play", "edges link play"],
+  target: ["is far ahead as a target man", "edges target play"],
+  shot_stopping: ["is far ahead on shot stopping", "edges shot stopping"],
+  distribution: ["distributes far better", "edges distribution"],
 };
 
 /** One figure behind a headline: its verdict, and how far apart the two are (0-100, e.g. a percentile gap). */

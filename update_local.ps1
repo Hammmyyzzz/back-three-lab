@@ -75,6 +75,7 @@ try {
 $files = @(
     "data/raw/cl_2026-27_uefa.csv", "data/matches.csv", "data/fixtures.csv", "data/matches_old_format.csv",
     "data/app_data.json", "data/predictor.json", "app/app_data.json", "web/public/app_data.json", "README.md",
+    "web/public/og.png",   # the link preview, redrawn by og_image.py on every run
     # Sportmonks: only the derived numbers (season totals, built ratings); the raw and per-match files stay here
     "data/players_sportmonks.csv", "data/player_ratings.json"
 ) | Where-Object { Test-Path $_ }
