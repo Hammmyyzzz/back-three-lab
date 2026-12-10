@@ -19,7 +19,7 @@ const COLUMNS: Column<TeamSeason>[] = [
   { key: "gf_pg", label: "GF/g", value: (t) => t.gf_pg, numeric: true },
   { key: "ga_pg", label: "GA/g", value: (t) => t.ga_pg, numeric: true, ascending: true },
   { key: "sos", label: "SoS", value: (t) => t.sos, numeric: true },
-  { key: "reached", label: "Reached", value: (t) => ROUND[t.reached] ?? 0, numeric: true },
+  { key: "reached", label: "Reached", value: (t) => ROUND[t.reached] ?? 0, numeric: true, className: "txt" },
 ];
 
 export function TeamTable({ teams }: { teams: TeamSeason[] }) {
@@ -53,7 +53,7 @@ export function TeamTable({ teams }: { teams: TeamSeason[] }) {
                 <td className="n">{t.gf_pg.toFixed(2)}</td>
                 <td className="n">{t.ga_pg.toFixed(2)}</td>
                 <td className="n">{t.sos}</td>
-                <td className="n"><span className={`pill ${t.reached === "Winners" ? "win" : ""}`}>{t.reached}</span></td>
+                <td><span className={`pill ${t.reached === "Winners" ? "win" : ""}`}>{t.reached}</span></td>
               </tr>
             ))}
           </tbody>
