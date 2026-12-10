@@ -58,7 +58,7 @@ export const fmtRange = (key: string, r: Range | undefined) => (r == null ? "–
 /** The card's source line: who the player stats are from, and a preview mark that cannot be missed. */
 export const cardSource = (data: PlayerRatings) => ({
   kicker: data.preview ? "PREVIEW, not published · " : "",
-  date: ` · player stats ${data.source}`,
+  date: ` · Data: ${data.source}`,
 });
 
 /** "Overall rating not available: no passing data in our sources", for positions without one. */

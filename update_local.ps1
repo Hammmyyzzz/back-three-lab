@@ -14,9 +14,10 @@
     4. npm run build (type-check and bundle)
     5. commit the changed data files and push; the push starts the Pages deploy
 
-  Until SPORTMONKS_PUBLISHED is set in pipeline/player_source.py (after Sportmonks' terms are
-  confirmed), the published player stats stay on the committed FBref files and nothing from
-  Sportmonks is committed. Stops at the first failure and commits nothing.
+  Sportmonks is the published player-stats source (with its written consent to store the data and
+  publish derived numbers). Only derived numbers are committed: data/players_sportmonks.csv (season
+  totals) and data/player_ratings.json (the ratings); the raw responses and the per-match file never
+  leave this machine, so the ratings are rebuilt only here. Stops at the first failure and commits nothing.
 
 .PARAMETER SkipResults
   Do not ask football-data.org for results (no FOOTBALL_DATA_KEY, or the workflow
@@ -73,7 +74,9 @@ try {
 
 $files = @(
     "data/raw/cl_2026-27_uefa.csv", "data/matches.csv", "data/fixtures.csv", "data/matches_old_format.csv",
-    "data/app_data.json", "data/predictor.json", "app/app_data.json", "web/public/app_data.json", "README.md"
+    "data/app_data.json", "data/predictor.json", "app/app_data.json", "web/public/app_data.json", "README.md",
+    # Sportmonks: only the derived numbers (season totals, built ratings); the raw and per-match files stay here
+    "data/players_sportmonks.csv", "data/player_ratings.json"
 ) | Where-Object { Test-Path $_ }
 Invoke-Step "Stage data files" { git add -- $files }
 git diff --cached --quiet

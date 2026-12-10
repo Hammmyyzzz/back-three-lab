@@ -18,8 +18,12 @@ is parsed only as a baseline for the "Who benefits" comparison.
   format in `data/availability_README.md`) to `app_data.json`. An adjustment shown in the Predictor, not part of the tested model
 - `pipeline/player_source.py` the player-stats source in one place: `season_totals(src)` and `match_rows(src)` give
   FBref's columns from either FBref (committed `players_advanced.csv`, `players_matches.csv`) or Sportmonks
-  (`data/sportmonks/player_matches.csv`, local). `SPORTMONKS_PUBLISHED = False` keeps everything published on FBref
-  until the user confirms Sportmonks' terms allow showing the figures; `tests/test_sportmonks_gate.py` enforces it.
+  (`data/sportmonks/player_matches.csv`, local). `SPORTMONKS_PUBLISHED = True` (10 Dec 2026, the user has Sportmonks'
+  written consent to store the data and publish derived numbers): the site's player stats are Sportmonks'. Only derived
+  numbers are committed: `data/players_sportmonks.csv` (season totals, `TOTALS_COLUMNS`, written by sportmonks_extract.py)
+  and `data/player_ratings.json` (ratings.py's output). Without the per-match file (CI) season_totals reads the totals,
+  match_rows is None, ratings.py keeps player_ratings.json and build_db skips the two rating checks.
+  `tests/test_sportmonks_gate.py` enforces it.
   analyze, availability and ratings read player stats only through it. Players are keyed by `pid`, never by name:
   the Sportmonks player ID, or on FBref (no IDs) the name's slug, split by hand in `data/player_identities.csv` where two
   people share a name. `player` is the display label (club added where names clash, accents ignored), `name` the plain
@@ -65,7 +69,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
   `data/players_matches.csv` and `players_matches_fetched.json` stay committed as the published source until Sportmonks is
   published, so the live player stats stay as they are (2026/27 through Matchday 5-6) until then
 - `update_local.ps1` the post-matchday refresh in one command: pull, fetch new Sportmonks matches and extract,
-  update_live.py (results + pipeline + copies + local preview), build, commit, push. Commits nothing from Sportmonks
+  update_live.py (results + pipeline + copies), build, commit, push. From Sportmonks it commits only the two derived files
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)
 - `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`
 - `.github/workflows/deploy.yml` builds data + site and publishes to GitHub Pages
@@ -83,9 +87,10 @@ is parsed only as a baseline for the "Who benefits" comparison.
 
 ## Rules
 - Only real, sourced data. Never invent stats; if a source is missing, leave the field empty and say so.
-- Nothing from Sportmonks (raw, derived or preview) is committed or deployed until the user confirms its terms; then set
-  `SPORTMONKS_PUBLISHED = True`, take `data/sportmonks/` out of .gitignore and commit its `player_matches.csv` (never the raw
-  responses). The site credits Sportmonks wherever `player_ratings.source` says so.
+- Sportmonks raw responses (`data/raw/sportmonks/`) and the per-match file (`data/sportmonks/`) are never committed or
+  deployed (the repo is public): only the derived season totals and ratings, and the site gets only app_data.json.
+  Every page using Sportmonks figures shows "Data: Sportmonks" linked (`DataCredit`): Compare, By position, player pages,
+  squads, the advanced player lists, the availability box and Methods; cards say "Data: Sportmonks".
 - Only seasons from 2024/25 onward.
 - Keep the goals-model maths identical in `predictor.py`, `simulate.py`, `app/index.html` and `web/src/data.ts`.
 - A new model feature only goes in if it improves the walk-forward test in `predictor.py`.

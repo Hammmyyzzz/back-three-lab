@@ -4,6 +4,7 @@ import { clubName, playerHref } from "../data";
 import { Scroll } from "./Scroll";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { GROUPS, GROUP_PLURAL, cap, compareHref, fmtStat, noOverall, scoreLabel } from "./ratingUtil";
+import { DataCredit } from "./DataCredit";
 
 interface Row { p: RatedPlayer; rating: number | null; second: boolean }
 
@@ -47,6 +48,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
       <h1>{none
         ? (top ? `${top.p.player} leads ${GROUP_PLURAL[group]} on ${data.scores![group]![scoreKeys[0]].label.toLowerCase()}` : cap(GROUP_PLURAL[group]))
         : top ? `${top.p.player} has the highest statistical rating among ${GROUP_PLURAL[group]}` : `Statistical rating: ${GROUP_PLURAL[group]}`}</h1>
+      <DataCredit source={data.source} />
       {none && <p className="freshness behind"><b>{none}.</b> {cap(GROUP_PLURAL[group])} get two separate scores instead:
         {" "}{scoreKeys.map((s) => scoreLabel(data, group, s)).join(" and ")}, each 0 to 100 among the {ranked.length} {GROUP_PLURAL[group]}.</p>}
       <p className="lede">

@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
 import player_identity  # noqa: E402
 import player_source  # noqa: E402
 
-HAS_SM = player_source.available("sportmonks")
+HAS_SM = player_source.SM_FILE.exists()   # the per-match file (local only; CI has the derived totals)
 needs_sm = pytest.mark.skipif(not HAS_SM, reason="no local Sportmonks data (data/sportmonks/, gitignored)")
 
 

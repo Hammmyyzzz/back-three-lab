@@ -6,6 +6,7 @@ import { Scroll } from "./Scroll";
 import { GROUP_PLURAL, cardSource, noOverall, population, scoreLabel } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
+import { DataCredit } from "./DataCredit";
 
 interface BoardRow { season: Season; club: string; matches: number | null; goals: number | null; assists: number | null }
 const BOARD_COLUMNS: Column<BoardRow>[] = [
@@ -179,6 +180,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
           <p className="crumb"><a href="#players">Players</a>{club && <> / <a href={teamHref(club)}>{club}</a></>}</p>
           <p className="kicker">Scouting report</p>
           <h1>{player}</h1>
+          <DataCredit source={data.player_ratings.source} />
         </div>
         <div className="headline-stat"><b>{head.value}</b><span>{head.label}</span></div>
       </div>
@@ -196,6 +198,17 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
         ) : board.length > 0 && (
           <p>{player} is on the {andList(board.map((x) => x.season))} leaderboard{board.length > 1 ? "s" : ""} for {andList(clubs)}.</p>
         )}
+        {rated && rg && (rg.rating != null ? (
+          <p>
+            Statistical rating <b>{Math.round(rg.rating)}</b> out of 100 among the {population(data.player_ratings, rated.main).length}{" "}
+            {GROUP_PLURAL[rated.main]} with {data.player_ratings.min_minutes}+ minutes
+            {rated.ci?.rating[rated.main] ? ` (90% range ${Math.round(rated.ci.rating[rated.main]![0])}–${Math.round(rated.ci.rating[rated.main]![1])})` : ""},
+            {" "}from {data.player_ratings.source} statistics adjusted for opponent strength.{" "}
+            <a href={`#ratings/${rated.main}`}>All {GROUP_PLURAL[rated.main]}</a>
+          </p>
+        ) : noOverall(data.player_ratings, rated.main) && (
+          <p>{noOverall(data.player_ratings, rated.main)}. <a href={`#ratings/${rated.main}`}>All {GROUP_PLURAL[rated.main]}</a></p>
+        ))}
         {latest && <p>{seasonSentence(latest, current, clubs.length > 1)}</p>}
         {sources && <p className="sources">{sources}</p>}
       </div>

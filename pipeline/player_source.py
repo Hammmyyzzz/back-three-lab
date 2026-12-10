@@ -6,9 +6,11 @@ Two sources give the same tables (FBref's column names; Sportmonks adds passing 
 
 FBref: data/players_advanced.csv and data/players_matches.csv (committed; club names in FBref's spelling).
 Sportmonks: data/sportmonks/player_matches.csv from sportmonks_extract.py (local and gitignored; club names as
-matches.csv has them). Sportmonks figures reach the live site only when SPORTMONKS_PUBLISHED is True, which waits
-on confirming that Sportmonks' terms allow showing them. Until then ratings.py builds them only as a local preview
-(web/preview/, gitignored) and everything published stays on FBref.
+matches.csv has them). Published (SPORTMONKS_PUBLISHED, with Sportmonks' written consent to store the data and
+publish derived numbers): the per-match file and the raw responses never leave this machine. Only derived
+numbers are committed: data/players_sportmonks.csv (season totals, written by sportmonks_extract.py) and
+data/player_ratings.json (ratings.py's output). Without the per-match file (CI), season_totals reads the totals,
+match_rows is None and ratings.py keeps the committed ratings; they are rebuilt locally (update_local.ps1).
 
 Every row carries pid, the player's identity, and every consumer keys players by it, never by name:
   Sportmonks  its player ID (one per person, across clubs and seasons)
@@ -27,11 +29,12 @@ import unicodedata
 import numpy as np
 import pandas as pd
 
-SPORTMONKS_PUBLISHED = False
+SPORTMONKS_PUBLISHED = True
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 SM_FILE = DATA / "sportmonks" / "player_matches.csv"
+TOTALS_FILE = DATA / "players_sportmonks.csv"   # derived season totals, committed (see the docstring)
 IDENTITIES = DATA / "player_identities.csv"
 # FBref club spellings -> the names used in matches.csv (same list as the web app's FBREF_TEAM).
 FBREF_CLUB = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
@@ -62,7 +65,7 @@ def source(preview: bool = False) -> str:
 
 
 def available(src: str) -> bool:
-    return SM_FILE.exists() if src == "sportmonks" else (DATA / "players_advanced.csv").exists()
+    return (SM_FILE.exists() or TOTALS_FILE.exists()) if src == "sportmonks" else (DATA / "players_advanced.csv").exists()
 
 
 def slug(name: str) -> str:
@@ -126,6 +129,8 @@ def match_rows(src: str) -> pd.DataFrame | None:
     if src == "fbref":
         f = DATA / "players_matches.csv"
         return _with_fbref_ids(pd.read_csv(f)) if f.exists() else None
+    if not SM_FILE.exists():
+        return None   # CI: the per-match file stays local
     sm = pd.read_csv(SM_FILE)
     out = pd.DataFrame({
         "season": sm.season, "game": sm.date + " " + np.where(sm.home, sm.team + "-" + sm.opp, sm.opp + "-" + sm.team),
@@ -180,6 +185,9 @@ def season_totals(src: str) -> pd.DataFrame:
     if src == "fbref":
         return _with_fbref_ids(pd.read_csv(DATA / "players_advanced.csv"))
     pm = match_rows(src)
+    if pm is None:
+        return pd.read_csv(TOTALS_FILE, dtype={"pid": str})
+    club_games = pm.groupby(["season", "team"]).game_id.nunique()
     pm = pm[pm.minutes > 0].copy()
     # Clean sheets as FBref counts them: every keeper who played in a match his club did not concede in.
     team_ga = pm.groupby(["game_id", "team"]).goals_against.transform(lambda s: s.sum(min_count=1))
@@ -199,10 +207,32 @@ def season_totals(src: str) -> pd.DataFrame:
         top = r.sort_values(ascending=False)
         return top.index[0] + (top.index[1] if len(top) > 1 and top.iloc[1] >= 0.25 * r.sum() else "")
     tot["position"] = by_pos.apply(code, axis=1)
-    tot["save_pct"] = (100 * tot.saves / tot.shots_on_target_against).where(tot.shots_on_target_against > 0)
-    tot["pass_pct"] = (100 * tot.accurate_passes / tot.passes).where(tot.passes > 0)
+    # Shown to one decimal, as FBref publishes them (the ratings recompute both from their counts).
+    tot["save_pct"] = (100 * tot.saves / tot.shots_on_target_against).where(tot.shots_on_target_against > 0).round(1)
+    tot["pass_pct"] = (100 * tot.accurate_passes / tot.passes).where(tot.passes > 0).round(1)
     tot["pens_faced"] = np.nan
-    return tot.reset_index()
+    tot = tot.reset_index()
+    tot["club_games"] = [int(club_games[(s, t)]) for s, t in zip(tot.season, tot.team)]   # club's matches covered
+    return tot
+
+
+# What data/players_sportmonks.csv keeps: identity, the published columns and the counts the ratings use.
+# Sportmonks' own match rating and the stats nothing here uses are left out.
+TOTALS_COLUMNS = ["season", "team", "pid", "player", "name", "fbref_name", "position", "club_games",
+                  "minutes", "games", "starts", "goals", "assists", "penalties", "yellow", "red", "shots", "shots_on_target",
+                  "tackles_won", "interceptions", "fouls", "fouled", "crosses", "offsides", "own_goals", "saves",
+                  "clean_sheets", "save_pct", "goals_against", "shots_on_target_against", "pens_faced", "pens_saved",
+                  "key_passes", "passes", "accurate_passes", "pass_pct", "final_third_passes", "dribbles", "duels_won",
+                  "aerials_won", "clearances", "recoveries"]
+
+
+def write_totals() -> pd.DataFrame:
+    """Season totals from the local per-match file to data/players_sportmonks.csv (the committed, derived copy)."""
+    tot = season_totals("sportmonks") if SM_FILE.exists() else None
+    assert tot is not None, "no local Sportmonks per-match file"
+    out = tot[TOTALS_COLUMNS]
+    out.to_csv(TOTALS_FILE, index=False)
+    return out
 
 
 # Leaderboard players get the id of the stats player they are: same name (accents and case ignored) in that
@@ -233,8 +263,7 @@ def club_coverage(adv: pd.DataFrame, m: pd.DataFrame, season: str, src: str, clu
     cur = adv[adv.season == season].assign(club=lambda d: d.team.map(club_of))
     mc = m[m.season == season]
     if src == "sportmonks":
-        pm = match_rows(src)
-        n_by = pm[pm.season == season].groupby("team").game_id.nunique()
+        n_by = cur.groupby("team").club_games.max()   # matches with Sportmonks statistics, per club
     for club, mins in cur.groupby("club").minutes.sum().items():
         played = mc[(mc.home == club) | (mc.away == club)].sort_values("date")
         if src == "fbref":

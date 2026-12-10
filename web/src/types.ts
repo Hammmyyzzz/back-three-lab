@@ -141,7 +141,7 @@ export interface BigGamesInfo {
 }
 export interface TeamOfSeasonPick { season: Season; uefa_name: string; fbref_name: string; club: string; uefa_position: string; source_url: string }
 export interface PlayerRatings {
-  /** Where the player stats come from. Sportmonks figures are published only once its terms are confirmed. */
+  /** Where the player stats come from (Sportmonks, published with its written consent; credited on every page using it). */
   source: "FBref" | "Sportmonks";
   /** Set only by the local preview (web/preview/, gitignored, development only): never in the deployed data. */
   preview?: boolean;

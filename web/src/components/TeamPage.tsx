@@ -6,6 +6,7 @@ import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
+import { DataCredit } from "./DataCredit";
 
 const ROUND: Record<Stage, number> = {
   "In progress": 0, "League phase": 1, "Knockout play-offs": 2, "Round of 16": 3,
@@ -197,6 +198,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
       {squad.length > 0 && (
         <section>
           <h2 className="section-rule">Squad in 2026/27</h2>
+          <DataCredit source={data.players.coverage.stats_source} />
           <Scroll>
             <table>
               <thead><tr><SortHeaders columns={SQUAD_COLUMNS} {...squadSort} /></tr></thead>
