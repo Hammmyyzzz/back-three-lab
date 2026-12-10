@@ -14,6 +14,11 @@ is parsed only as a baseline for the "Who benefits" comparison.
   update `LEADERBOARD_THROUGH` in analyze.py to the matchday the leaderboards cover; FBref's is worked out from minutes
 - `pipeline/predictor.py` → `data/predictor.json` (goals model chosen by walk-forward testing) and `prematch`: every played
   match's pre-kick-off home/draw/away chances (the chosen model fitted only on earlier matches, or the logged forecast)
+- `pipeline/league_table.py` league-phase ranking by UEFA's full tiebreak order (Article 18.01: GD, goals, away goals,
+  wins, away wins, then opponents' points, GD and goals together; we have no data for 9-10, disciplinary points and
+  coefficient). Used for every real table (analyze.py `league_rank`, simulate.py `rank_now`), in every simulation
+  (`rank_sims`, random only after criterion 8) and mirrored in `sql/20_teams.sql`. A tie left after 8 is ordered by
+  name with a warning (`strict=True` raises). `tests/test_league_table.py`
 - `pipeline/upsets.py` the upset rule: the winner had under 20% (1 in 5) before kick-off, home or away; draws and
   shoot-outs never count. simulate.py adds `pre` and `upset` to each match; `tests/test_upsets.py`
 - `pipeline/simulate.py` → adds simulations, 2026/27 live odds, fixture forecasts and the predictor to `app_data.json`
