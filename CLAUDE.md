@@ -19,6 +19,11 @@ is parsed only as a baseline for the "Who benefits" comparison.
   coefficient). Used for every real table (analyze.py `league_rank`, simulate.py `rank_now`), in every simulation
   (`rank_sims`, random only after criterion 8) and mirrored in `sql/20_teams.sql`. A tie left after 8 is ordered by
   name with a warning (`strict=True` raises). `tests/test_league_table.py`
+- `pipeline/bracket_rules.py` UEFA's knockout rules (Art. 19-22): positions 1-8 / 9-24 / out, play-off and round-of-16
+  paths, the fixed quarter- and semi-final slots (Annex B as both real brackets follow it), inherited seeding, who
+  hosts each return leg (quarter- and semi-final order drawn in 2024/25, by seeding from 2025/26) and `FINAL_VENUE`
+  (home advantage in a final only for the club whose stadium it is: 2026/27 Atlético Madrid, never Real Madrid).
+  `tests/test_bracket_rules.py` proves the rules against the real 2024/25 and 2025/26 brackets
 - `pipeline/upsets.py` the upset rule: the winner had under 20% (1 in 5) before kick-off, home or away; draws and
   shoot-outs never count. simulate.py adds `pre` and `upset` to each match; `tests/test_upsets.py`
 - `pipeline/simulate.py` → adds simulations, 2026/27 live odds, fixture forecasts and the predictor to `app_data.json`
