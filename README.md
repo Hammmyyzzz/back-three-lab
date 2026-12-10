@@ -11,14 +11,23 @@
 - **Home:** leads with the biggest finding in the data (which club gained most from the new format), one chart and four key numbers.
 - **Teams:** sortable season leaderboards with a performance index, expected points and strength of schedule.
 - **Players:** scorers and assisters across all three seasons or one at a time, by position, plus FBref stats (shots, tackles, saves, per 90).
+- **Compare:** any two players side by side, stat by stat, with a plain verdict on each ("clear edge" only when the
+  90% ranges don't overlap), their rating, and how they do against top-eight opponents (the big-game split).
+- **By position:** a statistical rating for every player with 900+ minutes, ranked within his position; players
+  who also play a second position are listed there too.
 - **Who benefits:** the old 32-team format (2021/22-2023/24) against the new one, by club and by country.
 - **Simulator:** each league phase replayed 10,000 times, and live 2026/27 odds for the top 8, play-offs and elimination.
 - **Predictor:** any two clubs, with win/draw/loss odds, expected goals and likely scores.
-- **Matches:** a searchable log of every result with highlight links, and a forecast for every fixture still to play.
+- **Track record:** every forecast is logged before kick-off in an append-only file, then scored against the result:
+  running accuracy and RPS against an Elo-only baseline, and a calibration chart (did 30% chances happen 30% of the time?).
+- **Matches:** a searchable log of every result with the model's pre-match odds and highlight links, upsets marked
+  (a winner that had less than a 1-in-5 chance before kick-off), and a forecast for every fixture still to play.
 - **Club and player reports:** a page for every club and player (`#team/Arsenal`), with a headline stat, a plain-English summary written from the data, the club's Elo rating through the new format, and the detail tables.
 - **Methods:** Elo, the Poisson goals model, Dixon-Coles, walk-forward testing and the Monte Carlo in plain English, with the real test results and the limitations.
 
-The live site is the TypeScript + React app in `web/`; each view has its own link (`#players`, `#matches`).
+The live site is the TypeScript + React app in `web/`. Every view has its own link, down to a chosen
+comparison (`#compare/harry-kane/vinicius-junior`), and Compare, the Predictor, club and player pages have
+**Copy link** and **Download image** buttons: the image is a 1200×675 card with the verdict and key figures.
 It is styled like a newspaper sports-data desk and works at phone width in light and dark mode.
 The original single-file prototype (`app/index.html`) still holds the all-clubs rating race and the leagues
 view, which are next to port ([roadmap](web/README.md)).
@@ -40,7 +49,11 @@ view, which are next to port ([roadmap](web/README.md)).
   ranked by points, then UEFA's first tiebreaks (goal difference, goals scored).
 - **Player rating.** On the site: FBref's per-90 stats, rated within each FBref position (goalkeeper, defender,
   midfielder, forward), opponent-adjusted, with weights tested against UEFA's Team of the Season (equal, non-negative or
-  free, whichever tests best); midfielders get separate scores but no overall rating, as FBref has no passing data. Built locally and waiting on Sportmonks' consent to publish: a role rating. Each player is compared only with others in the role he started in (from the line-ups:
+  free, whichever tests best); midfielders get separate scores but no overall rating, as FBref has no passing data.
+- **Confidence ranges.** Every per-90 figure and rating has a 90% range from 2,000 bootstrap resamples of the
+  player's matches, overall and against top-eight opponents. Compare calls a "clear edge" only when two ranges
+  don't overlap; otherwise it says the data can't separate them.
+- **Built locally, not yet published.** A role rating from Sportmonks data, waiting on Sportmonks' consent to publish. Each player is compared only with others in the role he started in (from the line-ups:
   goalkeeper, centre-back, full-back or wing-back, central midfielder, attacking midfielder or winger, striker) and
   rated on that role's jobs, such as defending, passing, creating, carrying and scoring for a central midfielder. A job
   is the average of its stats' percentiles; a role's main jobs count double. Defensive and passing numbers are adjusted
@@ -70,9 +83,11 @@ Both models picked the right result in 67 of 108 matches; the clearer gain is in
 | Matches 2024/25, 2025/26 and the 2021/22-2023/24 baseline | [openfootball/champions-league](https://github.com/openfootball/champions-league) | CC0 1.0 (public domain), [copy here](data/raw/OPENFOOTBALL_LICENSE.md) |
 | 2026/27 results and fixtures | UEFA.com fixtures and results page, cross-checked against Wikipedia (Matchdays 1-3) | Facts only; Wikipedia text is CC BY-SA 4.0 |
 | 2026/27 automatic updates | [football-data.org](https://www.football-data.org) API, free tier | Used under football-data.org's terms |
-| Player statistics: minutes, goals, shots, passing, key passes, tackles, duels, saves | [Sportmonks](https://www.sportmonks.com) football API | Not published: used only in local development while Sportmonks' consent to publish derived numbers is pending. Nothing from Sportmonks is in this repository or on the site; the live player statistics are FBref's |
 | Player statistics on the site: minutes, goals, shots, tackles, interceptions, crosses, saves | [FBref](https://fbref.com) | Used under Sports Reference's terms; no open licence |
 | Scorer and assist leaderboards | MyFootballFacts (2024/25), ESPN (2025/26, 2026/27) | Facts only; no open licence |
+
+Sportmonks player data is used only in local development while its consent to publish is pending; nothing from it is
+in this repository or on the site.
 
 Unofficial project, not affiliated with UEFA. No UEFA logos or branding are used.
 
@@ -82,8 +97,9 @@ A GitHub Actions workflow ([`update-results.yml`](.github/workflows/update-resul
 Wednesday and Thursday at 06:00 UTC from September to January, after the Tuesday and Wednesday games.
 It fetches results from football-data.org and checks them against the stored file. If anything
 disagrees, such as a score, a date or a missing match, it stops without changing anything. Otherwise
-it reruns the full pipeline, commits the new data and redeploys the site. It can also be started by hand
-from the Actions tab.
+it reruns the full pipeline, logs forecasts for any fixture not yet logged, redraws the link-preview image,
+commits the new data and redeploys the site. It can also be started by hand from the Actions tab. Every
+deploy runs the tests first (including the SQL check, the append-only prediction log and the design tokens).
 
 ## SQL
 
@@ -102,12 +118,20 @@ The main analysis tables are written again as SQL in [`pipeline/sql/`](pipeline/
 
 The rating weights are passed to SQL from app_data.json as a table.
 [`pipeline/sql_check.py`](pipeline/sql_check.py) compares every SQL table with the pandas output, value
-for value, and the build stops if any number differs. `python -m pytest tests` runs the same comparison.
+for value, and the build stops if any number differs. `python -m pytest tests` runs the same comparison
+(`tests/test_sql_layer.py`).
 To explore the data:
 
 ```powershell
 .\.venv\Scripts\python.exe -c "import duckdb; print(duckdb.connect('data/backthree.duckdb').sql('SELECT * FROM team_seasons ORDER BY elo_end DESC LIMIT 10').df())"
 ```
+
+## Security
+
+A static site with no accounts and no server of its own ([SECURITY.md](SECURITY.md)). API keys live only in a
+gitignored `.env` and GitHub Actions secrets, never in code, logs or the built site. Workflows start with no
+permissions and each job asks only for what it needs; actions are pinned to commit SHAs. Production builds carry a
+Content-Security-Policy, links that come from data must be http(s), and nothing is inserted as raw HTML.
 
 ## Design
 
@@ -160,11 +184,17 @@ To pull new results yourself, put `FOOTBALL_DATA_KEY=...` in a `.env` file and r
   ([format](data/availability_README.md)). The Predictor shows their effect separately, labelled as an
   adjustment; it isn't part of the tested model, because there is no injury history to test it on.
 - **No xG model.** Predictions use goals, not expected goals: the player data has no xG column.
-- **Players are keyed by ID, not name.** Sportmonks gives every player an ID. FBref has none, so two people
-  FBref lists under one name are split by hand in [`data/player_identities.csv`](data/player_identities.csv),
-  checked against Sportmonks' IDs (FBref had merged Man City's Nico González with the Argentine Nicolás
-  González). Where two players share a name, the site adds the club. `pipeline/player_identity.py` lists every shared name.
-- **Small test set.** 101 held-out matches is enough to compare models but not to settle small differences.
+- **No passing stats yet.** The site's player data (FBref) has no passing, so midfielders have no overall rating.
+  Passing comes with the Sportmonks data, which stays off the site until Sportmonks gives permission to publish.
+- **FBref use is pending confirmation.** Sports Reference has said academic use is fine under its terms; a question
+  about the automated fetch is still open, so no new FBref data is fetched until it is answered and the 2026/27
+  player stats run only to the last fetch.
+- **Players are keyed by ID, not name.** FBref has no player IDs, so players are keyed by name, and two people
+  FBref lists under one name are split by hand in [`data/player_identities.csv`](data/player_identities.csv)
+  (FBref had merged Man City's Nico González with the Argentine Nicolás González). Where two players share a name,
+  the site adds the club. `pipeline/player_identity.py` lists every shared name.
+- **Small test set.** The held-out season is enough to compare models but not to settle small differences, and
+  the Track record has no scored matches until Matchday 7.
 
 ## Built by
 
