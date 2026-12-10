@@ -1,4 +1,4 @@
-import type { AppData, Predictor } from "./types";
+import type { AppData, Match, Predictor } from "./types";
 
 export async function loadData(): Promise<AppData> {
   const res = await fetch("./app_data.json");
@@ -160,3 +160,19 @@ export function playerLabel(data: AppData, id: string): string | undefined {
 /** "Quarter-finals" -> "quarter-finals", for use mid-sentence. */
 export const stagePhrase = (s: string) => (s === "Final" ? "final" : s.charAt(0).toLowerCase() + s.slice(1));
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "Upset: Porto had a 9% chance": the winner's pre-match chance, on rows flagged as upsets (pipeline/upsets.py). */
+/** A pre-match chance as a whole percentage, except just under the 20% upset line: 0.197 is "19.7%", never "20%". */
+export function chancePct(p: number): string {
+  const v = p >= 0.195 && p < 0.2 ? (Math.floor(p * 1000) / 10).toFixed(1) : String(Math.round(p * 100));
+  return `${v}%`;
+}
+
+export function upsetText(m: Match): string | null {
+  if (!m.upset || !m.pre || m.hg === m.ag) return null;
+  const [winner, p] = m.hg > m.ag ? [m.home, m.pre.p_home] : [m.away, m.pre.p_away];
+  if (p < 0.005) return `Upset: ${winner} had under a 1% chance`;
+  const v = chancePct(p);
+  const an = /^(8|11|18)\D/.test(v) || /^8\d/.test(v);   // "an 8%", "an 11%", "an 18%"
+  return `Upset: ${winner} had ${an ? "an" : "a"} ${v} chance`;
+}

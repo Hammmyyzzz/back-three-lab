@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Match, Season, Upcoming } from "../types";
-import { fmtDate, safeUrl, teamHref } from "../data";
+import { chancePct, fmtDate, safeUrl, teamHref, upsetText } from "../data";
 
 const SEASONS = ["All", "2026/27", "2025/26", "2024/25", "Upcoming"] as const;
 const STAGES = ["All", "League phase", "Knockout play-offs", "Round of 16", "Quarter-finals", "Semi-finals", "Final"] as const;
@@ -32,7 +32,7 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
     <section>
       <p className="kicker">Matches</p>
       <h1>{matches.length} results, {matches.filter((m) => m.upset).length} of them upsets</h1>
-      <p className="lede">Every result, how it was decided and the model’s pre-match chance of a home win, with a highlights search for each. An upset is a home side given over 60% that lost, or one given under 30% that won. Switch to Upcoming for forecasts of the remaining 2026/27 fixtures.</p>
+      <p className="lede">Every result, how it was decided and the model’s chance of a home win before kick-off, with a highlights search for each. A result is an upset when the winner had less than a 1‑in‑5 chance before kick-off, at home or away; draws, including ties settled on penalties, are never upsets. Switch to Upcoming for forecasts of the remaining 2026/27 fixtures.</p>
       <div className="controls">
         <input type="search" placeholder="Search a club" aria-label="Search a club" value={q} onChange={(e) => { setQ(e.target.value); reset(); }} />
         <select value={season} onChange={(e) => { setSeason(e.target.value as typeof season); reset(); }} aria-label="Season">
@@ -64,19 +64,20 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
         )) : <p className="note">{upcoming.length ? "No fixtures fit that search." : "No fixtures left to play."}</p>
       ) : list.length ? (
         <>
-          {list.slice(0, shown).map((m) => (
+          {list.slice(0, shown).map((m) => { const up = upsetText(m); return (
             <div className="mr" key={`${m.date}${m.home}${m.away}`}>
               <div className="meta">{fmtDate(m.date)}<br />{m.stage === "League phase" ? m.round : m.stage}</div>
               <div className="h"><a href={teamHref(m.home)}>{m.home}</a></div>
               <div className="sc">{m.hg}–{m.ag}</div>
               <div className="a"><a href={teamHref(m.away)}>{m.away}</a></div>
               <div className="pc">
-                <div className="pb"><i style={{ width: pc(m.p_home_win) }} /></div>
-                <div className="pt">Home win {pc(m.p_home_win)} · {decided(m)}{m.upset && <> · <span className="up">Upset</span></>}</div>
+                <div className="pb"><i style={{ width: m.pre ? pc(m.pre.p_home) : 0 }} /></div>
+                <div className="pt">{m.pre ? `Home win ${chancePct(m.pre.p_home)}` : "No forecast"} · {decided(m)}</div>
+                {up && <div className="up-tag">{up}</div>}
               </div>
               <div className="lk"><a href={safeUrl(m.highlights)} target="_blank" rel="noopener noreferrer">Highlights ↗</a></div>
             </div>
-          ))}
+          ); })}
           {list.length > shown && <button className="chip more" onClick={() => setShown(shown + PAGE)}>Show {PAGE} more</button>}
         </>
       ) : <p className="note">No matches fit those filters.</p>}

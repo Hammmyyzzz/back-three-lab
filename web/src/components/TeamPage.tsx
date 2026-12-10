@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { AppData, Match, PlayerAdvanced, Stage, TeamSeason } from "../types";
-import { NAT, clubName, fmtDate, ordinal, pct, playerHref, plural, safeUrl, stagePhrase, teamHref } from "../data";
+import { NAT, clubName, fmtDate, ordinal, pct, playerHref, plural, safeUrl, stagePhrase, teamHref, upsetText, chancePct } from "../data";
 import { EloChart, Figure } from "./charts";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
@@ -37,7 +37,8 @@ const SQUAD_COLUMNS: Column<PlayerAdvanced>[] = [
 ];
 
 function MatchRow({ m, team }: { m: Match; team: string }) {
-  const p = Math.round(m.p_home_win * 100);
+  const p = m.pre ? Math.round(m.pre.p_home * 100) : null;
+  const up = upsetText(m);
   const other = (t: string) => (t === team ? <span>{t}</span> : <a href={teamHref(t)}>{t}</a>);
   return (
     <div className="mr">
@@ -45,8 +46,9 @@ function MatchRow({ m, team }: { m: Match; team: string }) {
       <div className="h">{other(m.home)}</div>
       <div className="sc">{m.hg}–{m.ag}</div>
       <div className="a">{other(m.away)}</div>
-      <div className="pc"><div className="pb"><i style={{ width: `${p}%` }} /></div>
-        <div className="pt">Home win {p}% before kick-off{m.decided.startsWith("PEN") ? ` · pens ${m.decided.split(" ")[1]}` : m.decided === "AET" ? " · after extra time" : ""}{m.upset && <> · <span className="up">Upset</span></>}</div></div>
+      <div className="pc"><div className="pb"><i style={{ width: `${p ?? 0}%` }} /></div>
+        <div className="pt">{m.pre ? `Home win ${chancePct(m.pre.p_home)} before kick-off` : "No forecast"}{m.decided.startsWith("PEN") ? ` · pens ${m.decided.split(" ")[1]}` : m.decided === "AET" ? " · after extra time" : ""}</div>
+        {up && <div className="up-tag">{up}</div>}</div>
       <div className="lk"><a href={safeUrl(m.highlights)} target="_blank" rel="noopener noreferrer">Highlights ↗</a></div>
     </div>
   );

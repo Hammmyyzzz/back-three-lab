@@ -27,3 +27,6 @@ data/backthree.duckdb.tmp
 data/backthree.duckdb.wal
 # Lock files a local download tool leaves behind
 downloaded_files/
+
+# Session handoff note for Hamza and Claude Code; never committed
+NEXT_SESSION.md

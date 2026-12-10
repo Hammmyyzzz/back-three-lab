@@ -1,5 +1,5 @@
 import type { AppData, FeatureSelection, PosGroup, PredictorReport, TestScores } from "../types";
-import { fmtDate, pct, safeUrl } from "../data";
+import { fmtDate, pct, plural, safeUrl } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { GROUP_PLURAL, cap, groupList, population } from "./ratingUtil";
@@ -139,6 +139,18 @@ export function Methods({ data }: { data: AppData }) {
       <p className="caption">Held-out check: {R.holdout_matches} matches of 2026/27, through {fmtDate(data.seasons["2026/27"].last_date)}. Lower is better except for correct results.</p>
 
       <div className="prose">
+        <h3 id="upsets">Upsets</h3>
+        <p>
+          The Matches and team pages call a result an upset when the winner had less than a 1‑in‑5 chance before kick-off
+          (under 20%), at home or away. That chance comes from the goals model above, fitted only on matches played
+          before that day, or from the prediction log once a match was logged before it was played. The winner is the
+          side ahead at the end of the match, extra time included. A draw is never an upset, even when a shoot-out
+          settles the tie. The first matchday of 2024/25 has no earlier new-format match to learn from, so its{" "}
+          {plural(data.matches.filter((m) => !m.pre).length, "match has", "matches have")} no forecast and cannot be an
+          upset. By this rule {data.matches.filter((m) => m.upset).length} of {data.matches.length} results are upsets.
+          The model's settings were chosen on 2025/26, so only 2026/27 forecasts are fully held out.
+        </p>
+
         <h3 id="mc">Monte Carlo</h3>
         <p>
           To turn match odds into table odds, the remaining league-phase fixtures are played out {live?.sims.toLocaleString() ?? "10,000"} times.

@@ -236,9 +236,7 @@ for r in m.itertuples():
         "round": r.round if isinstance(r.round, str) else "",
         "home": r.home, "away": r.away, "hg": int(r.home_goals), "ag": int(r.away_goals),
         "ht": f"{int(r.ht_home)}-{int(r.ht_away)}" if not pd.isna(r.ht_home) else "",
-        "decided": r.decided, "p_home_win": round(float(r.p_home_win), 3),
-        "upset": bool((r.home_goals < r.away_goals and r.p_home_win > 0.6)
-                      or (r.home_goals > r.away_goals and r.p_home_win < 0.3)),
+        "decided": r.decided, "p_home_win": round(float(r.p_home_win), 3),  # pre-match forecast and upset: simulate.py
         "highlights": highlights_link(r),
     })
 
