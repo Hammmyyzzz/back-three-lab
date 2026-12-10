@@ -12,6 +12,8 @@ import pandas as pd
 from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.metrics import accuracy_score, brier_score_loss, log_loss
 
+import player_source
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 
@@ -426,37 +428,29 @@ for nat, g in nd.groupby("nation"):
                     "ga_pg": round(g.ga.mean(), 2), "best": ORDER[best.get(nat, 0)]})
 nations.sort(key=lambda x: -x["win_pct"])
 
-adv_path = DATA / "players_advanced.csv"
-if adv_path.exists():
-    adv = pd.read_csv(adv_path)
-    adv = adv[adv.season.isin(["2024/25", "2025/26", "2026/27"])]
+SRC = player_source.source()
+ADV_COLS = list(pd.read_csv(DATA / "players_advanced.csv", nrows=0).columns)   # the published contract (types.ts)
+if player_source.available(SRC):
+    adv = player_source.season_totals(SRC)
+    adv = adv[adv.season.isin(["2024/25", "2025/26", "2026/27"])][ADV_COLS]
     players["advanced"] = json.loads(adv.to_json(orient="records"))
-    print(f"Loaded {len(adv)} advanced player-seasons")
+    print(f"Loaded {len(adv)} advanced player-seasons from {player_source.LABEL[SRC]}")
 
 # ---------- How far each player source runs in the season in progress ----------
 # The published leaderboards (ESPN) for 2026/27 were taken after Matchday 5; that is
 # recorded here by hand because the leaderboard file has no date of its own.
 LEADERBOARD_THROUGH = {CURRENT: "Matchday 5"}
 lm = m[(m.season == CURRENT) & (m["round"] == LEADERBOARD_THROUGH[CURRENT])]
-coverage = {"season": CURRENT,
-            "leaderboards": {"matchday": int(LEADERBOARD_THROUGH[CURRENT].split()[-1]), "date": lm.date.max()},
-            "fbref": {}}
-# FBref only publishes season totals, so the matches it covers for a club are worked out
-# from the club's total minutes: eleven players times 90 minutes a match (no extra time in
-# the league phase). The Nth match a club played gives the matchday and date FBref runs to.
+# The Nth match a club played gives the matchday and date its player stats run to (player_source.club_coverage).
 FBREF_CLUB = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
               "Sabah FK": "Sabah", "Shakhtar D.": "Shakhtar Donetsk"}
-if adv_path.exists():
-    cur = adv[adv.season == CURRENT].assign(club=lambda d: d.team.map(lambda t: FBREF_CLUB.get(t, t)))
-    mc = m[m.season == CURRENT]
-    for club, mins in cur.groupby("club").minutes.sum().items():
-        played = mc[(mc.home == club) | (mc.away == club)].sort_values("date")
-        n = int(round(mins / 990))
-        assert abs(mins / 990 - n) < 0.3 and 0 < n <= len(played), f"FBref minutes for {club} do not fit {len(played)} matches"
-        last = played.iloc[n - 1]
-        coverage["fbref"][club] = {"matches": n, "matchday": int(last["round"].split()[-1]), "date": last.date}
+coverage = {"season": CURRENT,
+            "leaderboards": {"matchday": int(LEADERBOARD_THROUGH[CURRENT].split()[-1]), "date": lm.date.max()},
+            "stats_source": player_source.LABEL[SRC],
+            "stats": player_source.club_coverage(adv, m, CURRENT, SRC, lambda t: FBREF_CLUB.get(t, t))
+            if player_source.available(SRC) else {}}
 players["coverage"] = coverage
-print("FBref coverage:", sorted({(v["matchday"]) for v in coverage["fbref"].values()}), "matchdays; leaderboards through", LEADERBOARD_THROUGH[CURRENT])
+print(f"{player_source.LABEL[SRC]} coverage:", sorted({(v["matchday"]) for v in coverage["stats"].values()}), "matchdays; leaderboards through", LEADERBOARD_THROUGH[CURRENT])
 
 out = {
     "generated": pd.Timestamp.now().strftime("%Y-%m-%d"),

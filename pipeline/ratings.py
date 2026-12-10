@@ -26,12 +26,15 @@ Missing figures stay missing (null), and a rating needs every stat of its positi
 """
 import json
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
+
+import player_source
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 MIN_RATED = 900      # new-format minutes to be compared and rated
@@ -44,6 +47,16 @@ FBREF_CLUB = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Pa
               "Sabah FK": "Sabah", "Shakhtar D.": "Shakhtar Donetsk", "RB Salzburg": "Salzburg",
               "Red Star": "Red Star Belgrade", "FC Copenhagen": "Copenhagen", "FC Kairat": "Kairat Almaty",
               "Frankfurt": "Eintracht Frankfurt", "Pafos FC": "Pafos", "Union SG": "Union Saint-Gilloise"}
+
+# --preview: build from Sportmonks while it is unpublished, into web/preview/ (gitignored) for local
+# development only; app_data.json is left as it is. Without it, the published source (player_source.py).
+PREVIEW = "--preview" in sys.argv
+SRC = player_source.source(PREVIEW)
+PREVIEW_FILE = DATA.parent / "web" / "preview" / "sportmonks_PREVIEW.json"
+if PREVIEW and (player_source.SPORTMONKS_PUBLISHED or not player_source.available("sportmonks")):
+    print("ratings --preview: " + ("Sportmonks is already the published source" if player_source.SPORTMONKS_PUBLISHED
+                                   else "no local Sportmonks data (run sportmonks_extract.py)") + "; nothing to do")
+    sys.exit(0)
 
 # key, label, direction (+1 higher is better, -1 lower is better), opponent-adjusted
 STATS = {
@@ -61,7 +74,8 @@ FEATURES = {
     "DF": ["tackles_won", "interceptions", "crosses", "assists", "np_goals", "fouls"],
     "GK": ["save_pct", "goals_against", "clean_sheets"],
 }
-RATE = {"save_pct"}   # already a rate, not divided by minutes
+# Rates, not divided by minutes: numerator and denominator counts.
+RATIO = {"save_pct": ("saves", "shots_on_target_against"), "pass_pct": ("accurate_passes", "passes")}
 # No overall rating where our sources miss the core of the role: a midfielder's passing, progressive
 # play and key passes are not in FBref's published CL stats for all three seasons. Instead, separate
 # scores built only from what we have, each named with the stats it uses (equal weights, the same
@@ -69,9 +83,28 @@ RATE = {"save_pct"}   # already a rate, not divided by minutes
 NO_OVERALL = {"MF": "no passing data in our sources"}
 SUBSCORES = {"MF": {"attack": ("Attacking output", ["np_goals", "shots"]),
                     "defence": ("Defensive work", ["tackles_won", "interceptions"])}}
+if SRC == "sportmonks":
+    # Sportmonks records every player's passing, chance creation, dribbles, duels and clearances in every match,
+    # so each position is rated on the core of its role and midfielders get an overall rating again.
+    STATS.update({
+        "key_passes": ("Key passes", 1, True), "passes": ("Passes", 1, False), "pass_pct": ("Pass accuracy %", 1, False),
+        "final_third_passes": ("Passes in the final third", 1, False), "dribbles": ("Successful dribbles", 1, False),
+        "duels_won": ("Duels won", 1, False), "aerials_won": ("Aerial duels won", 1, False),
+        "clearances": ("Clearances", 1, False), "recoveries": ("Ball recoveries", 1, False),
+    })
+    FEATURES = {
+        "FW": ["np_goals", "assists", "shots_on_target", "shots", "key_passes", "dribbles", "fouled"],
+        "MF": ["np_goals", "assists", "key_passes", "passes", "pass_pct", "final_third_passes", "dribbles",
+               "tackles_won", "interceptions", "recoveries"],
+        "DF": ["tackles_won", "interceptions", "clearances", "aerials_won", "passes", "pass_pct", "assists", "np_goals", "fouls"],
+        "GK": ["save_pct", "goals_against", "clean_sheets"],
+    }
+    NO_OVERALL, SUBSCORES = {}, {}
+RATE = {k for k in RATIO if k in STATS}
+PARTS = list(dict.fromkeys(x for k in RATE for x in RATIO[k]))
 
 app = json.loads((DATA / "app_data.json").read_text(encoding="utf-8"))
-adv = pd.read_csv(DATA / "players_advanced.csv")
+adv = player_source.season_totals(SRC)
 adv["club"] = adv.team.map(lambda t: FBREF_CLUB.get(t, t))
 adv["np_goals"] = adv.goals - adv.penalties
 adv["main"] = adv.position.fillna("").str[:2]
@@ -92,7 +125,7 @@ opp = pd.DataFrame(opp, columns=["season", "club", "opp_elo"])
 club_opp = opp.groupby(["season", "club"]).opp_elo.mean()
 mean_opp = float(opp.opp_elo.mean())
 missing = set(adv.club) - set(opp.club)
-assert not missing, f"FBref clubs with no matches: {sorted(missing)}"
+assert not missing, f"{player_source.LABEL[SRC]} clubs with no matches: {sorted(missing)}"
 elo_coef = float(app["predictor"]["coef"]["elo"])
 adv["opp_elo"] = [club_opp[(s, c)] for s, c in zip(adv.season, adv.club)]
 adv["factor"] = np.exp(elo_coef * (adv.opp_elo - mean_opp) / 100)
@@ -126,12 +159,19 @@ def pct_against(values: pd.Series, population: pd.Series, direction: int) -> pd.
 
 # ---------- 3. training sample: player-seasons, percentiles within season and position ----------
 tots = pd.read_csv(DATA / "uefa_team_of_season.csv")
-picked = set(zip(tots.season, tots.fbref_name))
+if SRC == "sportmonks":   # the picks are listed by their FBref names; the extractor matched those by club
+    sm_name = {(s, f): p for s, f, p in zip(adv.season, adv.fbref_name, adv.player) if isinstance(f, str)}
+    unmapped = [(s, f) for s, f in zip(tots.season, tots.fbref_name) if (s, f) not in sm_name]
+    assert not unmapped, f"Team of the Season players with no Sportmonks match: {unmapped}"
+    picked = {(s, sm_name[(s, f)]) for s, f in zip(tots.season, tots.fbref_name)}
+else:
+    picked = set(zip(tots.season, tots.fbref_name))
 train = adv[adv.season.isin(TRAIN_SEASONS) & (adv.minutes >= MIN_TRAIN) & adv.main.isin(GROUPS)].copy()
 not_in = [(s, n) for s, n in picked if not ((train.season == s) & (train.player == n)).any()]
 assert not not_in, f"Team of the Season players missing from the training sample: {not_in}"
 rates = per90(train, adjust=True)
-rates["save_pct"] = train.save_pct
+for k in RATE:
+    rates[k] = train[k]
 train["picked"] = [(s, p) in picked for s, p in zip(train.season, train.player)]
 
 
@@ -180,7 +220,7 @@ for g in GROUPS:
           + " ".join(f"{f['test_season']} trained {f['auc_trained']} equal {f['auc_equal']}" for f in folds))
 
 # ---------- 4. ratings over all new-format seasons ----------
-counts = [k for k in STATS if k not in RATE] + ["saves", "shots_on_target_against"]
+counts = list(dict.fromkeys([k for k in STATS if k not in RATE] + PARTS))
 adj = adv.copy()
 for k, (_, direction, a) in STATS.items():
     if a and k not in RATE:
@@ -207,8 +247,9 @@ for k, (_, direction, a) in STATS.items():
     has = present.loc[tot.index, k]
     raw[k] = (tot[k] / (tot.minutes / 90)).where(has)
     rated[k] = ((tot[k + "_adj"] if a else tot[k]) / (tot.minutes / 90)).where(has)
-sp = (100 * tot.saves / tot.shots_on_target_against).where(tot.shots_on_target_against > 0)
-raw["save_pct"] = rated["save_pct"] = sp
+for k in RATE:
+    num, den = RATIO[k]
+    raw[k] = rated[k] = (100 * tot[num] / tot[den]).where(tot[den] > 0)
 
 # ---------- 5. big games: matches against each season's top 8 clubs by end-of-season Elo ----------
 # Elo starts every club at 1500 in 2024/25, so kick-off ratings early that season say little;
@@ -218,11 +259,10 @@ ranked = {}
 for t in app["teams"]:
     ranked.setdefault(t["season"], []).append((t["elo_end"], t["team"]))
 top = {s: [n for _, n in sorted(v, reverse=True)[:TOP_N]] for s, v in sorted(ranked.items())}
-pm_file = DATA / "players_matches.csv"
 fetched_file = DATA / "players_matches_fetched.json"
 big_rows = None
-if pm_file.exists():
-    pm = pd.read_csv(pm_file)
+pm = player_source.match_rows(SRC)
+if pm is not None:
     # Match reports spell clubs in full ("Paris Saint-Germain"), the schedule short ("Paris SG").
     # Learn full -> short from matches where one report name equals a schedule name (the other name
     # is then the other side), then apply it everywhere; every pairing must be the same each time.
@@ -270,10 +310,12 @@ if pm_file.exists():
     for k in counts:
         if k in STATS and k not in RATE:
             big_raw[k] = (big_tot[k] / (big_tot.minutes / 90)).where(big_has[k])
-    big_raw["save_pct"] = (100 * big_tot.saves / big_tot.shots_on_target_against).where(big_tot.shots_on_target_against > 0)
+    for k in RATE:
+        num, den = RATIO[k]
+        big_raw[k] = (100 * big_tot[num] / big_tot[den]).where(big_tot[den] > 0)
     big_ok = set(big_tot.index[big_tot.minutes >= MIN_BIG])
 else:
-    print("No data/players_matches.csv: big-game split left empty (run fetch_match_logs.py)")
+    print(f"No per-match {player_source.LABEL[SRC]} rows: big-game split and ranges left empty")
 
 players = []
 pop = {g: tot.index[tot.main == g] for g in GROUPS}
@@ -325,7 +367,7 @@ def big_for(name: str):
 # range. Percentile ranges place those per-90 bounds against the same position's point figures;
 # the rating range redoes the whole weighted rating for each resample. Needs the match reports.
 BOOT_N, BOOT_SEED, BOOT_CI = 2000, 20261210, (5, 95)
-CNT = [k for k in STATS if k not in RATE] + ["saves", "shots_on_target_against"]
+CNT = counts
 
 
 def pct_sorted(values: np.ndarray, pop_sorted: np.ndarray, direction: int) -> np.ndarray:
@@ -369,9 +411,9 @@ def boot(rows: pd.DataFrame, groups_of: list[str], present: pd.Series, peers=Non
     tot_b = W @ C
     with np.errstate(divide="ignore", invalid="ignore"):
         p90 = tot_b / mins[:, None] * 90
-        sp = np.where(tot_b[:, CNT.index("shots_on_target_against")] > 0,
-                      100 * tot_b[:, CNT.index("saves")] / tot_b[:, CNT.index("shots_on_target_against")], np.nan)
-    sample = {k: (sp if k == "save_pct" else p90[:, CNT.index(k)]) for k in STATS}
+        ratio = {k: np.where(tot_b[:, CNT.index(RATIO[k][1])] > 0,
+                             100 * tot_b[:, CNT.index(RATIO[k][0])] / tot_b[:, CNT.index(RATIO[k][1])], np.nan) for k in RATE}
+    sample = {k: (ratio[k] if k in RATE else p90[:, CNT.index(k)]) for k in STATS}
     sample = {k: (v if present.get(k, False) else np.full(BOOT_N, np.nan)) for k, v in sample.items()}
     out = {"matches": int(M), "per90": {k: rng_range(v) for k, v in sample.items()}, "pct": {}, "rating": {}}
     for g in groups_of:
@@ -389,7 +431,7 @@ def boot(rows: pd.DataFrame, groups_of: list[str], present: pd.Series, peers=Non
             P = []
             for k in FEATURES[g]:
                 _, direction, adj = STATS[k]
-                if k == "save_pct":
+                if k in RATE:
                     v = sample[k]
                 elif adj:
                     col = C[:, CNT.index(k)] * (f if direction > 0 else 1 / f)
@@ -453,7 +495,8 @@ for name, r in tot.sort_index().iterrows():
         "big": big,
     })
 
-app["player_ratings"] = {
+result = {
+    "source": player_source.LABEL[SRC],
     "min_minutes": MIN_RATED, "min_train_minutes": MIN_TRAIN, "train_seasons": TRAIN_SEASONS,
     "stats": {k: {"label": v[0], "lower_is_better": v[1] < 0, "opponent_adjusted": v[2]} for k, v in STATS.items()},
     "features": FEATURES, "weights": weights,
@@ -470,12 +513,25 @@ app["player_ratings"] = {
         "through": {s: str(d) for s, d in pm.groupby("season").date.max().items()},
         # When each season's reports were downloaded, and how many of its played matches they cover,
         # so the page can say when the season in progress is behind the results.
-        "fetched": json.loads(fetched_file.read_text(encoding="utf-8")) if fetched_file.exists() else {},
+        "fetched": (json.loads(fetched_file.read_text(encoding="utf-8")) if fetched_file.exists() else {}) if SRC == "fbref" else {},
         "coverage": {s: {"reports": int(pm[pm.season == s].game_id.nunique()), "played": int((m.season == s).sum())}
                      for s in sorted(m.season.unique())},
     },
     "players": players,
 }
-(DATA / "app_data.json").write_text(json.dumps(app, ensure_ascii=False), encoding="utf-8")
-print(f"Rated {len(players)} players with {MIN_RATED}+ minutes: "
+# Stats the source has but the rating leaves out because they are not recorded in every season: in how many
+# played matches each season has them (a match counts if any player has a figure).
+NOT_RATED = {"big_chances_created": "Big chances created", "big_chances_missed": "Big chances missed"} if SRC == "sportmonks" else {}
+result["not_rated"] = {k: {"label": lab, "recorded": {s: [int(g.groupby("game_id")[k].apply(lambda v: v.notna().any()).sum()),
+                                                         int(g.game_id.nunique())] for s, g in pm.groupby("season")}}
+                       for k, lab in NOT_RATED.items()}
+if PREVIEW:
+    PREVIEW_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PREVIEW_FILE.write_text(json.dumps({"PREVIEW": "Sportmonks figures, not published: local development only",
+                                        "player_ratings": result}, ensure_ascii=False), encoding="utf-8")
+    print(f"PREVIEW written to {PREVIEW_FILE.relative_to(DATA.parent)} (local only, never deployed)")
+else:
+    app["player_ratings"] = result
+    (DATA / "app_data.json").write_text(json.dumps(app, ensure_ascii=False), encoding="utf-8")
+print(f"{player_source.LABEL[SRC]}: rated {len(players)} players with {MIN_RATED}+ minutes: "
       + ", ".join(f"{g} {len(pop[g])}" for g in GROUPS))

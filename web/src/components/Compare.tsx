@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { Passing, PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
-import { clubName, fmtDate, fromSlug, ordinal, passingShown, playerHref } from "../data";
-import { PassingCompare, PassingTag, fmtPass, passingVerdicts } from "./Passing";
-import { GROUP_ONE, GROUP_PLURAL, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, verdict } from "./ratingUtil";
+import { useEffect, useRef, useState } from "react";
+import type { PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
+import { clubName, fmtDate, fromSlug, ordinal, playerHref } from "../data";
+import { GROUP_ONE, GROUP_PLURAL, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, statUnit, verdict, cardSource } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 
@@ -67,30 +66,21 @@ function Side({ p, group, setGroup, tone, data }: {
  *  results they do not include yet: those lines go stale between local refreshes. */
 function Freshness({ data, topN }: { data: PlayerRatings; topN: number }) {
   const bg = data.big_games;
-  if (bg == null) return <p className="freshness behind">Top-{topN} lines: no FBref match reports fetched yet.</p>;
+  const what = data.source === "Sportmonks" ? "Sportmonks match statistics" : "FBref match reports";
+  if (bg == null) return <p className="freshness behind">Top-{topN} lines: no {what} fetched yet.</p>;
   const live = (Object.keys(bg.coverage) as Season[]).sort().at(-1)!;
   const c = bg.coverage[live], when = bg.fetched[live];
   const missing = c.played - c.reports;
   return (
     <p className={`freshness${missing > 0 ? " behind" : ""}`}>
-      Top-{topN} lines use FBref match reports{when ? <> fetched <b>{fmtDate(when)}</b></> : null}:
+      Top-{topN} lines use {what}{when ? <> fetched <b>{fmtDate(when)}</b></> : null}:
       {" "}{c.reports} of {c.played} played {live} matches
       {missing > 0 ? `, so the ${missing} latest ${missing === 1 ? "match is" : "matches are"} not in them yet` : ", all of them"}.
     </p>
   );
 }
 
-/** The two views: the three-season FBref rating, and 2024/25 passing (shown once that season is complete). */
-export function ModeChips({ mode, setMode }: { mode: "rating" | "passing"; setMode: (m: "rating" | "passing") => void }) {
-  return (
-    <div className="controls tight">
-      <button className="chip" aria-pressed={mode === "rating"} onClick={() => setMode("rating")}>Three seasons, FBref</button>
-      <button className="chip" aria-pressed={mode === "passing"} onClick={() => setMode("passing")}>2024/25 passing, API-Football</button>
-    </div>
-  );
-}
-
-export function Compare({ data, args, generated, passing }: { data: PlayerRatings; args: string[]; generated: string; passing?: Passing }) {
+export function Compare({ data, args, generated }: { data: PlayerRatings; args: string[]; generated: string }) {
   const byName = new Map(data.players.map((p) => [p.player, p]));
   const names = [...byName.keys()].sort((x, y) => x.localeCompare(y));
   const pick = (n: string | undefined, fallback: string) => fromSlug(n, names) ?? (byName.has(fallback) ? fallback : names[0]);
@@ -103,19 +93,10 @@ export function Compare({ data, args, generated, passing }: { data: PlayerRating
   const firstA = useRef(A), firstB = useRef(B);
   useEffect(() => { if (A !== firstA.current) setGa(A.main); firstA.current = A; }, [A]);
   useEffect(() => { if (B !== firstB.current) setGb(B.main); firstB.current = B; }, [B]);
-  // 2024/25 passing: its own picks, since it covers players a three-season rating may not.
-  const show = passingShown(passing);
-  const pNames = useMemo(() => (show ? passing!.players.map((x) => x.player).sort((x, y) => x.localeCompare(y)) : []), [show, passing]);
-  const [mode, setMode] = useState<"rating" | "passing">(() => (show && args.at(-1) === "passing" ? "passing" : "rating"));
-  // A named player is kept even without passing figures (the page then says so), never swapped for another.
-  const pPick = (n: string | undefined, fallback: string) => fromSlug(n, pNames) ?? fromSlug(n, names) ?? fallback;
-  const [pa, setPa] = useState(() => pPick(mode === "passing" ? args[0] : a, "Vitinha"));
-  const [pb, setPb] = useState(() => pPick(mode === "passing" ? args[1] : b, "Declan Rice"));
   // Keep the exact view in the address so it can be shared, without the jump to the top a hash change makes.
   useEffect(() => {
-    history.replaceState(null, "", mode === "passing" ? `${compareHref(pa, pb)}/passing`
-      : compareHref(a, b, ga === A.main && gb === B.main ? undefined : [ga, gb]));
-  }, [mode, pa, pb, a, b, ga, gb, A, B]);
+    history.replaceState(null, "", compareHref(a, b, ga === A.main && gb === B.main ? undefined : [ga, gb]));
+  }, [a, b, ga, gb, A, B]);
 
   const topN = data.big_games?.top_n ?? 8, minBig = data.big_games?.min_minutes ?? 270;
   const keys = [...new Set([...data.features[ga], ...data.features[gb]])];
@@ -156,74 +137,27 @@ export function Compare({ data, args, generated, passing }: { data: PlayerRating
     ];
     const picks = statItems.slice().sort((x, y) => Number(!!y.edge) - Number(!!x.edge) || y.gap - x.gap).slice(0, 4 - head.length);
     return {
-      kicker, headline: title, note: none ?? undefined,
+      kicker: cardSource(data).kicker + kicker, headline: title, note: none ?? undefined,
       stats: [
         ...head,
         ...picks.map(({ key: k, v }) => ({
           value: pair(fmtStat(k, A.per90[k] ?? null), fmtStat(k, B.per90[k] ?? null)),
-          label: `${data.stats[k].label} ${k === "save_pct" ? "per shot on target" : "per 90"}: ${plain(v.text)}`,
+          label: `${data.stats[k].label} ${statUnit(k)}: ${plain(v.text)}`,
         })),
       ],
       sample: `${a} ${A.minutes.toLocaleString()} min in ${A.ci?.matches ?? "–"} matches, ${b} ${B.minutes.toLocaleString()} in ${B.ci?.matches ?? "–"}, ${[...new Set([...A.seasons, ...B.seasons])].sort()[0]} on`,
-      date: `data to ${fmtDate(generated)}`,
+      date: `data to ${fmtDate(generated)}${cardSource(data).date}`,
       file: `${a} v ${b}`,
     };
   };
-
-  if (mode === "passing" && show) {
-    const P = passing!;
-    const vs = passingVerdicts(P, pa, pb);
-    const edges = (side: "a" | "b") => vs?.filter((x) => x.v.edge === side).map((x) => P.stats[x.k].label.toLowerCase()) ?? [];
-    const ea = edges("a"), eb = edges("b");
-    const ptitle = !vs ? `${pa} and ${pb}: ${P.season} passing`
-      : ea.length + eb.length === 0 ? `${pa} v ${pb}, ${P.season} passing: too close to call on all ${vs.length}`
-      : `${pa} v ${pb}, ${P.season} passing: ${[ea.length ? `clear edge to ${pa} on ${ea.join(", ")}` : "",
-          eb.length ? `clear edge to ${pb} on ${eb.join(", ")}` : ""].filter(Boolean).join("; ")}`;
-    const pcard = (): CardSpec => {
-      const pair = (x: string, y: string) => [{ text: x, tone: "a" as const }, { text: " v ", tone: "mute" as const }, { text: y, tone: "b" as const }];
-      const pick = (vs ?? []).slice().sort((x, y) => Number(!!y.v.edge) - Number(!!x.v.edge)).slice(0, 4);
-      const plain = (t: string) => { const x = t.replace(/ \(.*\)$/, ""); return x.charAt(0).toLowerCase() + x.slice(1); };
-      return {
-        kicker: `Compare players · ${P.season} only, source: API-Football`,
-        headline: ptitle,
-        stats: pick.map(({ k, A: X, B: Y, v }) => ({
-          value: pair(fmtPass(k, X.per90[k]), fmtPass(k, Y.per90[k])),
-          label: `${P.stats[k].label}${k === "pass_pct" ? "" : " per 90"}: ${plain(v.text)}`,
-        })),
-        sample: vs ? `${pa} ${vs[0].A.minutes.toLocaleString()} min in ${vs[0].A.matches} matches, ${pb} ${vs[0].B.minutes.toLocaleString()} in ${vs[0].B.matches}, ${P.season}` : P.season,
-        date: `data to ${fmtDate(generated)}`,
-        file: `${pa} v ${pb} ${P.season} passing`,
-      };
-    };
-    return (
-      <section>
-        <p className="kicker">Compare players</p>
-        <h1>{ptitle}</h1>
-        {vs && <Share card={pcard} />}
-        <ModeChips mode={mode} setMode={setMode} />
-        <PassingTag p={P} />
-        <p className="lede">
-          Passes, pass accuracy, key passes, successful dribbles and duels won in every {P.season} Champions League match, from
-          API-Football's match statistics. One season only, so it sits apart from the three-season rating. The bar is the
-          percentile among players of the same position; a clear edge needs 90% ranges that do not overlap.
-        </p>
-        <div className="controls">
-          <Picker label="First player" value={pa} names={pNames} onPick={setPa} />
-          <Picker label="Second player" value={pb} names={pNames} onPick={setPb} />
-        </div>
-        <PassingCompare p={P} a={pa} b={pb} />
-      </section>
-    );
-  }
 
   return (
     <section>
       <p className="kicker">{kicker}</p>
       <h1>{title}</h1>
       <Share card={card} />
-      {show && <ModeChips mode={mode} setMode={setMode} />}
       <p className="lede">
-        Per-90 figures from FBref across every new-format season, each set against players of the same position with
+        Per-90 figures from {data.source} across every new-format season, each set against players of the same position with
         {" "}{data.min_minutes}+ minutes. The bar is the percentile: 90 means better than 90% of that group. Each stat shows all
         matches and, below, only matches against the {topN} strongest clubs by Elo: how a player does in big games. The thin
         line on each bar is its 90% range from resampling the player's matches; a clear edge needs ranges that do not overlap.
@@ -245,7 +179,7 @@ export function Compare({ data, args, generated, passing }: { data: PlayerRating
           const s = data.stats[k];
           const line = (tag: string, v: number | null | undefined, pc: number | null | undefined, inGroup: boolean,
             ci: Range | undefined, ci90: Range | undefined, tone: "a" | "b", why?: string) => (
-            <div className="cmp-line" title={ci90 ? `90% range ${fmtRange(k, ci90)} per ${k === "save_pct" ? "shot on target" : "90"}` : undefined}>
+            <div className="cmp-line" title={ci90 ? `90% range ${fmtRange(k, ci90)} ${statUnit(k)}` : undefined}>
               <span className="k">{tag}</span>
               <span className="v">{fmtStat(k, v ?? null)}</span>
               <span className="track">
@@ -275,7 +209,7 @@ export function Compare({ data, args, generated, passing }: { data: PlayerRating
           return (
             <div className="cmp-row" role="row" key={k}>
               {cell(A, ga, "a")}
-              <div className="cmp-label" role="rowheader">{s.label}<small>{k === "save_pct" ? "per shot on target" : "per 90"}{s.lower_is_better ? ", lower is better" : ""}</small></div>
+              <div className="cmp-label" role="rowheader">{s.label}<small>{statUnit(k)}{s.lower_is_better ? ", lower is better" : ""}</small></div>
               {cell(B, gb, "b")}
               <p className="cmp-verdict" role="cell">
                 <span>All: <b className={vAll.edge ?? ""}>{vAll.text}</b></span>
@@ -288,16 +222,18 @@ export function Compare({ data, args, generated, passing }: { data: PlayerRating
 
       <p className="note">
         Percentiles: share of {same ? GROUP_PLURAL[ga] : `${GROUP_PLURAL[ga]} (left) and ${GROUP_PLURAL[gb]} (right)`} with
-        {" "}{data.min_minutes}+ new-format minutes that the player beats, grouped by main FBref position. A player FBref lists in
-        two roles can be switched to the second. The per-90 figures here are raw; the statistical rating also adjusts for
-        opponent strength (see <a href="#methods">Methods</a>). FBref has no passing, carrying, aerial or clearance data, so those
-        parts of the game are missing, which matters most for deep midfielders and centre-backs.
+        {" "}{data.min_minutes}+ new-format minutes that the player beats, grouped by main {data.source} position. A player
+        {" "}{data.source} lists in two roles can be switched to the second. The per-90 figures here are raw; the statistical
+        rating also adjusts for opponent strength (see <a href="#methods">Methods</a>).
+        {data.source === "Sportmonks"
+          ? " Sportmonks has no expected goals (xG), so chance quality is seen only through shots, key passes and goals."
+          : " FBref has no passing, carrying, aerial or clearance data, so those parts of the game are missing, which matters most for deep midfielders and centre-backs."}
       </p>
       <p className="note">
         {data.big_games == null
-          ? "Big-game figures need FBref match reports, which have not been fetched, so they show a dash."
+          ? `Big-game figures need ${data.source === "Sportmonks" ? "Sportmonks match statistics" : "FBref match reports"}, which have not been fetched, so they show a dash.`
           : <>Top {topN}: matches against each season's {topN} highest clubs by Elo at the end of the season (Elo to date for
-            2026/27), from {data.big_games.matches} FBref match reports. Its percentile is against the same position's rated
+            2026/27), from {data.big_games.matches} {data.source === "Sportmonks" ? "matches of Sportmonks statistics" : "FBref match reports"}. Its percentile is against the same position's rated
             players with {minBig}+ such minutes ({same ? `${data.big_games.peers[ga]} ${GROUP_PLURAL[ga]}` : `${data.big_games.peers[ga]} ${GROUP_PLURAL[ga]} and ${data.big_games.peers[gb]} ${GROUP_PLURAL[gb]}`});
             {" "}below that the per-90 is shown without one. A player's own club never counts as his opponent, so a player at a
             top-{topN} club faces fewer of them. The clubs: {Object.entries(data.big_games.clubs).map(([s, c]) => `${s} ${c.map(clubName).join(", ")}`).join("; ")}.</>}

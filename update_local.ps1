@@ -1,22 +1,22 @@
 <#
 .SYNOPSIS
-  After a 2026/27 matchday: refresh the FBref data, rebuild everything, build the site, commit and push.
+  After a 2026/27 matchday: fetch the new Sportmonks player stats, rebuild everything, build the site,
+  commit and push.
 
 .DESCRIPTION
-  The one step GitHub cannot do (FBref blocks servers), plus everything after it:
+  The step GitHub cannot do (the Sportmonks data stays on this machine), plus everything after it:
     1. git pull, so results the scheduled workflow already committed are here first
-    2. FBref season totals for 2026/27, re-downloaded (fetch_fbref.py --refresh 2627)
-    3. FBref match reports for the new 2026/27 matches (fetch_match_logs.py 2627)
-    4. new results from football-data.org, then the whole pipeline (update_live.py),
-       which writes data/app_data.json and copies it to app/ and web/public/
-    5. npm run build (type-check and bundle)
-    6. commit the changed data files and push; the push starts the Pages deploy
+    2. Sportmonks player stats for newly finished matches (fetch_sportmonks.py, one request a
+       second; raw responses in data/raw/sportmonks/, gitignored), then sportmonks_extract.py
+    3. new results from football-data.org, then the whole pipeline (update_live.py), which writes
+       data/app_data.json, copies it to app/ and web/public/, and rebuilds the local Sportmonks
+       preview (web/preview/, gitignored)
+    4. npm run build (type-check and bundle)
+    5. commit the changed data files and push; the push starts the Pages deploy
 
-  FBref is fetched slowly on purpose (at least 7 s between requests plus jitter, see
-  pipeline/fbref_strict.py): a matchday of 18 matches takes roughly 15 minutes. A Chrome
-  window opens; leave it open. If FBref shows a CAPTCHA or blocks a request, the fetch
-  stops at once (exit code 2) without solving or retrying it, and this script stops too.
-  Stops at the first failure and commits nothing.
+  Until SPORTMONKS_PUBLISHED is set in pipeline/player_source.py (after Sportmonks' terms are
+  confirmed), the published player stats stay on the committed FBref files and nothing from
+  Sportmonks is committed. Stops at the first failure and commits nothing.
 
 .PARAMETER SkipResults
   Do not ask football-data.org for results (no FOOTBALL_DATA_KEY, or the workflow
@@ -39,7 +39,6 @@ function Invoke-Step([string]$name, [scriptblock]$cmd) {
     Write-Host ""
     Write-Host "== $name" -ForegroundColor Cyan
     & $cmd
-    if ($LASTEXITCODE -eq 2) { throw "Stopped: FBref showed a CAPTCHA or blocked a request during '$name'. Nothing was solved, retried or committed; wait before running again." }
     if ($LASTEXITCODE -ne 0) { throw "Stopped: '$name' failed (exit code $LASTEXITCODE). Nothing was committed." }
 }
 
@@ -53,8 +52,8 @@ if ($dirty) {
 }
 
 Invoke-Step "Pull results the scheduled workflow committed" { git pull --ff-only }
-Invoke-Step "FBref season totals, 2026/27 (re-downloaded)" { & $py pipeline/fetch_fbref.py --refresh 2627 }
-Invoke-Step "FBref match reports, new 2026/27 matches" { & $py pipeline/fetch_match_logs.py 2627 }
+Invoke-Step "Sportmonks player stats, newly finished matches" { & $py pipeline/fetch_sportmonks.py --schedules }
+Invoke-Step "Sportmonks: one row per player per match" { & $py pipeline/sportmonks_extract.py }
 if ($SkipResults) {
     Invoke-Step "Pipeline (results skipped)" { & $py pipeline/update_live.py --pipeline-only }
 } else {
@@ -73,7 +72,6 @@ try {
 } finally { Pop-Location }
 
 $files = @(
-    "data/players_matches.csv", "data/players_matches_fetched.json", "data/players_advanced.csv",
     "data/raw/cl_2026-27_uefa.csv", "data/matches.csv", "data/fixtures.csv", "data/matches_old_format.csv",
     "data/app_data.json", "data/predictor.json", "app/app_data.json", "web/public/app_data.json", "README.md"
 ) | Where-Object { Test-Path $_ }
@@ -86,7 +84,7 @@ if ($LASTEXITCODE -eq 0) {
 }
 git diff --cached --stat
 $today = Get-Date -Format "yyyy-MM-dd"
-Invoke-Step "Commit" { git commit -m "Refresh 2026/27 FBref data and rebuild ($today)" }
+Invoke-Step "Commit" { git commit -m "Rebuild after the latest 2026/27 results ($today)" }
 if ($NoPush) {
     Write-Host "Committed; not pushed (-NoPush)." -ForegroundColor Green
 } else {

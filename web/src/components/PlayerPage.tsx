@@ -3,7 +3,7 @@ import type { AppData, PlayerAdvanced, Season } from "../types";
 import { clubName, fmtDate, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
-import { GROUP_PLURAL, noOverall, population, scoreLabel } from "./ratingUtil";
+import { GROUP_PLURAL, cardSource, noOverall, population, scoreLabel } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 
@@ -104,10 +104,10 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
   const lb = board.some((b) => b.season === cov.season) ? cov.leaderboards : null;
   const fbNow = fb.find((f) => f.season === cov.season);
   const fbClub = fbNow ? clubName(fbNow.team) : null;
-  const fbThrough = fbClub ? cov.fbref[fbClub] : undefined;
+  const fbThrough = fbClub ? cov.stats[fbClub] : undefined;
   const parts = [
     lb && `the leaderboards run through Matchday ${lb.matchday} (${fmtDate(lb.date)})`,
-    fbThrough && `FBref runs through Matchday ${fbThrough.matchday} for ${fbClub} (${fmtDate(fbThrough.date)})`,
+    fbThrough && `${cov.stats_source} runs through Matchday ${fbThrough.matchday} for ${fbClub} (${fmtDate(fbThrough.date)})`,
   ].filter((x): x is string => !!x);
   const differ = lb && fbThrough && lb.matchday !== fbThrough.matchday;
   const sources = parts.length
@@ -116,7 +116,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
 
   const head = total
     ? { value: total.goals, label: `Champions League goals in the new format, with ${plural(total.assists, "assist")}` }
-    : { value: fbMinutes.toLocaleString(), label: `Champions League minutes in the new format, from FBref` };
+    : { value: fbMinutes.toLocaleString(), label: `Champions League minutes in the new format, from ${cov.stats_source}` };
 
   // The card: his record as the headline, then goals, assists, minutes and his statistical rating.
   const rated = data.player_ratings.players.find((p) => p.player === player);
@@ -144,19 +144,19 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
           label: `${scoreLabel(data.player_ratings, rated.main, s)}, ${among}${r ? `, 90% range ${Math.round(r[0])}–${Math.round(r[1])}` : ""}` });
       }
     } else {
-      stats.push({ value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: "minutes, from FBref" });
+      stats.push({ value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: `minutes, from ${cov.stats_source}` });
       if (rated && rg?.rating != null) stats.push({
         value: [{ text: String(Math.round(rg.rating)), tone: "a" }],
         label: `statistical rating ${among}${ci ? `, 90% range ${Math.round(ci[0])}–${Math.round(ci[1])}` : ""}`,
       });
     }
     return {
-      kicker: `Scouting report${club ? ` · ${club}` : ""}${position ? ` · ${position}` : ""}`,
+      kicker: `${cardSource(data.player_ratings).kicker}Scouting report${club ? ` · ${club}` : ""}${position ? ` · ${position}` : ""}`,
       headline, stats, note: none ?? undefined,
-      sample: [matches != null ? plural(matches, "match", "matches") : null, none && fbMinutes ? `${fbMinutes.toLocaleString()} FBref minutes` : null,
-        rated?.ci ? `${none ? "scores" : "rating"} from ${rated.ci.matches} FBref match reports` : null,
-        fb.length ? `FBref ${[...new Set(fb.map((f) => f.season))].sort().join(", ")}` : null].filter(Boolean).join(" · "),
-      date: `data to ${fmtDate(data.generated)}`,
+      sample: [matches != null ? plural(matches, "match", "matches") : null, none && fbMinutes ? `${fbMinutes.toLocaleString()} ${cov.stats_source} minutes` : null,
+        rated?.ci ? `${none ? "scores" : "rating"} from ${rated.ci.matches} ${data.player_ratings.source === "Sportmonks" ? "matches of Sportmonks statistics" : "FBref match reports"}` : null,
+        fb.length ? `${cov.stats_source} ${[...new Set(fb.map((f) => f.season))].sort().join(", ")}` : null].filter(Boolean).join(" · "),
+      date: `data to ${fmtDate(data.generated)}${cardSource(data.player_ratings).date}`,
       file: player,
     };
   };
@@ -211,7 +211,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
 
       {fb.length > 0 && (
         <section>
-          <h2 className="section-rule">FBref, season by season</h2>
+          <h2 className="section-rule">{cov.stats_source}, season by season</h2>
           <Scroll>
             <table>
               <thead><tr><SortHeaders columns={FB_COLUMNS} {...fbSort} /></tr></thead>
@@ -230,7 +230,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
               </tbody>
             </table>
           </Scroll>
-          <p className="note">Champions League only. Rows are matched to the leaderboards by exact name; a player spelled differently on FBref is not merged.</p>
+          <p className="note">Champions League only. Rows are matched to the leaderboards by exact name; a player spelled differently on {cov.stats_source} is not merged.</p>
         </section>
       )}
     </>

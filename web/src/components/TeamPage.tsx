@@ -212,7 +212,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
               </tbody>
             </table>
           </Scroll>
-          <p className="note">Champions League only, from FBref. Positions are FBref's codes (FW forward, MF midfielder, DF defender, GK goalkeeper).</p>
+          <p className="note">Champions League only, from {data.players.coverage.stats_source}. Positions are {data.players.coverage.stats_source}'s, in FBref's codes (FW forward, MF midfielder, DF defender, GK goalkeeper).</p>
         </section>
       )}
 

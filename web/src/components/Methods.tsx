@@ -26,6 +26,7 @@ export function Methods({ data }: { data: AppData }) {
   const hold: [string, TestScores][] = [["The chosen model", H.chosen], ["Elo gap only", H.elo_only], ["Average goals only", H.baseline]];
   const right = (s: TestScores) => Math.round(s.accuracy_1x2 * R.holdout_matches);
   const PR = data.player_ratings;
+  const SM = PR.source === "Sportmonks";
   const tsLinks = [...new Map(PR.team_of_season.map((t) => [t.season, t.source_url])).entries()];
 
   return (
@@ -39,7 +40,7 @@ export function Methods({ data }: { data: AppData }) {
       </p>
       <ul className="toc">
         {[["elo", "Elo ratings"], ["poisson", "The goals model"], ["dc", "Dixon-Coles"], ["walk", "Walk-forward testing"],
-          ["results", "Test results"], ["mc", "Monte Carlo"], ["rating", "Statistical player rating"], ["ranges", "Confidence ranges"], ["passing", "2024/25 passing"], ["limits", "Limitations"]].map(([id, t]) => (
+          ["results", "Test results"], ["mc", "Monte Carlo"], ["rating", "Statistical player rating"], ["ranges", "Confidence ranges"], ["limits", "Limitations"]].map(([id, t]) => (
           <li key={id}><a href={`#methods`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView(); }}>{t}</a></li>
         ))}
       </ul>
@@ -147,11 +148,30 @@ export function Methods({ data }: { data: AppData }) {
 
         <h3 id="rating">Statistical player rating</h3>
         <p>
-          The <a href="#ratings">By position</a> and <a href="#compare">Compare</a> pages use FBref's season totals for every player
-          with {PR.min_minutes}+ minutes in the new format, turned into per-90 figures and compared within each main FBref position
-          (goalkeeper, defender, midfielder, forward). A percentile of 80 means the player beats 80% of that group.
+          The <a href="#ratings">By position</a> and <a href="#compare">Compare</a> pages use {SM
+            ? <><a href="https://www.sportmonks.com">Sportmonks</a>' statistics for each player in each match, added up over the season,</>
+            : "FBref's season totals"} for every player
+          with {PR.min_minutes}+ minutes in the new format, turned into per-90 figures and compared within each main {SM ? "Sportmonks" : "FBref"} position
+          (goalkeeper, defender, midfielder, forward). A percentile of 80 means the player beats 80% of that group. Each position is
+          rated on {GROUPS.map((g) => `${GROUP_PLURAL[g]}: ${PR.features[g].map((k) => PR.stats[k].label.toLowerCase()).join(", ")}`).join("; ")}.
         </p>
-        <p>
+        {SM && <>
+          <p>
+            <b>Sportmonks figures.</b> Sportmonks leaves a count out when it is zero, so a blank counts as 0 in a match where
+            that stat is recorded for any player, and stays missing in a match where it is recorded for nobody. A player's goals are
+            the higher of his goal count and his goal events, since each misses a few in 2024/25 that the other has; checked
+            against every result, two matches still do not add up (an own goal Sportmonks does not record, and one goal credited
+            to the wrong player). A goal Sportmonks files under the club that benefits rather than the scorer's own is an own goal.
+            A keeper is a player with most of his minutes in goal (the position Sportmonks gives a substitute in one match is not
+            reliable); with one keeper in a match his goals against are what his club conceded, own goals included, as FBref counts
+            them, and save % is saves over saves plus goals against less own goals.
+          </p>
+          <p>
+            <b>Left out.</b> {Object.values(PR.not_rated ?? {}).map((x) => `${x.label} (recorded in ${Object.entries(x.recorded).map(([s, r]) => `${r![0]} of ${r![1]} matches in ${s}`).join(", ")})`).join("; ")}:
+            {" "}not in the rating, which needs every stat in all three seasons. Sportmonks has no expected goals (xG) on this plan.
+          </p>
+        </>}
+        {PR.no_overall?.MF && <p>
           <b>No overall rating for midfielders.</b> A midfielder's game is mostly passing, progressive play and chance creation,
           and none of that is in our sources for all three seasons. An overall midfielder rating would rank them on what is
           left, mainly goals and shots, so it is not shown. Instead, midfielders get two separate scores, each named with the
@@ -160,34 +180,33 @@ export function Methods({ data }: { data: AppData }) {
             return `${d.label} (${d.stats.map((k) => PR.stats[k].label.toLowerCase()).join(", ")})`;
           }).join(" and ")}. Each is the average of those stats' opponent-adjusted percentiles, equally weighted, shown as a
           percentile among midfielders, with a 90% range from the same resampling as below. The midfielder weights in the
-          table further down were still fitted and tested, but they are not used. The separate <a href="#passing">2024/25
-          passing view</a> covers one season only.
-        </p>
+          table further down were still fitted and tested, but they are not used.
+        </p>}
         <p>
           <b>Opponent strength.</b> The rating is built from season totals, so each player is credited with his
-          club's average pre-match opponent Elo that season. Goals, assists and shots are scaled by the goals model's own Elo
+          club's average pre-match opponent Elo that season. {cap(Object.entries(PR.stats).filter(([k, v]) => v.opponent_adjusted && !v.lower_is_better && k !== "goals_against").map(([, v]) => v.label.toLowerCase()).join(", "))} are scaled by the goals model's own Elo
           effect ({Math.exp(PR.opponent.elo_coef).toFixed(3)} times per 100 points), so the same output against stronger opponents
-          counts for more; a keeper's goals against is scaled the other way. Tackles, interceptions, crosses, fouls and save % are
+          counts for more; a keeper's goals against is scaled the other way. {cap(Object.entries(PR.stats).filter(([, v]) => !v.opponent_adjusted).map(([, v]) => v.label.toLowerCase()).join(", "))} are
           left as they are. The average opponent was rated {PR.opponent.mean_opp_elo}.
         </p>
         <p>
           <b>Big games.</b>{" "}
           {PR.big_games == null
-            ? "The Compare page's big-game line needs FBref match reports, which have not been fetched, so it shows a dash."
-            : <>The Compare page also splits each stat by opponent, from {PR.big_games.matches} FBref match reports (one line per
-              player per match); added up, they equal FBref's season totals for every player and stat. &ldquo;Top {PR.big_games.top_n}&rdquo; means the {PR.big_games.top_n} highest clubs by Elo at the end of
+            ? `The Compare page's big-game line needs ${SM ? "Sportmonks match statistics" : "FBref match reports"}, which have not been fetched, so it shows a dash.`
+            : <>The Compare page also splits each stat by opponent, from {SM ? `${PR.big_games.matches} matches of Sportmonks statistics` : `${PR.big_games.matches} FBref match reports`} (one line per
+              player per match); added up, they equal {SM ? "the season totals" : "FBref's season totals"} for every player and stat. &ldquo;Top {PR.big_games.top_n}&rdquo; means the {PR.big_games.top_n} highest clubs by Elo at the end of
               that season, Elo to date for 2026/27. End-of-season Elo is used because every club starts the new format at 1500, so
               kick-off ratings early in 2024/25 tell little. Those figures are raw per-90s, not opponent-adjusted, and their
               percentile is against the same position's rated players with {PR.big_games.min_minutes}+ such minutes. They are not
-              part of the rating. Match reports run through {Object.entries(PR.big_games.through).map(([s, d]) => `${d} (${s})`).join(", ")}.</>}
+              part of the rating. {SM ? "Sportmonks statistics run" : "Match reports run"} through {Object.entries(PR.big_games.through).map(([s, d]) => `${d} (${s})`).join(", ")}.</>}
         </p>
         <p>
           <b>Weights.</b> For each position a logistic regression learned which stats separate UEFA's official Champions League
           Team of the Season, chosen by UEFA's Technical Observer Group
           ({tsLinks.map(([season, url], i) => <span key={season}>{i > 0 && ", "}<a href={url} target="_blank" rel="noopener noreferrer">{season}</a></span>)}; names only),
-          from every other player in that position with {PR.min_train_minutes}+ minutes that season. Players are grouped by FBref's
-          position, not UEFA's: Lamine Yamal and Raphinha are FBref midfielders, Khvicha Kvaratskhelia an FBref forward, and UEFA's
-          "Gabriel" is Gabriel Magalhães. To test it, the model was trained on one season and asked to rank the other season's picks
+          from every other player in that position with {PR.min_train_minutes}+ minutes that season. Players are grouped by {SM ? "Sportmonks'" : "FBref's"}
+          position, not UEFA's{SM ? ", and" : ": Lamine Yamal and Raphinha are FBref midfielders, Khvicha Kvaratskhelia an FBref forward, and"} UEFA's
+          "Gabriel" is Gabriel Magalhães.{SM && " UEFA's picks are listed by FBref name; each is matched to Sportmonks by club and name."} To test it, the model was trained on one season and asked to rank the other season's picks
           (both ways round), against the same ranking with every stat weighted equally. The score is the area under the ROC curve:
           0.5 is guessing, 1.0 puts every pick above every other player. The trained weights are used only where they did better.
         </p>
@@ -255,41 +274,6 @@ export function Methods({ data }: { data: AppData }) {
           does not record still has no figure and no range.
         </p>
 
-        <h3 id="passing">2024/25 passing (API-Football)</h3>
-        <p>
-          FBref publishes no passing data for these matches, so passes, pass accuracy, key passes, dribbles and duels come
-          from <a href="https://www.api-football.com">API-Football</a>'s statistics for each player in each match. Its free plan
-          covers 2024/25 but not later seasons, so this is a <b>separate view for 2024/25 only</b>, on <a href="#compare">Compare</a>
-          {" "}and <a href="#ratings">By position</a>. It is kept out of the three-season statistical rating, which needs the same
-          stats for every season.
-        </p>
-        <p>
-          <b>Empty fields.</b> API-Football leaves a count empty when it has nothing recorded, so empty can mean 0 or missing.
-          The rule: in a match where the player has minutes <i>and</i> at least one detailed stat recorded (passes, shots,
-          tackles, duels, dribbles or fouls), an empty count is 0. Where he has minutes but none of those, every stat from that
-          match is treated as missing, and those minutes are left out of his per-90s.
-        </p>
-        <p>
-          <b>Names.</b> Each API-Football player is matched to FBref by club plus name. Accents, capitals, dots and hyphens are
-          ignored, but nothing else is guessed. A player whose name does not match is not used and is not dropped silently: every
-          one is listed with his club and minutes for a confirmed alias, and only confirmed aliases are added.
-          {data.passing?.complete && data.passing.names && <> Of {data.passing.names.api_players.toLocaleString()} names,
-            {" "}{data.passing.names.matched.toLocaleString()} are matched ({data.passing.names.aliases} by confirmed alias) and
-            {" "}{data.passing.names.unmatched} are not ({data.passing.names.unmatched_minutes.toLocaleString()} minutes).</>}
-        </p>
-        <p>
-          <b>Figures.</b> Pass accuracy is accurate passes over all passes; the others are per 90 minutes. A player needs
-          {" "}{data.passing?.min_minutes ?? 450}+ minutes with detailed stats in 2024/25, and percentiles are against players of the
-          same FBref 2024/25 position. The 90% ranges and verdicts work as above, resampling his 2024/25 matches. The figures are raw:
-          unlike the rating, they are not adjusted for opponent strength.
-        </p>
-        <p>
-          <b>Only with the whole season.</b> The view appears only once all {data.passing?.of ?? 189} matches are in. The free plan
-          allows 100 requests a day, so the season is fetched over two days, and the first half is nearly all league phase.
-          {data.passing && !data.passing.complete && <> At the moment {data.passing.matches} of {data.passing.of} matches are in, so
-            it is hidden.</>}
-        </p>
-
         <h3 id="limits">Limitations</h3>
         <ul>
           <li><b>League phase only, so far.</b> The live simulation stops at the end of the league phase; the play-offs and knockout rounds are not simulated yet.</li>
@@ -299,7 +283,9 @@ export function Methods({ data }: { data: AppData }) {
           <li><b>Hand-set Elo.</b> The rating's K and home advantage were chosen, not fitted.</li>
           <li><b>Leaderboard players only.</b> Season scorer lists have cut-offs, so a player's goals across seasons are a minimum, not an exact total.</li>
           <li><b>Formats differ.</b> The old-format comparison sets six group games against eight league games and a different set of opponents; it describes what happened, not what caused it.</li>
-          <li><b>The player rating sees only what FBref publishes.</b> There is no passing, progressive carrying, chance creation beyond assists, aerial duels, clearances, blocks or pressing data, so deep-lying midfielders and centre-backs are judged on a thin slice of their game, and the midfielder rating leans towards attacking midfielders. The <a href="#passing">2024/25 passing figures</a> from API-Football are shown separately and are not part of it.</li>
+          {SM
+            ? <li><b>The player rating sees only what Sportmonks counts.</b> Passing, key passes, dribbles, duels and clearances are in, but there is no xG, no progressive carrying and no pressing data, and pass counts do not say how hard a pass was. Sportmonks and FBref differ slightly on minutes and on tackles and interceptions, as two data providers usually do.</li>
+            : <li><b>The player rating sees only what FBref publishes.</b> There is no passing, progressive carrying, chance creation beyond assists, aerial duels, clearances, blocks or pressing data, so deep-lying midfielders and centre-backs are judged on a thin slice of their game, and there is no overall midfielder rating.</li>}
           <li><b>Tiny training set.</b> The weights rest on {PR.team_of_season.length} UEFA picks across two seasons ({GROUPS.map((g) => `${PR.weights[g].picks} ${GROUP_PLURAL[g]}`).join(", ")}). They also reflect what UEFA's observers value, which is not the same as what wins matches. Several picks are in the rated group too, so their own high ratings are partly what the weights were fitted to.</li>
           <li><b>Club-level opponent strength.</b> A player who missed the hardest games is credited with his club's full schedule; keeper goals against and clean sheets depend heavily on the defence in front of him.</li>
           <li><b>Highlight links are searches.</b> Each match links to a video search, not to a specific clip.</li>

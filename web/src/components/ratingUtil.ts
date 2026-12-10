@@ -6,10 +6,14 @@ export const GROUP_PLURAL: Record<PosGroup, string> = { GK: "goalkeepers", DF: "
 export const GROUP_ONE: Record<PosGroup, string> = { GK: "goalkeeper", DF: "defender", MF: "midfielder", FW: "forward" };
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** A per-90 figure as shown: save % as a percentage, everything else to two decimals; a dash if missing. */
+/** Rates rather than per-90 counts: save % (per shot on target faced) and pass accuracy. */
+export const isRate = (key: string) => key === "save_pct" || key === "pass_pct";
+/** What a figure is measured per: "per 90", or the rate's own base. */
+export const statUnit = (key: string) => (key === "save_pct" ? "per shot on target" : key === "pass_pct" ? "of passes completed" : "per 90");
+/** A per-90 figure as shown: rates as a percentage, everything else to two decimals; a dash if missing. */
 export function fmtStat(key: string, v: number | null | undefined) {
   if (v == null) return "–";
-  return key === "save_pct" ? `${v.toFixed(1)}%` : v.toFixed(2);
+  return isRate(key) ? `${v.toFixed(1)}%` : v.toFixed(2);
 }
 export const fmtPct = (v: number | null | undefined) => (v == null ? "–" : Math.round(v).toString());
 
@@ -42,6 +46,12 @@ export function verdict(
 }
 export const fmtRange = (key: string, r: Range | undefined) => (r == null ? "–" : `${fmtStat(key, r[0])}–${fmtStat(key, r[1])}`);
 
+/** The card's source line: who the player stats are from, and a preview mark that cannot be missed. */
+export const cardSource = (data: PlayerRatings) => ({
+  kicker: data.preview ? "PREVIEW, not published · " : "",
+  date: ` · player stats ${data.source}`,
+});
+
 /** "Overall rating not available: no passing data in our sources", for positions without one. */
 export const noOverall = (data: PlayerRatings, g: PosGroup) =>
   data.no_overall?.[g] ? `Overall rating not available: ${data.no_overall[g]}` : null;
@@ -62,6 +72,12 @@ const PHRASE: Record<string, [string, string]> = {
   goals_against: ["concedes far fewer", "edges goals against"], clean_sheets: ["keeps far more clean sheets", "edges clean sheets"],
   attack: ["is far ahead on attacking output", "edges attacking output"], defence: ["is far ahead on defensive work", "edges defensive work"],
   rating: ["rates far higher overall", "edges the overall rating"],
+  key_passes: ["creates far more chances", "edges key passes"], passes: ["passes far more", "edges passes"],
+  pass_pct: ["passes far more accurately", "edges pass accuracy"],
+  final_third_passes: ["passes far more in the final third", "edges final-third passes"],
+  dribbles: ["completes far more dribbles", "edges dribbles"], duels_won: ["wins far more duels", "edges duels"],
+  aerials_won: ["wins far more in the air", "edges aerial duels"], clearances: ["makes far more clearances", "edges clearances"],
+  recoveries: ["recovers the ball far more", "edges ball recoveries"],
 };
 
 /** One figure behind a headline: its verdict, and how far apart the two are (0-100, e.g. a percentile gap). */
@@ -83,5 +99,8 @@ export function clearestHeadline(a: string, b: string, items: HeadlineItem[], wh
   const other = clear.find((i) => i.edge !== first.edge);
   if (other) return `${name(first)} ${say(first)}; ${name(other)} ${say(other)}`;
   const next = clear[1];
-  return next ? `${name(first)} ${say(first)} and ${say(next)}` : `${name(first)} ${say(first)}`;
+  if (!next) return `${name(first)} ${say(first)}`;
+  // "edges passes and final-third passes", not "edges passes and edges final-third passes"
+  const [s1, s2] = [say(first), say(next)];
+  return s1.startsWith("edges ") && s2.startsWith("edges ") ? `${name(first)} ${s1} and ${s2.slice(6)}` : `${name(first)} ${s1} and ${s2}`;
 }

@@ -16,11 +16,19 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/simulate.py` → adds simulations, 2026/27 live odds, fixture forecasts and the predictor to `app_data.json`
 - `pipeline/availability.py` → adds `availability` (absences from `data/availability_2026-27.csv`, filled by hand,
   format in `data/availability_README.md`) to `app_data.json`. An adjustment shown in the Predictor, not part of the tested model
-- `pipeline/ratings.py` → adds `player_ratings` (per-90 percentiles by FBref position, an opponent-adjusted
+- `pipeline/player_source.py` the player-stats source in one place: `season_totals(src)` and `match_rows(src)` give
+  FBref's columns from either FBref (committed `players_advanced.csv`, `players_matches.csv`) or Sportmonks
+  (`data/sportmonks/player_matches.csv`, local). `SPORTMONKS_PUBLISHED = False` keeps everything published on FBref
+  until the user confirms Sportmonks' terms allow showing the figures; `tests/test_sportmonks_gate.py` enforces it.
+  analyze, availability and ratings read player stats only through it
+- `pipeline/ratings.py` → adds `player_ratings` (per-90 percentiles by position, an opponent-adjusted
   statistical rating; weights from a logistic regression on `data/uefa_team_of_season.csv`, used only where they beat
-  equal weights out of sample). Run after availability. No overall rating for midfielders (`NO_OVERALL`: no passing data
-  in our sources); they get separate labelled scores instead (`SUBSCORES`: attacking output = non-penalty goals + shots,
-  defensive work = tackles won + interceptions). Headlines come from the clearest verdicts (`clearestHeadline`)
+  equal weights out of sample). Run after availability. `--preview` builds the same from Sportmonks while unpublished into
+  `web/preview/sportmonks_PREVIEW.json` (gitignored; the dev server shows it with a preview banner, never the build) and
+  leaves app_data.json alone. On FBref there is no overall midfielder rating (`NO_OVERALL`: no passing data); they get
+  separate labelled scores (`SUBSCORES`). On Sportmonks every position has an overall rating, midfielders with passing and
+  key passes. Big chances are left out (`not_rated`): Sportmonks has them in only 114 of 189 2024/25 matches.
+  Headlines come from the clearest verdicts (`clearestHeadline`)
 - `pipeline/log_predictions.py` appends forecasts (model and Elo-only baseline) for fixtures not yet logged to
   `data/predictions_log.csv`: append-only, one row per fixture when first seen, only if dated after today. Run only by
   the scheduled workflow (`update_live.py --log-predictions`), right after simulate. Started 10 Dec 2026, first matchday MD7
@@ -29,25 +37,23 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - 90% ranges: ratings.py bootstraps every player per-90 (all matches and v top 8) and the rating by match from
   `data/players_matches.csv`; `pipeline/team_ranges.py` → `team_ranges` (club goals for/against per match, for the
   Predictor). 2,000 resamples, seed 20261210. "Clear edge" only when ranges do not overlap. Run team_ranges after ratings
-- `pipeline/fetch_api_football.py` 2024/25 per-match player stats from API-Football (`fixtures/players`; free plan covers
-  seasons 2022-2024 only, 100 requests a day reset 00:00 UTC, key `API_FOOTBALL_KEY` in `.env`). Raw responses go to
-  `data/raw/api_football/` (gitignored; resumes, never re-fetches) and `--extract` writes `data/api_football_2024-25.csv`. Local only
-- `pipeline/passing.py` → `passing` (the 2024/25 passing view on Compare and By position, kept out of the rating). Names are
-  matched by club plus name; unmatched ones go to `data/api_football_unmatched.csv`, and `data/api_football_aliases.csv` holds
-  only pairs the user has confirmed. Published only when all 189 matches are in. Run after team_ranges
+- `pipeline/fetch_sportmonks.py` per-match player stats for every main-draw match from Sportmonks (football API v3, league 2,
+  key `SPORTMONKS_KEY` in `.env`, never printed; one request a second). Raw responses go to `data/raw/sportmonks/`
+  (gitignored, never committed; resumes, never re-fetches). `pipeline/sportmonks_extract.py` → `data/sportmonks/`
+  (gitignored until published): `player_matches.csv`, `coverage.csv` (share of matches and player-matches with each stat),
+  `unmatched.csv` (players with no FBref name match, with club and minutes; only used for the Team of the Season labels).
+  Fixtures are tied to matches.csv by date and score; fixtures played but not yet in matches.csv are left out
 - `tests/test_predictions_log.py` fails if any committed row of the log changes (needs full git history)
 - `pipeline/readme_results.py` → rewrites the README Results table (between `<!-- results:start/end -->`) from `predictor.json`
 - `pipeline/og_image.py` redraws `web/public/og.png` (the link preview) from app_data.json on every run, in the site's fonts
   (`pipeline/fonts/`, SIL OFL). Same layout as the Download image card (`web/src/components/card.ts`): keep the two in step. Run last
 - `pipeline/update_live.py` fetches 2026/27 results from football-data.org (key `FOOTBALL_DATA_KEY` in `.env`),
   stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
-- `pipeline/fetch_fbref.py` advanced player stats via soccerdata (run locally; FBref blocks servers)
-- `pipeline/fetch_match_logs.py` per-match player stats from FBref match reports → `data/players_matches.csv`
-  and the fetch date per season → `data/players_matches_fetched.json` (shown on Compare). ratings.py uses it for the
-  "vs top-8 Elo" lines and checks it against season totals. FBref requests go through `pipeline/fbref_strict.py`: ordinary Chrome,
-  7 s+ between requests, and a hard stop (exit 2) on any CAPTCHA or block, never solved, retried or worked around; keep it so
-- `update_local.ps1` the post-matchday refresh in one command (the FBref part GitHub cannot do): pull, re-fetch 2026/27 FBref
-  season totals and match reports, update_live.py (results + pipeline + copies), build, commit, push
+- FBref is no longer fetched (the fetch scripts were removed once Sportmonks matched it). `data/players_advanced.csv`,
+  `data/players_matches.csv` and `players_matches_fetched.json` stay committed as the published source until Sportmonks is
+  published, so the live player stats stay as they are (2026/27 through Matchday 5-6) until then
+- `update_local.ps1` the post-matchday refresh in one command: pull, fetch new Sportmonks matches and extract,
+  update_live.py (results + pipeline + copies + local preview), build, commit, push. Commits nothing from Sportmonks
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)
 - `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`
 - `.github/workflows/deploy.yml` builds data + site and publishes to GitHub Pages
@@ -55,16 +61,19 @@ is parsed only as a baseline for the "Who benefits" comparison.
   commits changed data and starts the deploy
 
 ## Commands (Windows)
-- Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy pillow soccerdata`
-- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, team_ranges, passing, track_record, readme_results, og_image in that order, then copy `data/app_data.json` to `app/` and `web/public/`
+- Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy pillow`
+- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, ratings --preview, team_ranges, track_record, readme_results, og_image in that order, then copy `data/app_data.json` to `app/` and `web/public/`
 - After each matchday: results, the whole pipeline (ratings included) and the deploy run automatically in the
   scheduled workflow (`update_live.py`; `--dry-run` to only check, `--pipeline-only` to rebuild without fetching).
-  If it reports a conflict, fix the CSV by hand from UEFA.com. FBref is the one manual step: run `.\update_local.ps1`
-  (about 15 min a matchday; `-SkipResults`, `-NoPush`)
+  If it reports a conflict, fix the CSV by hand from UEFA.com. Sportmonks is the one manual step: run `.\update_local.ps1`
+  (a few minutes a matchday; `-SkipResults`, `-NoPush`)
 - Web app: `cd web`, `npm install`, `npm run dev` (http://localhost:5173), `npm run build`
 
 ## Rules
 - Only real, sourced data. Never invent stats; if a source is missing, leave the field empty and say so.
+- Nothing from Sportmonks (raw, derived or preview) is committed or deployed until the user confirms its terms; then set
+  `SPORTMONKS_PUBLISHED = True`, take `data/sportmonks/` out of .gitignore and commit its `player_matches.csv` (never the raw
+  responses). The site credits Sportmonks wherever `player_ratings.source` says so.
 - Only seasons from 2024/25 onward.
 - Keep the goals-model maths identical in `predictor.py`, `simulate.py`, `app/index.html` and `web/src/data.ts`.
 - A new model feature only goes in if it improves the walk-forward test in `predictor.py`.

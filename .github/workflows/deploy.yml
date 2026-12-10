@@ -26,7 +26,6 @@ jobs:
           python pipeline/availability.py
           python pipeline/ratings.py
           python pipeline/team_ranges.py
-          python pipeline/passing.py
           python pipeline/track_record.py
           python pipeline/og_image.py
           cp data/app_data.json web/public/app_data.json

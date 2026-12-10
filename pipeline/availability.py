@@ -36,6 +36,8 @@ from pathlib import Path
 
 import pandas as pd
 
+import player_source
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 AVAIL = DATA / "availability_2026-27.csv"
@@ -52,7 +54,7 @@ def norm(s):
 
 
 def load_players():
-    adv = pd.read_csv(DATA / "players_advanced.csv")
+    adv = player_source.season_totals(player_source.source())
     adv = adv[adv.season == "2026/27"].copy()
     adv["team"] = adv.team.map(lambda t: FBREF_TEAM.get(t, t))
     adv["player"] = adv.player.map(norm)
@@ -146,7 +148,7 @@ def main():
         "method": "Expected goals x (1 - missing players' share of the club's 2026/27 Champions League goals "
                   "+ assists); opponent's expected goals x (1 + missing defenders' and goalkeepers' share of "
                   "the club's defender and goalkeeper minutes). Doubtful players are shown but not counted.",
-        "stats_source": "FBref via data/players_advanced.csv (2026/27 Champions League)",
+        "stats_source": f"{player_source.LABEL[player_source.source()]} (2026/27 Champions League)",
         "teams": teams,
     }
     (DATA / "app_data.json").write_text(json.dumps(app, ensure_ascii=False), encoding="utf-8")

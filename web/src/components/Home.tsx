@@ -4,7 +4,7 @@ import { Dumbbell, Figure } from "./charts";
 
 const SECTIONS: [string, string, string][] = [
   ["teams", "Teams", "Every club's season, ranked by a performance index, with expected points and schedule strength."],
-  ["players", "Players", "Scorers and assisters across three seasons, plus FBref minutes, shots, tackles and saves."],
+  ["players", "Players", "Scorers and assisters across three seasons, plus minutes, shots, tackles and saves."],
   ["benefit", "Who benefits", "The old 32-team format against the new one, club by club and country by country."],
   ["simulator", "Simulator", "Each league phase replayed 10,000 times, and live odds for 2026/27."],
   ["predictor", "Predictor", "Any two clubs: win, draw and loss chances, expected goals and likely scores."],

@@ -61,8 +61,9 @@ export function Players({ players }: { players: AppData["players"] }) {
     lede = list.length ? `${list[0].player} leads with ${val(list[0])}.` : "No players in this group.";
     items = list.map((p) => ({ key: p.team + p.player, player: p.player, club: p.team, value: val(p) }));
     {
-      const md = [...new Set(Object.values(players.coverage.fbref).map((c) => c.matchday))].sort((x, y) => x - y);
-      note = `Advanced stats from FBref via the soccerdata package. Per-90 figures need at least 270 minutes; save % needs 450.${advSeason === players.coverage.season && md.length ? ` FBref’s ${advSeason} totals run through Matchday ${md.join(" or ")}, depending on the club.` : ""}`;
+      const md = [...new Set(Object.values(players.coverage.stats).map((c) => c.matchday))].sort((x, y) => x - y);
+      const src = players.coverage.stats_source;
+      note = `Advanced stats from ${src === "FBref" ? "FBref via the soccerdata package" : "Sportmonks' match statistics"}. Per-90 figures need at least 270 minutes; save % needs 450.${advSeason === players.coverage.season && md.length ? ` ${src}’s ${advSeason} totals run through Matchday ${md.join(" or ")}, depending on the club.` : ""}`;
     }
   } else if (view === "2024/25") {
     const [lab, f] = PM_2425[metric] ?? PM_2425.ga;

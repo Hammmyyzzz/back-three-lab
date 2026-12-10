@@ -9,8 +9,12 @@ __pycache__/
 # Browser-driver lock files soccerdata leaves while fetching
 pipeline/downloaded_files/
 
-# API-Football raw responses: saved so nothing is fetched twice; the deploy reads data/api_football_2024-25.csv
+# Old API-Football raw responses (that source is retired; kept locally only)
 data/raw/api_football/
 
-# Local preview of a partial API-Football season (passing.py with PASSING_PREVIEW=1); never deployed
+# Local previews (Sportmonks player figures before they are published); never deployed
 web/preview/
+
+# Sportmonks: raw responses and everything derived from them stay local until the terms are confirmed
+data/raw/sportmonks/
+data/sportmonks/

@@ -9,7 +9,8 @@
 3. Writes the newly finished results (status "played") and any moved kick-off
    dates of matches still to play into the CSV.
 4. Reruns the full pipeline (parse_matches, analyze, predictor, simulate,
-   availability, ratings, team_ranges, passing, track_record, readme_results, og_image) and
+   availability, ratings, ratings --preview (the local Sportmonks preview; a no-op
+   without local Sportmonks data), team_ranges, track_record, readme_results, og_image) and
    copies data/app_data.json to app/ and web/public/. With --log-predictions
    (the scheduled workflow), log_predictions.py appends forecasts for fixtures
    not yet logged to data/predictions_log.csv right after simulate.py.
@@ -44,7 +45,7 @@ API_URL = "https://api.football-data.org/v4/competitions/CL/matches?season=2026"
 LOCAL_TZ = ZoneInfo("Europe/Paris")
 FIELDS = ["matchday", "date", "home", "home_goals", "away_goals", "away", "status"]
 PIPELINE = ["parse_matches.py", "analyze.py", "predictor.py", "simulate.py", "availability.py",
-            "ratings.py", "team_ranges.py", "passing.py", "track_record.py", "readme_results.py", "og_image.py"]
+            "ratings.py", "ratings.py --preview", "team_ranges.py", "track_record.py", "readme_results.py", "og_image.py"]
 
 # football-data.org club names -> the UEFA.com spellings used in the CSV.
 # A club missing here stops the update rather than guessing.
@@ -180,7 +181,8 @@ def run_pipeline(log_predictions: bool = False):
         scripts.insert(scripts.index("simulate.py") + 1, "log_predictions.py")
     for script in scripts:
         print(f"--- {script}", flush=True)
-        subprocess.run([sys.executable, str(ROOT / "pipeline" / script)], cwd=ROOT, check=True)
+        name, *args = script.split()
+        subprocess.run([sys.executable, str(ROOT / "pipeline" / name), *args], cwd=ROOT, check=True)
     for dest in (ROOT / "app" / "app_data.json", ROOT / "web" / "public" / "app_data.json"):
         shutil.copyfile(ROOT / "data" / "app_data.json", dest)
     print("Copied data/app_data.json to app/ and web/public/")

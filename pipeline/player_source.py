@@ -1,0 +1,156 @@
+"""Where player stats come from, in one place.
+
+Two sources give the same tables (FBref's column names; Sportmonks adds passing and chance creation):
+  season_totals(src)  one row per player, club and season (data/players_advanced.csv's columns)
+  match_rows(src)     one row per player per match (data/players_matches.csv's columns, game_id per match)
+
+FBref: data/players_advanced.csv and data/players_matches.csv (committed; club names in FBref's spelling).
+Sportmonks: data/sportmonks/player_matches.csv from sportmonks_extract.py (local and gitignored; club names as
+matches.csv has them). Sportmonks figures reach the live site only when SPORTMONKS_PUBLISHED is True, which waits
+on confirming that Sportmonks' terms allow showing them. Until then ratings.py builds them only as a local preview
+(web/preview/, gitignored) and everything published stays on FBref.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+SPORTMONKS_PUBLISHED = False
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
+SM_FILE = DATA / "sportmonks" / "player_matches.csv"
+LABEL = {"fbref": "FBref", "sportmonks": "Sportmonks"}
+
+# Sportmonks stat -> our column. Sportmonks leaves out a stat that is zero; see match_rows for how blanks are read.
+SM_COLUMNS = {
+    "assists": "assists", "shots_total": "shots", "shots_on_target": "shots_on_target",
+    "yellowcards": "yellow", "redcards": "red", "fouls": "fouls", "fouls_drawn": "fouled", "offsides": "offsides",
+    "total_crosses": "crosses", "accurate_crosses": "accurate_crosses", "tackles": "tackles", "tackles_won": "tackles_won",
+    "interceptions": "interceptions", "saves": "saves", "goalkeeper_goals_conceded": "goals_against",
+    "penalties_saved": "pens_saved", "passes": "passes", "accurate_passes": "accurate_passes",
+    "key_passes": "key_passes", "passes_in_final_third": "final_third_passes", "long_balls": "long_balls",
+    "long_balls_won": "long_balls_won", "successful_dribbles": "dribbles", "dribbled_attempts": "dribble_attempts",
+    "duels_won": "duels_won", "total_duels": "duels", "aerials_won": "aerials_won", "clearances": "clearances",
+    "ball_recovery": "recoveries", "blocked_shots": "blocks", "big_chances_created": "big_chances_created",
+    "big_chances_missed": "big_chances_missed", "touches": "touches", "dispossessed": "dispossessed",
+}
+KEEPER_ONLY = {"saves", "goals_against", "pens_saved"}
+
+
+def source(preview: bool = False) -> str:
+    """The source to build from: Sportmonks once published (or for the local preview), else FBref."""
+    return "sportmonks" if SPORTMONKS_PUBLISHED or preview else "fbref"
+
+
+def available(src: str) -> bool:
+    return SM_FILE.exists() if src == "sportmonks" else (DATA / "players_advanced.csv").exists()
+
+
+def match_rows(src: str) -> pd.DataFrame | None:
+    if src == "fbref":
+        f = DATA / "players_matches.csv"
+        return pd.read_csv(f) if f.exists() else None
+    sm = pd.read_csv(SM_FILE)
+    out = pd.DataFrame({
+        "season": sm.season, "game": sm.date + " " + np.where(sm.home, sm.team + "-" + sm.opp, sm.opp + "-" + sm.team),
+        "game_id": sm.fixture_id.astype(str), "team": sm.team, "player_id": sm.player_id, "player": sm.player,
+        "position": sm.position, "started": sm.started, "minutes": sm.minutes_played,
+        # Goals: the higher of the player's GOALS figure and his goal events. Each misses a few in 2024/25 that the
+        # other has (checked against every result: two matches stay off, see sportmonks_extract.py).
+        "goals": np.maximum(sm.goals.fillna(0) if "goals" in sm else 0, sm.ev_goals),
+        "penalties": np.maximum(sm.penalties_scored.fillna(0) if "penalties_scored" in sm else 0, sm.ev_pens),
+        "pens_att": np.maximum(sm.penalties_scored.fillna(0) if "penalties_scored" in sm else 0, sm.ev_pens)
+                    + np.maximum(sm.penalties_misses.fillna(0) if "penalties_misses" in sm else 0, sm.ev_pens_missed),
+        "own_goals": sm.ev_own_goals, "date": sm.date,
+        "home_team": np.where(sm.home, sm.team, sm.opp), "away_team": np.where(sm.home, sm.opp, sm.team),
+        "fbref_name": sm.get("fbref_name"),
+    })
+    # Keepers: players with most of their minutes in goal. Sportmonks' position for a single match is not
+    # reliable for substitutes (it marks some outfield substitutes as keepers), so it is not used for this.
+    pos_min = sm.groupby(["player_id", "position"]).minutes_played.sum()
+    main_pos = pos_min.groupby(level=0).idxmax().map(lambda t: t[1])
+    keeper = sm.player_id.map(main_pos) == "GK"
+    for k, col in SM_COLUMNS.items():
+        v = sm[k] if k in sm else pd.Series(np.nan, index=sm.index)
+        # A blank is a zero when the match records that stat for anyone (Sportmonks omits zeros); in a match
+        # where nobody has it, it was not recorded and stays missing. Keeper stats: zero for every keeper who
+        # played (two clean sheets leave goals conceded blank on both sides), missing for outfield players.
+        if col in KEEPER_ONLY:
+            v = v.fillna(0).where(keeper)
+        else:
+            recorded = v.notna().groupby(sm.fixture_id).transform("any")
+            v = v.fillna(0).where(recorded)
+        out[col] = v
+    # Goals against, as FBref counts them (own goals included): with one keeper in the match, what his club conceded
+    # by the result; when two shared it, Sportmonks' split between them (which leaves out own goals).
+    n_keepers = keeper.groupby([sm.fixture_id, sm.team]).transform("sum")
+    out["goals_against"] = np.where(keeper & (n_keepers == 1), sm.conceded, out.goals_against)
+    out["goals_against"] = out.goals_against.where(keeper)
+    # Shots on target faced: saves plus goals conceded, less own goals (not shots), which only the single-keeper
+    # figure includes.
+    team_og = out.own_goals.groupby([sm.fixture_id, sm.team]).transform("sum")
+    out["shots_on_target_against"] = out.saves + out.goals_against - np.where(n_keepers == 1, team_og, 0)
+    # A match where his listed position says keeper but he is not one (or the other way round): his usual position.
+    out["position"] = np.where((sm.position == "GK") != keeper, sm.player_id.map(main_pos), sm.position)
+    # One display name per player: the spelling he has most often. Two people with one name get their club added.
+    name = out.groupby("player_id").player.agg(lambda s: s.value_counts().index[0])
+    clash = name[name.duplicated(keep=False)]
+    if len(clash):
+        club = out.sort_values("minutes").groupby("player_id").team.last()
+        name.loc[clash.index] = [f"{name[i]} ({club[i]})" for i in clash.index]
+    out["player"] = out.player_id.map(name)
+    return out
+
+
+def season_totals(src: str) -> pd.DataFrame:
+    if src == "fbref":
+        return pd.read_csv(DATA / "players_advanced.csv")
+    pm = match_rows(src)
+    pm = pm[pm.minutes > 0].copy()
+    # Clean sheets as FBref counts them: every keeper who played in a match his club did not concede in.
+    team_ga = pm.groupby(["game_id", "team"]).goals_against.transform(lambda s: s.sum(min_count=1))
+    pm["clean_sheets"] = np.where(pm.goals_against.notna(), (team_ga == 0).astype(float), np.nan)
+    stats = [c for c in pm.columns if c not in {"season", "game", "game_id", "team", "player_id", "player", "position",
+                                                 "started", "date", "home_team", "away_team", "fbref_name"}]
+    g = pm.groupby(["season", "team", "player_id"])
+    tot = g[stats].sum(min_count=1)
+    tot["games"] = g.size()
+    tot["starts"] = g.started.sum()
+    tot["player"] = g.player.first()
+    tot["fbref_name"] = g.fbref_name.first()
+    # Position: the one he played most minutes in; a second one (FBref style "MFFW") if it has a quarter of them.
+    by_pos = pm.groupby(["season", "team", "player_id", "position"]).minutes.sum().unstack(fill_value=0)
+    def code(r):
+        top = r.sort_values(ascending=False)
+        return top.index[0] + (top.index[1] if len(top) > 1 and top.iloc[1] >= 0.25 * r.sum() else "")
+    tot["position"] = by_pos.apply(code, axis=1)
+    tot["save_pct"] = (100 * tot.saves / tot.shots_on_target_against).where(tot.shots_on_target_against > 0)
+    tot["pass_pct"] = (100 * tot.accurate_passes / tot.passes).where(tot.passes > 0)
+    tot["pens_faced"] = np.nan
+    return tot.reset_index().drop(columns="player_id")
+
+
+def club_coverage(adv: pd.DataFrame, m: pd.DataFrame, season: str, src: str, club_of) -> dict:
+    """How far each club's player stats run in the season in progress: matches, matchday and date."""
+    out = {}
+    cur = adv[adv.season == season].assign(club=lambda d: d.team.map(club_of))
+    mc = m[m.season == season]
+    if src == "sportmonks":
+        pm = match_rows(src)
+        n_by = pm[pm.season == season].groupby("team").game_id.nunique()
+    for club, mins in cur.groupby("club").minutes.sum().items():
+        played = mc[(mc.home == club) | (mc.away == club)].sort_values("date")
+        if src == "fbref":
+            # FBref only publishes season totals, so the matches it covers are worked out from the club's total
+            # minutes: eleven players times 90 minutes a match (no extra time in the league phase).
+            n = int(round(mins / 990))
+            assert abs(mins / 990 - n) < 0.3 and 0 < n <= len(played), f"FBref minutes for {club} do not fit {len(played)} matches"
+        else:
+            n = int(n_by[club])
+            assert 0 < n <= len(played), f"Sportmonks has {n} matches for {club}, matches.csv {len(played)}"
+        last = played.iloc[n - 1]
+        out[club] = {"matches": n, "matchday": int(last["round"].split()[-1]), "date": last.date}
+    return out

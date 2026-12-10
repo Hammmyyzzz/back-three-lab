@@ -334,6 +334,7 @@ footer.site p { margin: 0 0 6px; }
   .cmp-mins div { display: block; } .cmp-mins dt { font-size: 13px; }
 }
 /* Compare: date of the match reports behind the top-8 lines; marked when results are ahead of them */
+.preview-banner { margin: 16px 0 0; padding: 10px 14px; border: 2px dashed var(--support); font-size: 15px; }
 .freshness { font-size: 14px; color: var(--mute); margin: 16px 0 0; padding-left: 10px; border-left: 3px solid var(--rule); }
 .freshness b { color: var(--ink, inherit); font-weight: 600; }
 .freshness.behind { border-left-color: var(--support); }

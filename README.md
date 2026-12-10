@@ -63,7 +63,6 @@ The accuracy gap is 1 match out of 101 (66 correct against 65); the clearer gain
 | 2026/27 results and fixtures | UEFA.com fixtures and results page, cross-checked against Wikipedia (Matchdays 1-3) | Facts only; Wikipedia text is CC BY-SA 4.0 |
 | 2026/27 automatic updates | [football-data.org](https://www.football-data.org) API, free tier | Used under football-data.org's terms |
 | Player minutes, shots, tackles, saves | [FBref](https://fbref.com) | Used under Sports Reference's terms; no open licence |
-| 2024/25 passes, key passes, dribbles, duels (a separate view; not in the rating) | [API-Football](https://www.api-football.com), free plan (`fixtures/players`) | Used under API-Football's terms |
 | Scorer and assist leaderboards | MyFootballFacts (2024/25), ESPN (2025/26, 2026/27) | Facts only; no open licence |
 
 Unofficial project, not affiliated with UEFA. No UEFA logos or branding are used.
