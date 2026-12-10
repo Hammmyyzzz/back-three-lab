@@ -38,7 +38,9 @@ view, which are next to port ([roadmap](web/README.md)).
   old-format records were tested and left out.
 - **Monte Carlo.** The remaining fixtures are played 10,000 times from the model's expected goals,
   ranked by points, then UEFA's first tiebreaks (goal difference, goals scored).
-- **Player rating.** Each player is compared only with others in the role he started in (from the line-ups:
+- **Player rating.** On the site: FBref's per-90 stats, rated within each FBref position (goalkeeper, defender,
+  midfielder, forward), opponent-adjusted, with weights tested against UEFA's Team of the Season (equal, non-negative or
+  free, whichever tests best); midfielders get separate scores but no overall rating, as FBref has no passing data. Built locally and waiting on Sportmonks' consent to publish: a role rating. Each player is compared only with others in the role he started in (from the line-ups:
   goalkeeper, centre-back, full-back or wing-back, central midfielder, attacking midfielder or winger, striker) and
   rated on that role's jobs, such as defending, passing, creating, carrying and scoring for a central midfielder. A job
   is the average of its stats' percentiles; a role's main jobs count double. Defensive and passing numbers are adjusted
@@ -68,8 +70,8 @@ Both models picked the right result in 67 of 108 matches; the clearer gain is in
 | Matches 2024/25, 2025/26 and the 2021/22-2023/24 baseline | [openfootball/champions-league](https://github.com/openfootball/champions-league) | CC0 1.0 (public domain), [copy here](data/raw/OPENFOOTBALL_LICENSE.md) |
 | 2026/27 results and fixtures | UEFA.com fixtures and results page, cross-checked against Wikipedia (Matchdays 1-3) | Facts only; Wikipedia text is CC BY-SA 4.0 |
 | 2026/27 automatic updates | [football-data.org](https://www.football-data.org) API, free tier | Used under football-data.org's terms |
-| Player statistics: minutes, goals, shots, passing, key passes, tackles, duels, saves | [Sportmonks](https://www.sportmonks.com) football API | Stored and published as derived numbers with Sportmonks' written consent. Raw responses and per-match rows are not in this repository; only season totals and the ratings built from them |
-| Earlier player stats (kept for the Team of the Season names) | [FBref](https://fbref.com) | Used under Sports Reference's terms; no open licence |
+| Player statistics: minutes, goals, shots, passing, key passes, tackles, duels, saves | [Sportmonks](https://www.sportmonks.com) football API | Not published: used only in local development while Sportmonks' consent to publish derived numbers is pending. Nothing from Sportmonks is in this repository or on the site; the live player statistics are FBref's |
+| Player statistics on the site: minutes, goals, shots, tackles, interceptions, crosses, saves | [FBref](https://fbref.com) | Used under Sports Reference's terms; no open licence |
 | Scorer and assist leaderboards | MyFootballFacts (2024/25), ESPN (2025/26, 2026/27) | Facts only; no open licence |
 
 Unofficial project, not affiliated with UEFA. No UEFA logos or branding are used.
@@ -96,9 +98,9 @@ The main analysis tables are written again as SQL in [`pipeline/sql/`](pipeline/
 - team-season tables, with strength of schedule
 - the format effect (which clubs and countries gained from the 36-team format)
 - the all-seasons player leaderboards
-- the role ratings: line-up roles, possession- and opponent-adjusted per-90s, percentiles within each role, the jobs and the weighted rating
+- the player ratings: FBref position ratings on the site; locally, from Sportmonks, the role ratings (line-up roles, possession- and opponent-adjusted per-90s, percentiles within each role, the jobs and the weighted rating)
 
-The rating weights (fixed by role) are passed to SQL from app_data.json as a table.
+The rating weights are passed to SQL from app_data.json as a table.
 [`pipeline/sql_check.py`](pipeline/sql_check.py) compares every SQL table with the pandas output, value
 for value, and the build stops if any number differs. `python -m pytest tests` runs the same comparison.
 To explore the data:

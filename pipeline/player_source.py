@@ -6,11 +6,14 @@ Two sources give the same tables (FBref's column names; Sportmonks adds passing 
 
 FBref: data/players_advanced.csv and data/players_matches.csv (committed; club names in FBref's spelling).
 Sportmonks: data/sportmonks/player_matches.csv from sportmonks_extract.py (local and gitignored; club names as
-matches.csv has them). Published (SPORTMONKS_PUBLISHED, with Sportmonks' written consent to store the data and
-publish derived numbers): the per-match file and the raw responses never leave this machine. Only derived
-numbers are committed: data/players_sportmonks.csv (season totals, written by sportmonks_extract.py) and
-data/player_ratings.json (ratings.py's output). Without the per-match file (CI), season_totals reads the totals,
-match_rows is None and ratings.py keeps the committed ratings; they are rebuilt locally (update_local.ps1).
+matches.csv has them). NOT published: SPORTMONKS_PUBLISHED is False because Sportmonks' consent to publish is
+still pending (it was switched on 10 Dec 2026 in error, the consent then on file being Sports Reference's for
+FBref, and switched off the same day). Until Sportmonks agrees in writing, nothing derived from it is committed or
+deployed: the raw responses, the per-match file, the season totals (data/players_sportmonks.csv, written by
+sportmonks_extract.py) and the built ratings (data/player_ratings.json) all stay local and gitignored. The site is
+built from FBref; `ratings.py --preview` writes the Sportmonks figures to web/preview/ (gitignored), which only the
+local dev server reads. If consent arrives: set the flag, un-ignore the two derived files, and the published path
+(season totals in CI, ratings kept from player_ratings.json) works as before.
 
 Every row carries pid, the player's identity, and every consumer keys players by it, never by name:
   Sportmonks  its player ID (one per person, across clubs and seasons)
@@ -29,12 +32,12 @@ import unicodedata
 import numpy as np
 import pandas as pd
 
-SPORTMONKS_PUBLISHED = True
+SPORTMONKS_PUBLISHED = False   # consent pending: see the docstring. Never True without Sportmonks' written consent
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 SM_FILE = DATA / "sportmonks" / "player_matches.csv"
-TOTALS_FILE = DATA / "players_sportmonks.csv"   # derived season totals, committed (see the docstring)
+TOTALS_FILE = DATA / "players_sportmonks.csv"   # derived season totals, local and gitignored while unpublished
 IDENTITIES = DATA / "player_identities.csv"
 # FBref club spellings -> the names used in matches.csv (same list as the web app's FBREF_TEAM).
 FBREF_CLUB = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
