@@ -10,8 +10,17 @@ export async function loadData(): Promise<AppData> {
   if (import.meta.env.DEV) {
     const pre = await fetch("./preview/sportmonks_PREVIEW.json").catch(() => null);
     if (pre?.ok && pre.headers.get("content-type")?.includes("json")) {
-      const x = (await pre.json()) as Pick<AppData, "player_ratings">;
+      const x = (await pre.json()) as Pick<AppData, "player_ratings"> & {
+        advanced: AppData["players"]["advanced"]; leaderboard_ids: Record<"2024/25" | "2025/26" | "2026/27", string[]>;
+      };
       data.player_ratings = { ...x.player_ratings, preview: true };
+      // Its ids are Sportmonks IDs: the stats rows and the leaderboards' ids come with it, so pages match up.
+      data.players.advanced = x.advanced;
+      const byName = new Map<string, string>();
+      for (const s of ["2024/25", "2025/26", "2026/27"] as const) {
+        data.players[s].forEach((p, i) => { p.id = x.leaderboard_ids[s][i]; byName.set(p.player, p.id); });
+      }
+      for (const p of data.players.all) p.id = byName.get(p.player) ?? p.id;
     }
   }
   return data;
@@ -128,7 +137,25 @@ export function fromSlug(part: string | undefined, names: Iterable<string>): str
 }
 
 export const teamHref = (team: string) => `#team/${slug(team)}`;
-export const playerHref = (player: string) => `#player/${slug(player)}`;
+/** Player links carry his id; an older link by name ("#player/Harry-Kane") still resolves (resolvePlayer). */
+export const playerHref = (id: string) => `#player/${encodeURIComponent(id)}`;
+
+/** A link's player part -> his id: an id as it is, else a name (spelled as the links used to). */
+export function resolvePlayer(data: AppData, part: string): string | undefined {
+  const named = new Map<string, string>();
+  for (const p of [...data.player_ratings.players, ...(data.players.advanced ?? []), ...data.players.all]) {
+    if (p.id === part || p.id === decodeURIComponent(part)) return p.id;
+    if (!named.has(p.player)) named.set(p.player, p.id);
+  }
+  const name = fromSlug(part, named.keys());
+  return name ? named.get(name) : undefined;
+}
+
+/** The name to show for an id: the label the ratings or stats give it, else the leaderboard name. */
+export function playerLabel(data: AppData, id: string): string | undefined {
+  return (data.player_ratings.players.find((p) => p.id === id) ?? (data.players.advanced ?? []).find((p) => p.id === id)
+    ?? data.players.all.find((p) => p.id === id))?.player;
+}
 
 /** "Quarter-finals" -> "quarter-finals", for use mid-sentence. */
 export const stagePhrase = (s: string) => (s === "Final" ? "final" : s.charAt(0).toLowerCase() + s.slice(1));

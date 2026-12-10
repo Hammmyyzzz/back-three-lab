@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { AppData, PlayerAdvanced, Season } from "../types";
-import { clubName, fmtDate, plural, teamHref } from "../data";
+import { clubName, fmtDate, playerHref, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { GROUP_PLURAL, cardSource, noOverall, population, scoreLabel } from "./ratingUtil";
@@ -68,26 +68,38 @@ function seasonSentence(f: PlayerAdvanced, current: string, withClub: boolean) {
   return `${when}: ${andList([mins, ...items])}.${rate && g + a > 0 ? ` That is ${rate} goals and assists per 90 minutes.` : ""}`;
 }
 
-export function PlayerPage({ data, player }: { data: AppData; player: string }) {
+export function PlayerPage({ data, id }: { data: AppData; id: string }) {
   const P = data.players;
-  const total = P.all.find((p) => p.player === player);
+  // Every source is matched on the player's id, never his name, so two people with one name stay apart.
+  const total = P.all.find((p) => p.id === id);
   const board = useMemo<BoardRow[]>(() => {
     const out: BoardRow[] = [];
-    const a = P["2024/25"].find((p) => p.player === player);
+    const a = P["2024/25"].find((p) => p.id === id);
     if (a) out.push({ season: "2024/25", club: a.club, matches: a.apps, goals: a.goals, assists: a.assists });
-    const b = P["2025/26"].find((p) => p.player === player);
+    const b = P["2025/26"].find((p) => p.id === id);
     if (b) out.push({ season: "2025/26", club: b.club, matches: b.matches, goals: b.goals, assists: b.assists });
-    const c = P["2026/27"].find((p) => p.player === player);
+    const c = P["2026/27"].find((p) => p.id === id);
     if (c) out.push({ season: "2026/27", club: c.club, matches: c.matches, goals: c.goals, assists: c.assists });
     return out;
-  }, [P, player]);
-  // FBref rows are matched on the exact name only, so a different spelling is never merged by guesswork.
-  const fb = useMemo(() => (P.advanced ?? []).filter((p) => p.player === player), [P.advanced, player]);
+  }, [P, id]);
+  const fb = useMemo(() => (P.advanced ?? []).filter((p) => p.id === id), [P.advanced, id]);
+  const rated = data.player_ratings.players.find((p) => p.id === id);
+  // The label: his name, with his club where another player has the same name.
+  const player = rated?.player ?? fb[0]?.player ?? total?.player ?? id;
   const boardSort = useSort(board, BOARD_COLUMNS, "season");
   const fbSort = useSort(fb, FB_COLUMNS, "season");
 
   if (!total && !board.length && !fb.length) {
-    return <section><h1>No player called “{player}”</h1><p className="lede"><a href="#players">Back to the player leaders</a></p></section>;
+    // An old link by a name two players share ("#player/Alisson"): offer both.
+    const plain = (t: string) => t.replace(/ /g, "-").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const want = plain(decodeURIComponent(id));
+    const same = [...new Map([...data.player_ratings.players, ...(P.advanced ?? [])]
+      .filter((p) => plain(p.player.replace(/ \([^)]*\)$/, "")) === want).map((p) => [p.id, p.player])).entries()];
+    if (same.length) {
+      return <section><h1>Which {same[0][1].replace(/ \([^)]*\)$/, "")}?</h1>
+        <p className="lede">{same.map(([i, n], k) => <span key={i}>{k > 0 && " or "}<a href={playerHref(i)}>{n}</a></span>)}</p></section>;
+    }
+    return <section><h1>No player “{player}”</h1><p className="lede"><a href="#players">Back to the player leaders</a></p></section>;
   }
 
   const latest = fb.slice().sort((a, b) => b.season.localeCompare(a.season))[0];
@@ -119,7 +131,6 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
     : { value: fbMinutes.toLocaleString(), label: `Champions League minutes in the new format, from ${cov.stats_source}` };
 
   // The card: his record as the headline, then goals, assists, minutes and his statistical rating.
-  const rated = data.player_ratings.players.find((p) => p.player === player);
   const rg = rated?.groups[rated.main];
   const card = (): CardSpec => {
     const since = `since ${[...board.map((b) => b.season), ...fb.map((f) => f.season)].sort()[0] ?? "2024/25"}`;
@@ -230,7 +241,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
               </tbody>
             </table>
           </Scroll>
-          <p className="note">Champions League only. Rows are matched to the leaderboards by exact name; a player spelled differently on {cov.stats_source} is not merged.</p>
+          <p className="note">Champions League only. Rows are matched to the leaderboards by player, not by name, so two players with one name are never merged; a leaderboard name spelled differently from {cov.stats_source} is not linked.</p>
         </section>
       )}
     </>

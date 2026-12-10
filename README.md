@@ -132,6 +132,10 @@ To pull new results yourself, put `FOOTBALL_DATA_KEY=...` in a `.env` file and r
   ([format](data/availability_README.md)). The Predictor shows their effect separately, labelled as an
   adjustment; it isn't part of the tested model, because there is no injury history to test it on.
 - **No xG model.** Predictions use goals, not expected goals: the player data has no xG column.
+- **Players are keyed by ID, not name.** Sportmonks gives every player an ID. FBref has none, so two people
+  FBref lists under one name are split by hand in [`data/player_identities.csv`](data/player_identities.csv),
+  checked against Sportmonks' IDs (FBref had merged Man City's Nico González with the Argentine Nicolás
+  González). Where two players share a name, the site adds the club. `pipeline/player_identity.py` lists every shared name.
 - **Small test set.** 101 held-out matches is enough to compare models but not to settle small differences.
 
 ## Built by

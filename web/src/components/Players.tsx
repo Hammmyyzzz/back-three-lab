@@ -59,7 +59,7 @@ export function Players({ players }: { players: AppData["players"] }) {
       .sort((a, b) => val(b) - val(a)).slice(0, 20);
     title = `${ADV[k]}${rate ? " per 90" : ""}, ${advSeason}`;
     lede = list.length ? `${list[0].player} leads with ${val(list[0])}.` : "No players in this group.";
-    items = list.map((p) => ({ key: p.team + p.player, player: p.player, club: p.team, value: val(p) }));
+    items = list.map((p) => ({ key: p.team + p.id, id: p.id, player: p.player, club: p.team, value: val(p) }));
     {
       const md = [...new Set(Object.values(players.coverage.stats).map((c) => c.matchday))].sort((x, y) => x - y);
       const src = players.coverage.stats_source;
@@ -72,7 +72,7 @@ export function Players({ players }: { players: AppData["players"] }) {
     list = list.sort((a, b) => f(b) - f(a) || b.goals - a.goals).slice(0, 20);
     title = `${lab}, 2024/25${plural(pos)}`;
     lede = list.length ? `${list[0].player} leads with ${f(list[0])}.` : "No players in this group.";
-    items = list.map((p) => ({ key: p.player, player: p.player, club: p.club, value: f(p) }));
+    items = list.map((p) => ({ key: p.id, id: p.id, player: p.player, club: p.club, value: f(p) }));
     note = "Covers the 50 players with three or more goals. Per-appearance stats need at least six appearances.";
   } else if (view === "2025/26") {
     const k = metric === "assists" ? "assists" : "goals";
@@ -80,7 +80,7 @@ export function Players({ players }: { players: AppData["players"] }) {
       .sort((a, b) => (b[k] ?? 0) - (a[k] ?? 0) || a.matches - b.matches).slice(0, 20);
     title = `${SIMPLE[k]}, 2025/26${plural(pos)}`;
     lede = list.length ? `${list[0].player} leads with ${list[0][k]} in ${list[0].matches} matches.` : "No players in this group.";
-    items = list.map((p) => ({ key: p.player, player: p.player, club: p.club, value: p[k] ?? 0 }));
+    items = list.map((p) => ({ key: p.id, id: p.id, player: p.player, club: p.club, value: p[k] ?? 0 }));
     note = "From ESPN’s season leaderboards (the top 50 scorers and top 50 assisters; players level at the bottom of each list are only partly listed); the top seven scorers match UEFA’s official list.";
   } else if (view === "2026/27") {
     const k: Simple = metric in SIMPLE ? (metric as Simple) : "goals";
@@ -89,7 +89,7 @@ export function Players({ players }: { players: AppData["players"] }) {
       .sort((a, b) => val(b) - val(a) || a.matches - b.matches).slice(0, 20);
     title = `${SIMPLE[k]}, 2026/27 league phase so far`;
     lede = list.length ? `${list[0].player} leads with ${val(list[0])} in ${list[0].matches} matches.` : "No players yet.";
-    items = list.map((p) => ({ key: p.player, player: p.player, club: p.club, value: val(p) }));
+    items = list.map((p) => ({ key: p.id, id: p.id, player: p.player, club: p.club, value: val(p) }));
     note = `ESPN’s 2026/27 leaderboards through Matchday ${players.coverage.leaderboards.matchday} (${fmtDate(players.coverage.leaderboards.date)}): the top 50 scorers and top assisters, with players level at the bottom of each list only partly listed.`;
   } else {
     const k: Simple = metric in SIMPLE ? (metric as Simple) : "goals";
@@ -99,7 +99,7 @@ export function Players({ players }: { players: AppData["players"] }) {
     title = `${SIMPLE[k]}, all three seasons of the new format${plural(pos)}`;
     lede = list.length ? `${list[0].player} leads with ${val(list[0])}. Select a player for the season-by-season figures.` : "No players in this group.";
     items = list.map((p) => ({
-      key: p.player, player: p.player, club: p.club, value: val(p),
+      key: p.id, id: p.id, player: p.player, club: p.club, value: val(p),
       title: Object.entries(p.by_season).map(([s, v]) => `${s}: ${v?.g ?? "–"} g, ${v?.a ?? "–"} a`).join(" · "),
     }));
     note = `Sums each season’s published leaderboards: 2024/25 (the top 50 scorers), 2025/26 (the top 50 scorers and assisters) and 2026/27 through Matchday ${players.coverage.leaderboards.matchday}. A season where a player fell below the cut adds nothing, so totals are “at least”. Positions come from the 2024/25 and 2025/26 lists.`;

@@ -44,20 +44,25 @@ export interface TeamSeason {
 export type Position = "Forward" | "Midfielder" | "Defender";
 
 export interface Player2425 {
+  /** The player's id (player_source pid): his Sportmonks ID, or FBref's name split where two people share it. */
+  id: string;
   player: string; club: string; position: Position;
   apps: number; goals: number; penalties: number; assists: number;
 }
 export interface Player2526 {
+  id: string;
   player: string; club: string; position: Position;
   matches: number; goals: number | null; assists: number | null;
 }
 /** 2026/27 leaderboard (ESPN); no positions yet. */
 export interface Player2627 {
+  id: string;
   player: string; club: string;
   matches: number; goals: number | null; assists: number | null;
 }
 /** The three seasons summed; a season below that list's cut adds nothing, so totals are "at least". */
 export interface PlayerAll {
+  id: string;
   player: string; club: string; position: Position | null;
   seasons: number; matches: number; goals: number; assists: number;
   by_season: Partial<Record<Season, { g: number | null; a: number | null }>>;
@@ -73,6 +78,7 @@ export interface SourceCoverage {
 }
 /** FBref stats from data/players_advanced.csv. Position is FBref's code, e.g. "FW", "MFDF". */
 export interface PlayerAdvanced {
+  id: string;                     // player is the display label: the name, with the club where two players share it
   season: Season; team: string; player: string; position: string | null;
   minutes: number; goals: number | null; assists: number | null; penalties: number | null;
   yellow: number | null; red: number | null; shots: number | null; shots_on_target: number | null;
@@ -97,7 +103,8 @@ export interface RatingWeights {
  *  separate scores (midfielders: "attack", "defence"), 0 to 100 among the position. */
 export interface RatedGroup { pct: Record<string, number | null>; rating: number | null; scores?: Record<string, number | null> }
 export interface RatedPlayer {
-  player: string; clubs: string[]; seasons: Season[]; minutes: number;
+  id: string; player: string;  // player: the display label, unique (club added where two players share a name)
+  clubs: string[]; seasons: Season[]; minutes: number;
   main: PosGroup; alt: PosGroup | null; opp_elo: number;
   per90: Record<string, number | null>;               // raw per-90 (save_pct is a percentage)
   groups: Partial<Record<PosGroup, RatedGroup>>;      // main group, plus the second role if any

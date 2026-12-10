@@ -88,7 +88,7 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
         <div>
           <h3>Players</h3>
           {scorers[0] && <p className="lede">Eight league games instead of six means more chances: {scorers[0].player} has at least {scorers[0].goals} Champions League goals across the three new-format seasons.</p>}
-          <Bars items={scorers.map((p) => ({ key: p.player, player: p.player, club: p.club, value: p.goals }))} metric="Goals" />
+          <Bars items={scorers.map((p) => ({ key: p.id, id: p.id, player: p.player, club: p.club, value: p.goals }))} metric="Goals" />
         </div>
       </div>
       <p className="note">The old format (32 clubs, six group games) is used here only as a comparison baseline; every other stat in the app is new-format only. Clubs need 12+ matches in each era. Rounds reached count a league-phase or play-off exit and an old group-stage exit the same, as “out before the last 16”.</p>

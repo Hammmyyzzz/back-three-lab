@@ -47,10 +47,10 @@ def ratings_constant(name: str):
 
 
 # Club names in the player source -> matches.csv, and rate stats (numerator, denominator), as ratings.py has them.
-CLUB_NAMES = ratings_constant("FBREF_CLUB")
+CLUB_NAMES = player_source.FBREF_CLUB
 RATIO = ratings_constant("RATIO")
 MIN_RATED = ratings_constant("MIN_RATED")
-ID_COLS = ["season", "team", "player", "position"]
+ID_COLS = ["season", "team", "pid", "player", "position"]
 
 
 def with_row(df: pd.DataFrame) -> pd.DataFrame:
@@ -69,15 +69,18 @@ def player_seasons() -> pd.DataFrame:
 
 
 def leaderboards() -> pd.DataFrame:
-    """The three per-season leaderboards stacked (2024/25 calls matches 'apps'; 2026/27 has no position)."""
+    """The three per-season leaderboards stacked (2024/25 calls matches 'apps'; 2026/27 has no position), each
+    player with the id of the stats player he is (player_source.leaderboard_ids, as analyze.py gives it)."""
+    adv = player_source.season_totals(player_source.source())
     parts = []
     for season in ["2024/25", "2025/26", "2026/27"]:
         d = pd.read_csv(DATA / f"players_{season.replace('/', '-')}.csv")
+        d["id"] = player_source.leaderboard_ids(d, season, adv)
         if "apps" in d:
             d = d.rename(columns={"apps": "matches"})
         if "position" not in d:
             d["position"] = None
-        parts.append(d.assign(season=season)[["season", "player", "club", "position", "matches", "goals", "assists"]])
+        parts.append(d.assign(season=season)[["season", "id", "player", "club", "position", "matches", "goals", "assists"]])
     out = with_row(pd.concat(parts, ignore_index=True))
     return out.rename(columns={"file_row": "ord"})
 

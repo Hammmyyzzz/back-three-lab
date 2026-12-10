@@ -39,7 +39,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
   const lead = (r: Row) => (scoreKeys.length ? score(r, scoreKeys[0]) : r.rating);
   const ranked = rows.filter((r) => lead(r) != null && !r.second).sort((x, y) => lead(y)! - lead(x)!);
   const top = ranked[0], w = data.weights[group];
-  const leader = ranked[0]?.p.player;
+  const leader = ranked[0]?.p;
 
   return (
     <section>
@@ -69,16 +69,16 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
           <thead><tr><th className="n" scope="col">#</th><SortHeaders columns={columns} {...sort} /><th scope="col"><span className="sr-only">Compare</span></th></tr></thead>
           <tbody>
             {sort.sorted.map((r, i) => (
-              <tr key={r.p.player}>
+              <tr key={r.p.id}>
                 <td className="n">{i + 1}</td>
-                <td className="team pin"><a href={playerHref(r.p.player)}>{r.p.player}</a>{r.second && <small className="muted"> second role</small>}</td>
+                <td className="team pin"><a href={playerHref(r.p.id)}>{r.p.player}</a>{r.second && <small className="muted"> second role</small>}</td>
                 <td>{r.p.clubs.map(clubName).join(", ")}</td>
                 <td className="n">{r.p.minutes.toLocaleString()}</td>
                 {scoreKeys.length
                   ? scoreKeys.map((s) => <td key={s} className="n strong">{score(r, s) == null ? "–" : Math.round(score(r, s)!)}</td>)
                   : <td className="n strong">{r.rating == null ? "–" : Math.round(r.rating)}</td>}
                 {feats.map((k) => <td key={k} className="n">{fmtStat(k, r.p.per90[k])}</td>)}
-                <td className="n">{leader && leader !== r.p.player && <a className="small" href={compareHref(leader, r.p.player)}>Compare</a>}</td>
+                <td className="n">{leader && leader.id !== r.p.id && <a className="small" href={compareHref(leader.id, r.p.id)}>Compare</a>}</td>
               </tr>
             ))}
           </tbody>

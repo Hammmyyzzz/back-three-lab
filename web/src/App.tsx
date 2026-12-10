@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { AppData } from "./types";
-import { fmtDate, fromSlug, loadData } from "./data";
+import { fmtDate, fromSlug, loadData, playerLabel, resolvePlayer } from "./data";
 import { Home } from "./components/Home";
 import { TeamTable } from "./components/TeamTable";
 import { Predictor } from "./components/Predictor";
@@ -76,11 +76,9 @@ export default function App() {
 
   // Links spell names with hyphens; turn them back into the names the data uses.
   const teamName = (n: string) => (data && fromSlug(n, data.all_teams.map((t) => t.team))) || n;
-  const playerName = (n: string) => (data && fromSlug(n, (function* () {
-    for (const p of data.player_ratings.players) yield p.player;
-    for (const p of data.players.all) yield p.player;
-    for (const p of data.players.advanced ?? []) yield p.player;
-  })())) || n;
+  // Player links carry his id; older links by name still work.
+  const playerId = (n: string) => (data && resolvePlayer(data, n)) || n;
+  const playerName = (n: string) => (data && playerLabel(data, playerId(n))) || n;
   useEffect(() => {
     if (!data || (route.page !== "team" && route.page !== "player")) return;
     const real = route.page === "team" ? teamName(route.name) : playerName(route.name);
@@ -127,7 +125,7 @@ export default function App() {
             {route.page === "matches" && <Matches matches={data.matches} upcoming={data.upcoming} />}
             {route.page === "methods" && <Methods data={data} />}
             {route.page === "team" && <TeamPage data={data} team={teamName(route.name)} />}
-            {route.page === "player" && <PlayerPage data={data} player={playerName(route.name)} />}
+            {route.page === "player" && <PlayerPage data={data} id={playerId(route.name)} />}
           </>
         )}
       </main>

@@ -27,7 +27,7 @@ function Side({ p, group, setGroup, tone, data }: {
   const r = p.groups[group];
   return (
     <div className={`cmp-head ${tone}`}>
-      <h2><a href={playerHref(p.player)}>{p.player}</a></h2>
+      <h2><a href={playerHref(p.id)}>{p.player}</a></h2>
       <p className="muted">{p.clubs.map(clubName).join(", ")} · {p.minutes.toLocaleString()} minutes, {p.seasons.join(", ")}</p>
       <div className="controls tight">
         {groupsOf(p).map((g) => (
@@ -81,9 +81,12 @@ function Freshness({ data, topN }: { data: PlayerRatings; topN: number }) {
 }
 
 export function Compare({ data, args, generated }: { data: PlayerRatings; args: string[]; generated: string }) {
+  // Picked by label (unique: the club is added where two players share a name); links carry ids.
   const byName = new Map(data.players.map((p) => [p.player, p]));
+  const byId = new Map(data.players.map((p) => [p.id, p.player]));
   const names = [...byName.keys()].sort((x, y) => x.localeCompare(y));
-  const pick = (n: string | undefined, fallback: string) => fromSlug(n, names) ?? (byName.has(fallback) ? fallback : names[0]);
+  const pick = (n: string | undefined, fallback: string) =>
+    (n && (byId.get(n) ?? byId.get(decodeURIComponent(n)))) ?? fromSlug(n, names) ?? (byName.has(fallback) ? fallback : names[0]);
   const [a, setA] = useState(() => pick(args[0], "Vitinha"));
   const [b, setB] = useState(() => pick(args[1], "Declan Rice"));
   const A = byName.get(a)!, B = byName.get(b)!;
@@ -95,7 +98,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   useEffect(() => { if (B !== firstB.current) setGb(B.main); firstB.current = B; }, [B]);
   // Keep the exact view in the address so it can be shared, without the jump to the top a hash change makes.
   useEffect(() => {
-    history.replaceState(null, "", compareHref(a, b, ga === A.main && gb === B.main ? undefined : [ga, gb]));
+    history.replaceState(null, "", compareHref(A.id, B.id, ga === A.main && gb === B.main ? undefined : [ga, gb]));
   }, [a, b, ga, gb, A, B]);
 
   const topN = data.big_games?.top_n ?? 8, minBig = data.big_games?.min_minutes ?? 270;

@@ -67,30 +67,30 @@ def player_leaderboard(con, app):
 def position_ratings(con, app):
     pr = app["player_ratings"]
     stats = list(pr["stats"])
-    per90 = {(p, s): v for p, s, v in con.execute("SELECT player, stat, round_even(raw, 3) FROM rating_values").fetchall()}
+    per90 = {(p, s): v for p, s, v in con.execute("SELECT pid, stat, round_even(raw, 3) FROM rating_values").fetchall()}
     pct = {(p, g, s): v for p, g, s, v in con.execute(
-        "SELECT player, grp, stat, round_even(pct_raw, 1) FROM rating_percentiles").fetchall()}
+        "SELECT pid, grp, stat, round_even(pct_raw, 1) FROM rating_percentiles").fetchall()}
     feats = {g: ks for g, ks in pr["features"].items()}
-    overall = {(p, g): v for p, g, v in con.execute("SELECT player, grp, rating FROM rating_overall").fetchall()}
+    overall = {(p, g): v for p, g, v in con.execute("SELECT pid, grp, rating FROM rating_overall").fetchall()}
     subs = {}
-    for p, g, s, v in con.execute("SELECT player, grp, score, value FROM rating_subscores").fetchall():
+    for p, g, s, v in con.execute("SELECT pid, grp, score, value FROM rating_subscores").fetchall():
         subs.setdefault((p, g), {})[s] = v
     groups_of = {}
-    for p, g in con.execute("SELECT player, grp FROM rating_groups").fetchall():
+    for p, g in con.execute("SELECT pid, grp FROM rating_groups").fetchall():
         groups_of.setdefault(p, set()).add(g)
     got = []
-    for r in rows(con, "SELECT * FROM rating_players ORDER BY player"):
-        p = r["player"]
+    for r in rows(con, "SELECT * FROM rating_players ORDER BY player, pid"):
+        p = r["pid"]
         order = [r["main"]] + ([r["alt"]] if r["alt"] in groups_of[p] and r["alt"] != r["main"] else [])
         groups = {}
         for g in order:
             groups[g] = {"pct": {k: pct[(p, g, k)] for k in feats[g]}, "rating": overall[(p, g)]}
             if g in pr["scores"]:
                 groups[g]["scores"] = subs[(p, g)]
-        got.append({"player": p, "clubs": r["clubs"], "seasons": r["seasons"], "minutes": int(r["minutes"]),
+        got.append({"id": p, "player": r["player"], "clubs": r["clubs"], "seasons": r["seasons"], "minutes": int(r["minutes"]),
                     "main": r["main"], "alt": order[1] if len(order) > 1 else None,
                     "opp_elo": round(r["opp_elo"]), "per90": {k: per90[(p, k)] for k in stats}, "groups": groups})
-    keys = ["player", "clubs", "seasons", "minutes", "main", "alt", "opp_elo", "per90", "groups"]
+    keys = ["id", "player", "clubs", "seasons", "minutes", "main", "alt", "opp_elo", "per90", "groups"]
     return got, [{k: p[k] for k in keys} for p in pr["players"]]
 
 

@@ -9,10 +9,20 @@ Sportmonks: data/sportmonks/player_matches.csv from sportmonks_extract.py (local
 matches.csv has them). Sportmonks figures reach the live site only when SPORTMONKS_PUBLISHED is True, which waits
 on confirming that Sportmonks' terms allow showing them. Until then ratings.py builds them only as a local preview
 (web/preview/, gitignored) and everything published stays on FBref.
+
+Every row carries pid, the player's identity, and every consumer keys players by it, never by name:
+  Sportmonks  its player ID (one per person, across clubs and seasons)
+  FBref       no IDs, so the name as a slug, except names data/player_identities.csv splits between different
+              people (checked against Sportmonks' IDs: tests/test_player_identity.py)
+`name` is the plain name; `player` is the display label, unique per pid: two people whose names match
+(accents and case ignored) get their club added, e.g. "Alisson (Liverpool)" and "Alisson (Shakhtar Donetsk)".
 """
 from __future__ import annotations
 
 from pathlib import Path
+
+import re
+import unicodedata
 
 import numpy as np
 import pandas as pd
@@ -22,6 +32,12 @@ SPORTMONKS_PUBLISHED = False
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 SM_FILE = DATA / "sportmonks" / "player_matches.csv"
+IDENTITIES = DATA / "player_identities.csv"
+# FBref club spellings -> the names used in matches.csv (same list as the web app's FBREF_TEAM).
+FBREF_CLUB = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
+              "Sabah FK": "Sabah", "Shakhtar D.": "Shakhtar Donetsk", "RB Salzburg": "Salzburg",
+              "Red Star": "Red Star Belgrade", "FC Copenhagen": "Copenhagen", "FC Kairat": "Kairat Almaty",
+              "Frankfurt": "Eintracht Frankfurt", "Pafos FC": "Pafos", "Union SG": "Union Saint-Gilloise"}
 LABEL = {"fbref": "FBref", "sportmonks": "Sportmonks"}
 
 # Sportmonks stat -> our column. Sportmonks leaves out a stat that is zero; see match_rows for how blanks are read.
@@ -49,14 +65,72 @@ def available(src: str) -> bool:
     return SM_FILE.exists() if src == "sportmonks" else (DATA / "players_advanced.csv").exists()
 
 
+def slug(name: str) -> str:
+    """Lower case, accents dropped, anything else between words a hyphen: how names are compared and linked."""
+    s = unicodedata.normalize("NFKD", str(name))
+    return re.sub(r"[^a-z0-9]+", "-", "".join(c for c in s if not unicodedata.combining(c)).lower()).strip("-")
+
+
+def fbref_ids(df: pd.DataFrame) -> list[str]:
+    """FBref rows (season, team, player) -> pid: the identities file where it lists the row, else the name's slug.
+    A name the file lists must have every one of its rows listed, so no row of a split name falls through."""
+    idt = pd.read_csv(IDENTITIES) if IDENTITIES.exists() else pd.DataFrame(columns=["season", "team", "player", "id"])
+    key = dict(zip(zip(idt.season, idt.team, idt.player), idt.id))
+    split = set(idt.player)
+    out = []
+    for s, t, p in zip(df.season, df.team, df.player):
+        if p in split and (s, t, p) not in key:
+            raise ValueError(f"{p!r} ({s}, {t}) is split in {IDENTITIES.name} but this row is not listed")
+        out.append(key.get((s, t, p), slug(p)))
+    return out
+
+
+def labels(df: pd.DataFrame, club_of=lambda t: t) -> pd.Series:
+    """pid -> display label: the name he has most often; his latest club added when another pid's name matches.
+    df needs pid, name, season, team and minutes."""
+    name = df.groupby("pid").name.agg(lambda s: s.value_counts().index[0])
+    latest = (df.assign(club=df.team.map(club_of)).sort_values(["season", "minutes"], kind="stable")
+              .groupby("pid").club.last())
+    key = name.map(slug)
+    clash = key[key.duplicated(keep=False)].index
+    out = name.copy()
+    out.loc[clash] = [f"{name[i]} ({latest[i]})" for i in clash]
+    dup = out.map(slug)
+    assert not dup.duplicated().any(), f"players still sharing a label: {sorted(out[dup.duplicated(keep=False)])}"
+    return out
+
+
+_FBREF_LABELS: pd.Series | None = None
+
+
+def _fbref_labels() -> pd.Series:
+    """One set of FBref labels, from the season totals, for both FBref tables."""
+    global _FBREF_LABELS
+    if _FBREF_LABELS is None:
+        adv = pd.read_csv(DATA / "players_advanced.csv")
+        _FBREF_LABELS = labels(adv.assign(pid=fbref_ids(adv), name=adv.player), lambda t: FBREF_CLUB.get(t, t))
+    return _FBREF_LABELS
+
+
+def _with_fbref_ids(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    df["pid"] = fbref_ids(df)
+    df["name"] = df.player
+    df["fbref_name"] = df.player
+    lab = _fbref_labels()
+    df["player"] = [lab.get(i, n) for i, n in zip(df.pid, df.name)]
+    return df
+
+
 def match_rows(src: str) -> pd.DataFrame | None:
     if src == "fbref":
         f = DATA / "players_matches.csv"
-        return pd.read_csv(f) if f.exists() else None
+        return _with_fbref_ids(pd.read_csv(f)) if f.exists() else None
     sm = pd.read_csv(SM_FILE)
     out = pd.DataFrame({
         "season": sm.season, "game": sm.date + " " + np.where(sm.home, sm.team + "-" + sm.opp, sm.opp + "-" + sm.team),
-        "game_id": sm.fixture_id.astype(str), "team": sm.team, "player_id": sm.player_id, "player": sm.player,
+        "game_id": sm.fixture_id.astype(str), "team": sm.team, "player_id": sm.player_id,
+        "pid": sm.player_id.astype(str), "name": sm.player, "player": sm.player,
         "position": sm.position, "started": sm.started, "minutes": sm.minutes_played,
         # Goals: the higher of the player's GOALS figure and his goal events. Each misses a few in 2024/25 that the
         # other has (checked against every result: two matches stay off, see sportmonks_extract.py).
@@ -95,34 +169,32 @@ def match_rows(src: str) -> pd.DataFrame | None:
     out["shots_on_target_against"] = out.saves + out.goals_against - np.where(n_keepers == 1, team_og, 0)
     # A match where his listed position says keeper but he is not one (or the other way round): his usual position.
     out["position"] = np.where((sm.position == "GK") != keeper, sm.player_id.map(main_pos), sm.position)
-    # One display name per player: the spelling he has most often. Two people with one name get their club added.
-    name = out.groupby("player_id").player.agg(lambda s: s.value_counts().index[0])
-    clash = name[name.duplicated(keep=False)]
-    if len(clash):
-        club = out.sort_values("minutes").groupby("player_id").team.last()
-        name.loc[clash.index] = [f"{name[i]} ({club[i]})" for i in clash.index]
-    out["player"] = out.player_id.map(name)
+    # One name and one display label per player (his Sportmonks ID), whatever spelling a match has.
+    name = out.groupby("pid").name.agg(lambda s: s.value_counts().index[0])
+    out["name"] = out.pid.map(name)
+    out["player"] = out.pid.map(labels(out))
     return out
 
 
 def season_totals(src: str) -> pd.DataFrame:
     if src == "fbref":
-        return pd.read_csv(DATA / "players_advanced.csv")
+        return _with_fbref_ids(pd.read_csv(DATA / "players_advanced.csv"))
     pm = match_rows(src)
     pm = pm[pm.minutes > 0].copy()
     # Clean sheets as FBref counts them: every keeper who played in a match his club did not concede in.
     team_ga = pm.groupby(["game_id", "team"]).goals_against.transform(lambda s: s.sum(min_count=1))
     pm["clean_sheets"] = np.where(pm.goals_against.notna(), (team_ga == 0).astype(float), np.nan)
-    stats = [c for c in pm.columns if c not in {"season", "game", "game_id", "team", "player_id", "player", "position",
-                                                 "started", "date", "home_team", "away_team", "fbref_name"}]
-    g = pm.groupby(["season", "team", "player_id"])
+    stats = [c for c in pm.columns if c not in {"season", "game", "game_id", "team", "player_id", "pid", "name", "player",
+                                                 "position", "started", "date", "home_team", "away_team", "fbref_name"}]
+    g = pm.groupby(["season", "team", "pid"])
     tot = g[stats].sum(min_count=1)
     tot["games"] = g.size()
     tot["starts"] = g.started.sum()
     tot["player"] = g.player.first()
+    tot["name"] = g.name.first()
     tot["fbref_name"] = g.fbref_name.first()
     # Position: the one he played most minutes in; a second one (FBref style "MFFW") if it has a quarter of them.
-    by_pos = pm.groupby(["season", "team", "player_id", "position"]).minutes.sum().unstack(fill_value=0)
+    by_pos = pm.groupby(["season", "team", "pid", "position"]).minutes.sum().unstack(fill_value=0)
     def code(r):
         top = r.sort_values(ascending=False)
         return top.index[0] + (top.index[1] if len(top) > 1 and top.iloc[1] >= 0.25 * r.sum() else "")
@@ -130,7 +202,29 @@ def season_totals(src: str) -> pd.DataFrame:
     tot["save_pct"] = (100 * tot.saves / tot.shots_on_target_against).where(tot.shots_on_target_against > 0)
     tot["pass_pct"] = (100 * tot.accurate_passes / tot.passes).where(tot.passes > 0)
     tot["pens_faced"] = np.nan
-    return tot.reset_index().drop(columns="player_id")
+    return tot.reset_index()
+
+
+# Leaderboard players get the id of the stats player they are: same name (accents and case ignored) in that
+# season, the club deciding if two players share the name; else any season; else the name itself.
+def leaderboard_ids(lb: pd.DataFrame, season: str, adv: pd.DataFrame | None) -> list[str]:
+    if adv is None:
+        return [slug(n) for n in lb.player]
+    a = adv.assign(club=adv.team.map(lambda t: FBREF_CLUB.get(t, t)))
+    keys = {}
+    for r in a.itertuples():
+        for n in {r.name, r.fbref_name} - {None}:
+            if isinstance(n, str):
+                keys.setdefault(slug(n), []).append((r.season, r.club, r.pid))
+    out = []
+    for n, c in zip(lb.player, lb.club):
+        cands = keys.get(slug(n), [])
+        pick = {p for s_, _, p in cands if s_ == season} or {p for *_, p in cands}
+        if len(pick) > 1:
+            pick = {p for s_, cl, p in cands if s_ == season and cl == c} or pick
+        assert len(pick) <= 1, f"leaderboard {season} {n} ({c}) could be any of {sorted(pick)}"
+        out.append(pick.pop() if pick else slug(n))
+    return out
 
 
 def club_coverage(adv: pd.DataFrame, m: pd.DataFrame, season: str, src: str, club_of) -> dict:

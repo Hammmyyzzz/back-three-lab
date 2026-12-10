@@ -259,21 +259,34 @@ for season, g in m.groupby("season"):
         "biggest_win": f"{big.home} {big.home_goals}-{big.away_goals} {big.away}",
     }
 
+SRC = player_source.source()
+ADV_COLS = list(pd.read_csv(DATA / "players_advanced.csv", nrows=0).columns)   # the published contract (types.ts)
+adv = player_source.season_totals(SRC) if player_source.available(SRC) else None
+FBREF_CLUB = player_source.FBREF_CLUB
+
+
+def leaderboard(season: str) -> pd.DataFrame:
+    lb = pd.read_csv(DATA / f"players_{season.replace('/', '-')}.csv")
+    return lb.assign(id=player_source.leaderboard_ids(lb, season, adv))
+
+
 players = {
-    "2024/25": pd.read_csv(DATA / "players_2024-25.csv").to_dict("records"),
-    "2025/26": json.loads(pd.read_csv(DATA / "players_2025-26.csv").to_json(orient="records")),
-    "2026/27": json.loads(pd.read_csv(DATA / "players_2026-27.csv").to_json(orient="records")),
+    "2024/25": leaderboard("2024/25").to_dict("records"),
+    "2025/26": json.loads(leaderboard("2025/26").to_json(orient="records")),
+    "2026/27": json.loads(leaderboard("2026/27").to_json(orient="records")),
 }
 
 # ---------- All three seasons combined (players) ----------
-p1 = pd.read_csv(DATA / "players_2024-25.csv").assign(season="2024/25", matches=lambda d: d.apps)
-p2 = pd.read_csv(DATA / "players_2025-26.csv").assign(season="2025/26")
-p3 = pd.read_csv(DATA / "players_2026-27.csv").assign(season="2026/27")
+p1 = leaderboard("2024/25").assign(season="2024/25", matches=lambda d: d.apps)
+p2 = leaderboard("2025/26").assign(season="2025/26")
+p3 = leaderboard("2026/27").assign(season="2026/27")
 pall = pd.concat([p1, p2, p3], ignore_index=True)
 pos = pall.dropna(subset=["position"]).groupby("player").position.last() if "position" in pall else {}
 combo = []
 for name, g in pall.groupby("player"):
-    combo.append({"player": name, "club": g.sort_values("season").club.iloc[-1],
+    ids = list(dict.fromkeys(g.id))
+    assert len(ids) == 1, f"leaderboard name {name!r} is more than one player: {ids}"
+    combo.append({"id": ids[0], "player": name, "club": g.sort_values("season").club.iloc[-1],
                   "position": pos.get(name) if len(pos) else None,
                   "seasons": int(g.season.nunique()), "matches": int(g.matches.sum()),
                   "goals": int(g.goals.fillna(0).sum()), "assists": int(g.assists.fillna(0).sum()),
@@ -428,12 +441,9 @@ for nat, g in nd.groupby("nation"):
                     "ga_pg": round(g.ga.mean(), 2), "best": ORDER[best.get(nat, 0)]})
 nations.sort(key=lambda x: -x["win_pct"])
 
-SRC = player_source.source()
-ADV_COLS = list(pd.read_csv(DATA / "players_advanced.csv", nrows=0).columns)   # the published contract (types.ts)
-if player_source.available(SRC):
-    adv = player_source.season_totals(SRC)
-    adv = adv[adv.season.isin(["2024/25", "2025/26", "2026/27"])][ADV_COLS]
-    players["advanced"] = json.loads(adv.to_json(orient="records"))
+if adv is not None:
+    adv_out = adv[adv.season.isin(["2024/25", "2025/26", "2026/27"])][["pid"] + ADV_COLS].rename(columns={"pid": "id"})
+    players["advanced"] = json.loads(adv_out.to_json(orient="records"))
     print(f"Loaded {len(adv)} advanced player-seasons from {player_source.LABEL[SRC]}")
 
 # ---------- How far each player source runs in the season in progress ----------
@@ -448,7 +458,7 @@ coverage = {"season": CURRENT,
             "leaderboards": {"matchday": int(LEADERBOARD_THROUGH[CURRENT].split()[-1]), "date": lm.date.max()},
             "stats_source": player_source.LABEL[SRC],
             "stats": player_source.club_coverage(adv, m, CURRENT, SRC, lambda t: FBREF_CLUB.get(t, t))
-            if player_source.available(SRC) else {}}
+            if adv is not None else {}}
 players["coverage"] = coverage
 print(f"{player_source.LABEL[SRC]} coverage:", sorted({(v["matchday"]) for v in coverage["stats"].values()}), "matchdays; leaderboards through", LEADERBOARD_THROUGH[CURRENT])
 

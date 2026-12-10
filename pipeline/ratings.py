@@ -43,10 +43,7 @@ TRAIN_SEASONS = ["2024/25", "2025/26"]
 GROUPS = ["GK", "DF", "MF", "FW"]
 
 # FBref club spellings -> the names used in matches.csv (same list as the web app's FBREF_TEAM).
-FBREF_CLUB = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
-              "Sabah FK": "Sabah", "Shakhtar D.": "Shakhtar Donetsk", "RB Salzburg": "Salzburg",
-              "Red Star": "Red Star Belgrade", "FC Copenhagen": "Copenhagen", "FC Kairat": "Kairat Almaty",
-              "Frankfurt": "Eintracht Frankfurt", "Pafos FC": "Pafos", "Union SG": "Union Saint-Gilloise"}
+FBREF_CLUB = player_source.FBREF_CLUB
 
 # --preview: build from Sportmonks while it is unpublished, into web/preview/ (gitignored) for local
 # development only; app_data.json is left as it is. Without it, the published source (player_source.py).
@@ -159,20 +156,21 @@ def pct_against(values: pd.Series, population: pd.Series, direction: int) -> pd.
 
 # ---------- 3. training sample: player-seasons, percentiles within season and position ----------
 tots = pd.read_csv(DATA / "uefa_team_of_season.csv")
-if SRC == "sportmonks":   # the picks are listed by their FBref names; the extractor matched those by club
-    sm_name = {(s, f): p for s, f, p in zip(adv.season, adv.fbref_name, adv.player) if isinstance(f, str)}
-    unmapped = [(s, f) for s, f in zip(tots.season, tots.fbref_name) if (s, f) not in sm_name]
-    assert not unmapped, f"Team of the Season players with no Sportmonks match: {unmapped}"
-    picked = {(s, sm_name[(s, f)]) for s, f in zip(tots.season, tots.fbref_name)}
-else:
-    picked = set(zip(tots.season, tots.fbref_name))
+# The picks are listed by their FBref names (for Sportmonks, the extractor matched those by club): each to one pid.
+pid_of = {}
+for s_, f, p in zip(adv.season, adv.fbref_name, adv.pid):
+    if isinstance(f, str):
+        pid_of.setdefault((s_, f), set()).add(p)
+unmapped = [(s_, f) for s_, f in zip(tots.season, tots.fbref_name) if len(pid_of.get((s_, f), ())) != 1]
+assert not unmapped, f"Team of the Season players with no single {player_source.LABEL[SRC]} player: {unmapped}"
+picked = {(s_, next(iter(pid_of[(s_, f)]))) for s_, f in zip(tots.season, tots.fbref_name)}
 train = adv[adv.season.isin(TRAIN_SEASONS) & (adv.minutes >= MIN_TRAIN) & adv.main.isin(GROUPS)].copy()
-not_in = [(s, n) for s, n in picked if not ((train.season == s) & (train.player == n)).any()]
+not_in = [(s, n) for s, n in picked if not ((train.season == s) & (train.pid == n)).any()]
 assert not not_in, f"Team of the Season players missing from the training sample: {not_in}"
 rates = per90(train, adjust=True)
 for k in RATE:
     rates[k] = train[k]
-train["picked"] = [(s, p) in picked for s, p in zip(train.season, train.player)]
+train["picked"] = [(s, p) in picked for s, p in zip(train.season, train.pid)]
 
 
 def season_pcts(df: pd.DataFrame, rates: pd.DataFrame, group: str) -> pd.DataFrame:
@@ -229,17 +227,19 @@ agg = {k: "sum" for k in counts + [k + "_adj" for k, v in STATS.items() if v[2] 
 agg.update({"minutes": "sum"})
 adj["opp_x_min"] = adj.opp_elo * adj.minutes
 agg["opp_x_min"] = "sum"
-tot = adj.groupby("player").agg(agg)
+# Every player is keyed by pid (player_source): his Sportmonks ID, or FBref's name split where two people share it.
+tot = adj.groupby("pid").agg(agg)
+label = adj.groupby("pid").player.first()
 # Position: the code listed in the player's busiest season (level on minutes: the later row). Stable sorts
 # keep the file's order among ties, so clubs within a season are listed as the source lists them.
-busiest = adj.sort_values("minutes", kind="stable").groupby("player").tail(1).set_index("player")
+busiest = adj.sort_values("minutes", kind="stable").groupby("pid").tail(1).set_index("pid")
 tot["main"], tot["alt"] = busiest.main, busiest.alt
-tot["clubs"] = adj.sort_values("season", kind="stable").groupby("player").club.agg(lambda s: list(dict.fromkeys(s)))
-tot["seasons"] = adj.groupby("player").season.agg(lambda s: sorted(set(s)))
+tot["clubs"] = adj.sort_values("season", kind="stable").groupby("pid").club.agg(lambda s: list(dict.fromkeys(s)))
+tot["seasons"] = adj.groupby("pid").season.agg(lambda s: sorted(set(s)))
 tot["opp_elo"] = tot.opp_x_min / tot.minutes
 tot = tot[(tot.minutes >= MIN_RATED) & tot.main.isin(GROUPS)]
 # A stat with no figure in any season (e.g. a keeper stat for an outfielder) stays missing.
-present = adj.groupby("player")[counts].apply(lambda d: d.notna().any())
+present = adj.groupby("pid")[counts].apply(lambda d: d.notna().any())
 raw = pd.DataFrame(index=tot.index)
 rated = pd.DataFrame(index=tot.index)
 for k, (_, direction, a) in STATS.items():
@@ -294,8 +294,8 @@ if pm is not None:
     pm["clean_sheets"] = np.where(pm.goals_against.notna(), (team_ga == 0).astype(float), np.nan)
     # Check the match reports add up to FBref's season totals (complete seasons must match exactly).
     chk = ["minutes", "goals", "assists", "shots", "tackles_won", "interceptions", "fouls", "fouled", "crosses", "saves", "clean_sheets"]
-    msum = pm.groupby(["season", "player"])[chk].sum(min_count=1)
-    ssum = adv.groupby(["season", "player"])[chk].sum(min_count=1)
+    msum = pm.groupby(["season", "pid"])[chk].sum(min_count=1)
+    ssum = adv.groupby(["season", "pid"])[chk].sum(min_count=1)
     both = msum.join(ssum, lsuffix="_m", rsuffix="_s", how="inner")
     for s in sorted(both.index.get_level_values(0).unique()):
         b = both.loc[s]
@@ -305,8 +305,8 @@ if pm is not None:
               + (f"differ on {off}" if off else "all agree"))
     pm["big"] = [o in top[s] for s, o in zip(pm.season, pm.opp)]
     big_rows = pm[pm.big & (pm.minutes > 0)]
-    big_tot = big_rows.groupby("player").agg({**{k: "sum" for k in counts}, "minutes": "sum", "game_id": "nunique"})
-    big_has = big_rows.groupby("player")[counts].apply(lambda d: d.notna().any())
+    big_tot = big_rows.groupby("pid").agg({**{k: "sum" for k in counts}, "minutes": "sum", "game_id": "nunique"})
+    big_has = big_rows.groupby("pid")[counts].apply(lambda d: d.notna().any())
     big_raw = pd.DataFrame(index=big_tot.index)
     for k in counts:
         if k in STATS and k not in RATE:
@@ -403,8 +403,8 @@ pop_sub = {key: np.sort(v.dropna().to_numpy()) for key, v in sub_pop.items()}
 if big_rows is not None:
     pm_played = pm[pm.minutes > 0].copy()
     pm_played["factor"] = [math.exp(elo_coef * (club_opp[(s, c)] - mean_opp) / 100) for s, c in zip(pm_played.season, pm_played.team)]
-    by_player = dict(tuple(pm_played.groupby("player")))
-    by_player_big = dict(tuple(pm_played[pm_played.big].groupby("player")))
+    by_player = dict(tuple(pm_played.groupby("pid")))
+    by_player_big = dict(tuple(pm_played[pm_played.big].groupby("pid")))
 
 
 def boot(rows: pd.DataFrame, groups_of: list[str], present: pd.Series, peers=None, rating=True):
@@ -475,7 +475,7 @@ def ci_for(name: str, r) -> tuple:
     return ci, big_ci
 
 
-for name, r in tot.sort_index().iterrows():
+for name, r in tot.loc[sorted(tot.index, key=lambda i: (label[i], i))].iterrows():   # name: the pid
     groups = {}
     for g in dict.fromkeys([r.main] + ([r.alt] if r.alt in GROUPS and r.alt != r.main else [])):
         pr = {k: pct_against(pd.Series([raw.at[name, k]]), raw.loc[pop[g], k], STATS[k][1])[0] for k in FEATURES[g]}
@@ -492,7 +492,7 @@ for name, r in tot.sort_index().iterrows():
     if big is not None:
         big["ci"] = big_ci
     players.append({
-        "player": name, "clubs": r.clubs, "seasons": r.seasons, "minutes": int(r.minutes),
+        "id": name, "player": label[name], "clubs": r.clubs, "seasons": r.seasons, "minutes": int(r.minutes),
         "main": r.main, "alt": r.alt if r.alt in GROUPS and r.alt != r.main else None,
         "opp_elo": round(float(r.opp_elo)),
         "per90": {k: None if pd.isna(raw.at[name, k]) else round(float(raw.at[name, k]), 3) for k in STATS},
@@ -533,8 +533,16 @@ result["not_rated"] = {k: {"label": lab, "recorded": {s: [int(g.groupby("game_id
                        for k, lab in NOT_RATED.items()}
 if PREVIEW:
     PREVIEW_FILE.parent.mkdir(parents=True, exist_ok=True)
+    # The preview's players carry Sportmonks IDs, so it also brings the stats rows and the leaderboards' ids in
+    # those IDs; otherwise player pages would look for one id in the ratings and another in the rest.
+    cols = list(pd.read_csv(DATA / "players_advanced.csv", nrows=0).columns)
+    adv_out = adv.reindex(columns=["pid"] + cols).rename(columns={"pid": "id"})
+    lb_ids = {s_: player_source.leaderboard_ids(pd.read_csv(DATA / f"players_{s_.replace('/', '-')}.csv"), s_, adv)
+              for s_ in ["2024/25", "2025/26", "2026/27"]}
     PREVIEW_FILE.write_text(json.dumps({"PREVIEW": "Sportmonks figures, not published: local development only",
-                                        "player_ratings": result}, ensure_ascii=False), encoding="utf-8")
+                                        "player_ratings": result,
+                                        "advanced": json.loads(adv_out.to_json(orient="records")),
+                                        "leaderboard_ids": lb_ids}, ensure_ascii=False), encoding="utf-8")
     print(f"PREVIEW written to {PREVIEW_FILE.relative_to(DATA.parent)} (local only, never deployed)")
 else:
     app["player_ratings"] = result

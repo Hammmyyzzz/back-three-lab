@@ -202,8 +202,8 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
               <thead><tr><SortHeaders columns={SQUAD_COLUMNS} {...squadSort} /></tr></thead>
               <tbody>
                 {squadSort.sorted.map((p) => (
-                  <tr key={p.player}>
-                    <td className="team pin"><a href={playerHref(p.player)}>{p.player}</a></td>
+                  <tr key={p.id}>
+                    <td className="team pin"><a href={playerHref(p.id)}>{p.player}</a></td>
                     <td>{p.position ?? "–"}</td>
                     <td className="n">{p.minutes}</td><td className="n">{p.goals ?? "–"}</td><td className="n">{p.assists ?? "–"}</td>
                     <td className="n">{p.shots ?? "–"}</td><td className="n">{p.tackles_won ?? "–"}</td>

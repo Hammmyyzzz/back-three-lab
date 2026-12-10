@@ -57,7 +57,8 @@ def load_players():
     adv = player_source.season_totals(player_source.source())
     adv = adv[adv.season == "2026/27"].copy()
     adv["team"] = adv.team.map(lambda t: FBREF_TEAM.get(t, t))
-    adv["player"] = adv.player.map(norm)
+    adv["player"] = adv.player.map(norm)   # display label: the name, with the club where two players share it
+    adv["name"] = adv.name.map(norm)
     adv[["goals", "assists", "minutes"]] = adv[["goals", "assists", "minutes"]].fillna(0)
     adv["ga"] = adv.goals + adv.assists
     adv["defender"] = adv.position.fillna("").str[:2].isin(["DF", "GK"])
@@ -97,11 +98,15 @@ def main():
             problems.append(f"{where}: unknown club {r['team']!r}" + (f" (did you mean {', '.join(near)}?)" if near else ""))
             continue
         squad = adv[adv.team == r["team"]]
-        match = squad[squad.player == r["player"]]
+        match = squad[(squad.player == r["player"]) | (squad.name == r["player"])]
         if match.empty:
             near = difflib.get_close_matches(r["player"], list(squad.player), n=3, cutoff=0.5)
             problems.append(f"{where}: {r['player']!r} is not in the 2026/27 player data for {r['team']}"
                             + (f" (did you mean {', '.join(near)}?)" if near else ""))
+            continue
+        if match.pid.nunique() > 1:
+            problems.append(f"{where}: {r['player']!r} is more than one player at {r['team']}; use one of "
+                            + ", ".join(sorted(set(match.player))))
             continue
         if r["status"] not in STATUSES:
             problems.append(f"{where}: status {r['status']!r} must be one of {', '.join(sorted(STATUSES))}")

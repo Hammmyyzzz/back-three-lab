@@ -20,7 +20,12 @@ is parsed only as a baseline for the "Who benefits" comparison.
   FBref's columns from either FBref (committed `players_advanced.csv`, `players_matches.csv`) or Sportmonks
   (`data/sportmonks/player_matches.csv`, local). `SPORTMONKS_PUBLISHED = False` keeps everything published on FBref
   until the user confirms Sportmonks' terms allow showing the figures; `tests/test_sportmonks_gate.py` enforces it.
-  analyze, availability and ratings read player stats only through it
+  analyze, availability and ratings read player stats only through it. Players are keyed by `pid`, never by name:
+  the Sportmonks player ID, or on FBref (no IDs) the name's slug, split by hand in `data/player_identities.csv` where two
+  people share a name. `player` is the display label (club added where names clash, accents ignored), `name` the plain
+  name; app_data carries `id` on every player entry and web links use it (`#player/<id>`; old name links still resolve).
+  `pipeline/player_identity.py` lists shared names; `tests/test_player_identity.py` fails if an id's clubs overlap in a
+  season (two people merged), a published id is two Sportmonks players, or two ids would look alike on the page
 - `pipeline/ratings.py` → adds `player_ratings` (per-90 percentiles by position, an opponent-adjusted
   statistical rating; weights from a logistic regression on `data/uefa_team_of_season.csv`, used only where they beat
   equal weights out of sample). Run after availability. `--preview` builds the same from Sportmonks while unpublished into

@@ -22,3 +22,5 @@ data/sportmonks/
 data/backthree.duckdb
 data/backthree.duckdb.tmp
 data/backthree.duckdb.wal
+# Lock files a local download tool leaves behind
+downloaded_files/
