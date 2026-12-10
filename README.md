@@ -42,17 +42,17 @@ view, which are next to port ([roadmap](web/README.md)).
 ## Results
 
 <!-- results:start -->
-Held-out check on **101 matches of 2026/27** (Matchdays 1-5 and the first 11 games of Matchday 6),
+Held-out check on **108 matches of 2026/27** (Matchdays 1-6),
 predicted walk-forward. Generated from `data/predictor.json` by `pipeline/readme_results.py`
 after every update; last results on 2026-12-09.
 
 | | This model | Elo-only model |
 |---|---:|---:|
-| Correct result (win/draw/loss) | 65.3% | 64.4% |
-| RPS (lower is better) | 0.184 | 0.198 |
-| Goals MAE per team | 1.082 | 1.105 |
+| Correct result (win/draw/loss) | 62.0% | 62.0% |
+| RPS (lower is better) | 0.194 | 0.208 |
+| Goals MAE per team | 1.082 | 1.107 |
 
-The accuracy gap is 1 match out of 101 (66 correct against 65); the clearer gain is in RPS, which scores the full probabilities rather than only the most likely result. Settings were chosen on all 189 matches of 2025/26.
+Both models picked the right result in 67 of 108 matches; the clearer gain is in RPS, which scores the full probabilities rather than only the most likely result. Settings were chosen on all 189 matches of 2025/26.
 <!-- results:end -->
 
 ## Data sources

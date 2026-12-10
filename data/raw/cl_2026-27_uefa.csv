@@ -100,13 +100,13 @@ matchday,date,home,home_goals,away_goals,away,status
 6,2026-12-08,Napoli,2,1,Club Brugge,played
 6,2026-12-09,Real Betis,0,0,Como,played
 6,2026-12-09,Slovan Bratislava,0,3,Shakhtar Donetsk,played
-6,2026-12-09,Arsenal,,,Real Madrid,scheduled
-6,2026-12-09,Borussia Dortmund,,,Inter,scheduled
-6,2026-12-09,LASK,,,Fenerbahçe,scheduled
-6,2026-12-09,Liverpool,,,Porto,scheduled
-6,2026-12-09,Lens,,,Bodø/Glimt,scheduled
-6,2026-12-09,PSV Eindhoven,,,Atlético de Madrid,scheduled
-6,2026-12-09,Stuttgart,,,Lille,scheduled
+6,2026-12-09,Arsenal,2,4,Real Madrid,played
+6,2026-12-09,Borussia Dortmund,2,1,Inter,played
+6,2026-12-09,LASK,2,2,Fenerbahçe,played
+6,2026-12-09,Liverpool,1,2,Porto,played
+6,2026-12-09,Lens,4,0,Bodø/Glimt,played
+6,2026-12-09,PSV Eindhoven,1,1,Atlético de Madrid,played
+6,2026-12-09,Stuttgart,0,1,Lille,played
 7,2027-01-19,Bodø/Glimt,,,Atlético de Madrid,scheduled
 7,2027-01-19,Galatasaray,,,Feyenoord,scheduled
 7,2027-01-19,AEK Athens,,,Roma,scheduled
