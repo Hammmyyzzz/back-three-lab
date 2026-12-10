@@ -425,7 +425,7 @@ function teamDetail() {
   const ms = D.matches.filter(m => m.season === S.tSeason && (m.home === t.team || m.away === t.team));
   const rec = side => { const g = ms.filter(m => (side==='h'?m.home:m.away) === t.team); const w = g.filter(m => side==='h'?m.hg>m.ag:m.ag>m.hg).length, d = g.filter(m => m.hg===m.ag).length; const gf = g.reduce((a,m)=>a+(side==='h'?m.hg:m.ag),0), ga = g.reduce((a,m)=>a+(side==='h'?m.ag:m.hg),0); return `${w}-${d}-${g.length-w-d}`+`<small> W-D-L · ${gf}-${ga} goals</small>`; };
   const form = ms.map(m => { const us = m.home===t.team ? m.hg : m.ag, them = m.home===t.team ? m.ag : m.hg; const r = us>them?'W':us<them?'L':'D'; return `<span class="${r}" title="${esc(m.home)} ${m.hg}-${m.ag} ${esc(m.away)}">${r}</span>`; }).join('');
-  const rows = ms.slice().reverse().map(m => `<tr><td class="hide-s">${esc(fmtDate(m.date))}</td><td>${esc(m.stage==='League phase'?m.round:m.stage)}</td><td class="tm">${esc(m.home)} ${m.hg}–${m.ag} ${esc(m.away)}${m.decided.startsWith('PEN')?' <small>(pens '+esc(m.decided.split(' ')[1])+')</small>':''}</td><td><a href="${esc(m.highlights)}" target="_blank" rel="noopener">Highlights ↗</a></td></tr>`).join('');
+  const rows = ms.slice().reverse().map(m => `<tr><td class="hide-s">${esc(fmtDate(m.date))}</td><td>${esc(m.stage==='League phase'?m.round:m.stage)}</td><td class="tm">${esc(m.home)} ${m.hg}–${m.ag} ${esc(m.away)}${m.decided.startsWith('PEN')?' <small>(pens '+esc(m.decided.split(' ')[1])+')</small>':''}</td><td><a href="${esc(m.highlights)}" target="_blank" rel="noopener noreferrer">Highlights ↗</a></td></tr>`).join('');
   box.innerHTML = `<div class="detail"><div class="top"><div><p class="kicker">${esc(t.season)} · ${esc(t.reached)}</p><h3 style="font-size:32px">${esc(t.team)}</h3></div><button class="close" type="button" id="tClose">Close</button></div>
     <div class="split"><div><b>${rec('h')}</b><small>at home</small></div><div><b>${rec('a')}</b><small>away</small></div><div><b>${t.league_rank}<small> of 36</small></b><small>league phase, ${t.league_pts} pts (${t.pts_vs_expected>0?'+':''}${t.pts_vs_expected} vs expected)</small></div><div><b>${t.sos}</b><small>schedule strength, ${t.sos_rank} of 36 hardest</small></div><div><b>${t.elo_end}</b><small>Elo at season end</small></div></div>
     <div class="form">${form}</div>
@@ -548,7 +548,7 @@ function matches() {
     return `<div class="mr"><div class="meta">${esc(fmtDate(m.date))}<br>${esc(m.stage === 'League phase' ? m.round : m.stage)}</div>
       <div class="h">${esc(m.home)}</div><div class="sc">${m.hg}–${m.ag}</div><div class="a">${esc(m.away)}</div>
       <div class="pc"><div class="pb"><i style="width:${p}%"></i></div><div class="pt">Home win ${p}% · ${esc(dec)}${m.upset?' · <span class="up">Upset</span>':''}</div></div>
-      <div class="lk"><a href="${esc(m.highlights)}" target="_blank" rel="noopener">Highlights ↗</a></div></div>`;
+      <div class="lk"><a href="${esc(m.highlights)}" target="_blank" rel="noopener noreferrer">Highlights ↗</a></div></div>`;
   }).join('') : '<p class="note">No matches fit those filters.</p>';
   $('#mMore').hidden = list.length <= S.mN;
 }

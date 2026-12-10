@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { AppData, Match, PlayerAdvanced, Stage, TeamSeason } from "../types";
-import { NAT, clubName, fmtDate, ordinal, pct, playerHref, plural, stagePhrase, teamHref } from "../data";
+import { NAT, clubName, fmtDate, ordinal, pct, playerHref, plural, safeUrl, stagePhrase, teamHref } from "../data";
 import { EloChart, Figure } from "./charts";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
@@ -46,7 +46,7 @@ function MatchRow({ m, team }: { m: Match; team: string }) {
       <div className="a">{other(m.away)}</div>
       <div className="pc"><div className="pb"><i style={{ width: `${p}%` }} /></div>
         <div className="pt">Home win {p}% before kick-off{m.decided.startsWith("PEN") ? ` · pens ${m.decided.split(" ")[1]}` : m.decided === "AET" ? " · after extra time" : ""}{m.upset && <> · <span className="up">Upset</span></>}</div></div>
-      <div className="lk"><a href={m.highlights} target="_blank" rel="noopener noreferrer">Highlights ↗</a></div>
+      <div className="lk"><a href={safeUrl(m.highlights)} target="_blank" rel="noopener noreferrer">Highlights ↗</a></div>
     </div>
   );
 }

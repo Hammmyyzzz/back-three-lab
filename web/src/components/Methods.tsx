@@ -1,5 +1,5 @@
 import type { AppData, PredictorReport, TestScores } from "../types";
-import { fmtDate, pct } from "../data";
+import { fmtDate, pct, safeUrl } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { GROUPS, GROUP_PLURAL, cap, population } from "./ratingUtil";
@@ -203,7 +203,7 @@ export function Methods({ data }: { data: AppData }) {
         <p>
           <b>Weights.</b> For each position a logistic regression learned which stats separate UEFA's official Champions League
           Team of the Season, chosen by UEFA's Technical Observer Group
-          ({tsLinks.map(([season, url], i) => <span key={season}>{i > 0 && ", "}<a href={url} target="_blank" rel="noopener noreferrer">{season}</a></span>)}; names only),
+          ({tsLinks.map(([season, url], i) => <span key={season}>{i > 0 && ", "}<a href={safeUrl(url)} target="_blank" rel="noopener noreferrer">{season}</a></span>)}; names only),
           from every other player in that position with {PR.min_train_minutes}+ minutes that season. Players are grouped by {SM ? "Sportmonks'" : "FBref's"}
           position, not UEFA's{SM ? ", and" : ": Lamine Yamal and Raphinha are FBref midfielders, Khvicha Kvaratskhelia an FBref forward, and"} UEFA's
           "Gabriel" is Gabriel Magalhães.{SM && " UEFA's picks are listed by FBref name; each is matched to Sportmonks by club and name."} To test it, the model was trained on one season and asked to rank the other season's picks

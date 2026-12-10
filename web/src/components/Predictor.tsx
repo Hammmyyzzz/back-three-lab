@@ -3,13 +3,13 @@ import type { Availability, AvailabilityPlayer, Match, Predictor as Model, TeamR
 import { cardVerdict, verdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
-import { fromGoals, fromSlug, pct, predict, slug, teamHref, type Prediction } from "../data";
+import { fromGoals, fromSlug, pct, predict, safeUrl, slug, teamHref, type Prediction } from "../data";
 
 const fromIso = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 function PlayerLink({ p }: { p: AvailabilityPlayer }) {
-  return <a href={p.source_url} target="_blank" rel="noopener noreferrer" title={`${p.status}, checked ${p.date_checked}`}>{p.player}</a>;
+  return <a href={safeUrl(p.source_url)} target="_blank" rel="noopener noreferrer" title={`${p.status}, checked ${p.date_checked}`}>{p.player}</a>;
 }
 
 /** "A, B and C" with each name linked to its source. */

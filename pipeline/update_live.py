@@ -2,7 +2,9 @@
 
 1. Fetches every 2026/27 Champions League league-phase match from
    football-data.org (v4, competition CL, season 2026).
-2. Checks them against data/raw/cl_2026-27_uefa.csv and stops with an error,
+2. Rejects unexpected data first (validate: wrong shape, unknown or repeated clubs,
+   a matchday outside 1-8, a fixture listed twice, a score that is not a whole number
+   from 0 to 15), then checks them against data/raw/cl_2026-27_uefa.csv and stops with an error,
    changing nothing, if anything conflicts: a score, date or matchday that
    differs from a result already in the file, a fixture missing on either side,
    an unknown club, or a result the API no longer reports as finished.
@@ -86,13 +88,76 @@ def api_key():
 
 
 def fetch_matches(key):
+    """The raw API response (checked by validate before anything uses it). The key goes only in the header."""
     req = urllib.request.Request(API_URL, headers={"X-Auth-Token": key})
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.load(resp)
+            return json.load(resp)
     except urllib.error.HTTPError as e:
         sys.exit(f"football-data.org returned HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:300]}")
-    return [m for m in data["matches"] if m["stage"] == "LEAGUE_STAGE"]
+    except (urllib.error.URLError, json.JSONDecodeError) as e:
+        sys.exit(f"football-data.org could not be read: {type(e).__name__}")
+
+
+MAX_GOALS = 15          # a league-phase score above this is treated as bad data, not a result
+LEAGUE_MATCHES = 144    # 36 clubs, 8 matches each
+MATCHDAYS = range(1, 9)
+
+
+def validate(data):
+    """The league-phase matches from an API response, or Conflict on anything unexpected: a response
+    of the wrong shape, an unknown club, a club playing itself, a matchday outside 1-8, a fixture or
+    match id listed twice, more than 144 matches, or a score that is not a whole number from 0 to 15."""
+    if not isinstance(data, dict) or not isinstance(data.get("matches"), list):
+        raise Conflict("football-data.org response has no list of matches")
+    problems, out, ids, pairs = [], [], set(), set()
+    for i, m in enumerate(data["matches"]):
+        if not isinstance(m, dict) or not isinstance(m.get("stage"), str):
+            problems.append(f"match #{i}: not a match record")
+            continue
+        if m["stage"] != "LEAGUE_STAGE":
+            continue
+        try:
+            home, away = m["homeTeam"]["name"], m["awayTeam"]["name"]
+            mid, md, status, when = m["id"], m["matchday"], m["status"], m["utcDate"]
+            score = m["score"]
+        except (KeyError, TypeError):
+            problems.append(f"match #{i}: missing fields")
+            continue
+        label = f"{home} v {away}"
+        if not all(isinstance(x, str) for x in (home, away, status, when)):
+            problems.append(f"match #{i}: team names, status or date are not text")
+            continue
+        for t in (home, away):
+            if t not in TEAM_NAMES:
+                problems.append(f"{label}: unknown club {t!r} (add it to TEAM_NAMES if it is real)")
+        if home == away:
+            problems.append(f"{label}: a club playing itself")
+        if not isinstance(md, int) or isinstance(md, bool) or md not in MATCHDAYS:
+            problems.append(f"{label}: matchday {md!r} is not 1-8")
+        try:
+            local_date(when)
+        except (ValueError, AttributeError):
+            problems.append(f"{label}: unreadable date {when!r}")
+        if mid in ids:
+            problems.append(f"{label}: match id {mid} listed twice")
+        if (home, away) in pairs:
+            problems.append(f"{label}: fixture listed twice")
+        ids.add(mid)
+        pairs.add((home, away))
+        if status == "FINISHED":
+            ft = (score or {}).get("fullTime") if isinstance(score, dict) else None
+            goals = [ft.get("home"), ft.get("away")] if isinstance(ft, dict) else [None, None]
+            for g in goals:
+                if g is not None and (not isinstance(g, int) or isinstance(g, bool) or not 0 <= g <= MAX_GOALS):
+                    problems.append(f"{label}: score {goals[0]!r}-{goals[1]!r} is not two whole numbers from 0 to {MAX_GOALS}")
+                    break
+        out.append(m)
+    if len(out) > LEAGUE_MATCHES:
+        problems.append(f"{len(out)} league-phase matches, more than {LEAGUE_MATCHES}")
+    if problems:
+        raise Conflict("\n  ".join(["football-data.org sent unexpected data; nothing was changed:"] + problems))
+    return out
 
 
 def read_csv():
@@ -201,9 +266,10 @@ def main():
         run_pipeline(args.log_predictions)
         return
 
-    matches = fetch_matches(api_key())
+    data = fetch_matches(api_key())
     rows, newline = read_csv()
     try:
+        matches = validate(data)
         new_rows, changes = reconcile(rows, matches)
     except Conflict as e:
         sys.exit(f"ERROR: {e}")

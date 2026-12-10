@@ -82,7 +82,7 @@ Python 3.12 and Node 22 (Windows commands; on macOS/Linux use `.venv/bin/python`
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe pipeline\parse_matches.py
 .\.venv\Scripts\python.exe pipeline\analyze.py
 .\.venv\Scripts\python.exe pipeline\predictor.py

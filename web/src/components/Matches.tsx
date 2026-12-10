@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Match, Season, Upcoming } from "../types";
-import { fmtDate, teamHref } from "../data";
+import { fmtDate, safeUrl, teamHref } from "../data";
 
 const SEASONS = ["All", "2026/27", "2025/26", "2024/25", "Upcoming"] as const;
 const STAGES = ["All", "League phase", "Knockout play-offs", "Round of 16", "Quarter-finals", "Semi-finals", "Final"] as const;
@@ -74,7 +74,7 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
                 <div className="pb"><i style={{ width: pc(m.p_home_win) }} /></div>
                 <div className="pt">Home win {pc(m.p_home_win)} · {decided(m)}{m.upset && <> · <span className="up">Upset</span></>}</div>
               </div>
-              <div className="lk"><a href={m.highlights} target="_blank" rel="noopener noreferrer">Highlights ↗</a></div>
+              <div className="lk"><a href={safeUrl(m.highlights)} target="_blank" rel="noopener noreferrer">Highlights ↗</a></div>
             </div>
           ))}
           {list.length > shown && <button className="chip more" onClick={() => setShown(shown + PAGE)}>Show {PAGE} more</button>}

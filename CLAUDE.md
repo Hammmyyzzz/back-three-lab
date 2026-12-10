@@ -48,7 +48,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/og_image.py` redraws `web/public/og.png` (the link preview) from app_data.json on every run, in the site's fonts
   (`pipeline/fonts/`, SIL OFL). Same layout as the Download image card (`web/src/components/card.ts`): keep the two in step. Run last
 - `pipeline/update_live.py` fetches 2026/27 results from football-data.org (key `FOOTBALL_DATA_KEY` in `.env`),
-  stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
+  rejects unexpected data (`validate`: wrong shape, unknown or repeated clubs, matchday outside 1-8, duplicate fixtures,
+  scores not whole numbers 0-15; `tests/test_update_validation.py`), stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
 - FBref is no longer fetched (the fetch scripts were removed once Sportmonks matched it). `data/players_advanced.csv`,
   `data/players_matches.csv` and `players_matches_fetched.json` stay committed as the published source until Sportmonks is
   published, so the live player stats stay as they are (2026/27 through Matchday 5-6) until then
@@ -61,7 +62,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
   commits changed data and starts the deploy
 
 ## Commands (Windows)
-- Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install pandas numpy scikit-learn scipy pillow`
+- Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` (pinned; CI uses the same file)
 - Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, ratings --preview, team_ranges, track_record, readme_results, og_image in that order, then copy `data/app_data.json` to `app/` and `web/public/`
 - After each matchday: results, the whole pipeline (ratings included) and the deploy run automatically in the
   scheduled workflow (`update_live.py`; `--dry-run` to only check, `--pipeline-only` to rebuild without fetching).
@@ -82,6 +83,10 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - Never edit, reorder or delete rows of `data/predictions_log.csv`, and never log by hand or backfill;
   `python -m unittest discover -s tests` must pass.
 - No UEFA logos or branding; the name is Back Three Lab.
+- Security (see SECURITY.md): keys only in `.env` / Actions secrets, never in code, logs or the bundle (no `VITE_` secrets).
+  Workflows start from `permissions: {}` and each job asks only for what it needs; actions are pinned to commit SHAs.
+  Links from data go through `safeUrl` (http(s) only); no `innerHTML` or `dangerouslySetInnerHTML`. The CSP is added to
+  production builds in `web/vite.config.ts`: a new external host (font, image, API) must be added there.
 
 ## Next up (see web/README.md)
 Port the all-clubs rating race and the leagues view from `app/index.html` to React (everything else,

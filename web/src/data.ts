@@ -101,6 +101,16 @@ const FULL_NAME: Record<string, string> = { "Man City": "Manchester City", "Man 
 export const fullName = (team: string) => FULL_NAME[team] ?? team;
 
 /** A name as it reads in a link: spaces become hyphens, so "#compare/Pedri/Jude-Bellingham". */
+/** A link from the data, only if it is an absolute http(s) address (never javascript: or data:); else undefined. */
+export function safeUrl(u: string | null | undefined): string | undefined {
+  if (!u) return undefined;
+  try {
+    const x = new URL(u);
+    return x.protocol === "https:" || x.protocol === "http:" ? x.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
 export const slug = (name: string) => encodeURIComponent(name.replace(/ /g, "-"));
 /** The name a link part stands for: an exact name (older "%20" links) or its hyphen form. No two names share one. */
 export function fromSlug(part: string | undefined, names: Iterable<string>): string | undefined {
