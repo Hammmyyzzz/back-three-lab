@@ -3,6 +3,9 @@ import type { AppData, PlayerAdvanced, Season } from "../types";
 import { clubName, fmtDate, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
+import { GROUP_PLURAL, population } from "./ratingUtil";
+import type { CardSpec } from "./card";
+import { Share } from "./Share";
 
 interface BoardRow { season: Season; club: string; matches: number | null; goals: number | null; assists: number | null }
 const BOARD_COLUMNS: Column<BoardRow>[] = [
@@ -115,6 +118,37 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
     ? { value: total.goals, label: `Champions League goals in the new format, with ${plural(total.assists, "assist")}` }
     : { value: fbMinutes.toLocaleString(), label: `Champions League minutes in the new format, from FBref` };
 
+  // The card: his record as the headline, then goals, assists, minutes and his statistical rating.
+  const rated = data.player_ratings.players.find((p) => p.player === player);
+  const rg = rated?.groups[rated.main];
+  const card = (): CardSpec => {
+    const since = `since ${[...board.map((b) => b.season), ...fb.map((f) => f.season)].sort()[0] ?? "2024/25"}`;
+    const goals = total?.goals ?? fb.reduce((x, f) => x + (f.goals ?? 0), 0);
+    const assists = total?.assists ?? fb.reduce((x, f) => x + (f.assists ?? 0), 0);
+    const matches = total?.matches;
+    const headline = matches != null
+      ? `${player}: ${plural(goals, "goal")} and ${plural(assists, "assist")} in ${plural(matches, "Champions League match", "Champions League matches")} ${since}`
+      : `${player}: ${fbMinutes.toLocaleString()} Champions League minutes ${since}`;
+    const ci = rated?.ci?.rating[rated.main];
+    const stats: CardSpec["stats"] = [
+      { value: String(goals), label: "goals" },
+      { value: String(assists), label: "assists" },
+      { value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: "minutes, from FBref" },
+    ];
+    if (rated && rg?.rating != null) stats.push({
+      value: [{ text: String(Math.round(rg.rating)), tone: "a" }],
+      label: `statistical rating among ${population(data.player_ratings, rated.main).length} ${GROUP_PLURAL[rated.main]}${ci ? `, 90% range ${Math.round(ci[0])}–${Math.round(ci[1])}` : ""}`,
+    });
+    return {
+      kicker: `Scouting report${club ? ` · ${club}` : ""}${position ? ` · ${position}` : ""}`,
+      headline, stats,
+      sample: [matches != null ? plural(matches, "match", "matches") : null, rated?.ci ? `rating from ${rated.ci.matches} FBref match reports` : null,
+        fb.length ? `FBref ${[...new Set(fb.map((f) => f.season))].sort().join(", ")}` : null].filter(Boolean).join(" · "),
+      date: `data to ${fmtDate(data.generated)}`,
+      file: player,
+    };
+  };
+
   return (
     <>
       <div className="report-head">
@@ -125,6 +159,7 @@ export function PlayerPage({ data, player }: { data: AppData; player: string }) 
         </div>
         <div className="headline-stat"><b>{head.value}</b><span>{head.label}</span></div>
       </div>
+      <Share card={card} />
 
       <div className="summary">
         {total ? (

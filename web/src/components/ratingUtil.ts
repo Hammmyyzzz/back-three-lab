@@ -1,4 +1,5 @@
 import type { PlayerRatings, PosGroup, Range, RatedPlayer } from "../types";
+import { slug } from "../data";
 
 export const GROUPS: PosGroup[] = ["GK", "DF", "MF", "FW"];
 export const GROUP_PLURAL: Record<PosGroup, string> = { GK: "goalkeepers", DF: "defenders", MF: "midfielders", FW: "forwards" };
@@ -18,7 +19,9 @@ export const population = (data: PlayerRatings, g: PosGroup) => data.players.fil
 /** The groups a player can be viewed in: his main position, then his second role if FBref lists one. */
 export const groupsOf = (p: RatedPlayer): PosGroup[] => [p.main, ...(p.alt ? [p.alt] : [])];
 
-export const compareHref = (a: string, b: string) => `#compare/${encodeURIComponent(a)}/${encodeURIComponent(b)}`;
+/** "#compare/Pedri/Jude-Bellingham"; the two roles follow only when either is not the player's main one. */
+export const compareHref = (a: string, b: string, roles?: [string, string]) =>
+  `#compare/${slug(a)}/${slug(b)}${roles ? `/${roles[0]}/${roles[1]}` : ""}`;
 
 /**
  * The plain verdict for two 90% ranges of the same figure: a clear edge only when they do not

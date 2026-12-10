@@ -367,3 +367,7 @@ tr.group th { border-bottom: 1px solid var(--rule); color: var(--ink); padding-b
   .tc-line { grid-template-columns: minmax(0, 1fr) 3em minmax(0, 1.3fr); gap: 4px 8px; }
   .tc-r { grid-column: 2 / -1; text-align: right; }
 }
+
+/* Share: copy the exact view's link, or download its 1200×675 card. */
+.share { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+.share .chip:disabled { opacity: 0.6; cursor: progress; }

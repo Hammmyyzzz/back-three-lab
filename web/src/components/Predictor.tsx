@@ -1,8 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Availability, AvailabilityPlayer, Match, Predictor as Model, TeamRanges } from "../types";
 import { verdict } from "./ratingUtil";
-import { fromGoals, pct, predict, teamHref, type Prediction } from "../data";
+import type { CardSpec } from "./card";
+import { Share } from "./Share";
+import { fromGoals, fromSlug, pct, predict, slug, teamHref, type Prediction } from "../data";
 
+const fromIso = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 function PlayerLink({ p }: { p: AvailabilityPlayer }) {
@@ -205,11 +208,19 @@ function TeamCompare({ home, away, ranges }: { home: string; away: string; range
   );
 }
 
-export function Predictor({ model, availability, matches, ranges }: { model: Model; availability: Availability; matches: Match[]; ranges: TeamRanges }) {
+type Venue = "home" | "away" | "neutral";
+export const predictorHref = (home: string, away: string, venue: Venue) =>
+  `#predictor/${slug(home)}/${slug(away)}${venue === "home" ? "" : `/${venue}`}`;
+
+export function Predictor({ model, availability, matches, ranges, args, generated }: {
+  model: Model; availability: Availability; matches: Match[]; ranges: TeamRanges; args: string[]; generated: string;
+}) {
   const clubs = useMemo(() => Object.keys(model.teams).sort((a, b) => model.teams[b].elo - model.teams[a].elo), [model]);
-  const [home, setHome] = useState("Arsenal");
-  const [away, setAway] = useState("Real Madrid");
-  const [venue, setVenue] = useState<"home" | "away" | "neutral">("home");
+  // "#predictor/Arsenal/Real-Madrid/neutral": the clubs and venue come from the link when it names them.
+  const [home, setHome] = useState(() => fromSlug(args[0], clubs) ?? "Arsenal");
+  const [away, setAway] = useState(() => fromSlug(args[1], clubs) ?? "Real Madrid");
+  const [venue, setVenue] = useState<Venue>(() => (args[2] === "away" || args[2] === "neutral" ? args[2] : "home"));
+  useEffect(() => { history.replaceState(null, "", predictorHref(home, away, venue)); }, [home, away, venue]);
   const p = predict(model, home, away, venue);
   const top = p.grid
     .flatMap((row, i) => row.map((v, j) => ({ score: `${i}–${j}`, v })))
@@ -231,12 +242,37 @@ export function Predictor({ model, availability, matches, ranges }: { model: Mod
     { team: away, opp: home, before: p.xgAway, after: adj.xgAway, own: scorers(avA), oppDef: defenders(avH) },
   ] : [];
 
+  // The card: the chances as the headline (the tested model only, no availability adjustment),
+  // then expected goals, the likeliest score, Elo and goals a match with its verdict.
+  const card = (): CardSpec => {
+    const H = ranges.teams[home], A = ranges.teams[away];
+    const gv = H && A ? verdict({ name: home, range: H.gf.range }, { name: away, range: A.gf.range }, false, "") : null;
+    const where = venue === "neutral" ? "neutral venue" : `at ${venue === "home" ? home : away}`;
+    return {
+      kicker: `Predictor · ${home} v ${away}, ${where}`,
+      headline: `${home} ${pct(p.win)}, draw ${pct(p.draw)}, ${away} ${pct(p.loss)}`,
+      stats: [
+        { value: [{ text: p.xgHome.toFixed(2), tone: "a" }, { text: " – ", tone: "mute" }, { text: p.xgAway.toFixed(2), tone: "b" }], label: "expected goals" },
+        { value: top[0].score, label: `most likely score, ${pct(top[0].v)}` },
+        { value: [{ text: String(Math.round(model.teams[home].elo)), tone: "a" }, { text: " v ", tone: "mute" }, { text: String(Math.round(model.teams[away].elo)), tone: "b" }], label: "Elo rating now" },
+        ...(H && A && gv ? [{
+          value: [{ text: H.gf.value.toFixed(2), tone: "a" as const }, { text: " v ", tone: "mute" as const }, { text: A.gf.value.toFixed(2), tone: "b" as const }],
+          label: `goals a match since ${ranges.seasons[0]}: ${gv.text.replace(/ \(.*\)$/, "").replace(/^./, (c) => c.toLowerCase())}`,
+        }] : []),
+      ],
+      sample: `walk-forward tested goals model, ${model.report.holdout_matches} held-out matches${H && A ? `; ${H.matches} v ${A.matches} club matches` : ""}`,
+      date: `data to ${fromIso(generated)}`,
+      file: `${home} v ${away}`,
+    };
+  };
+
   return (
     <section>
       <p className="kicker">Predictor</p>
       <h1>{home === away ? "Pick two different clubs" : (
         <><span className="nowrap">{home} {pct(p.win)},</span> <span className="nowrap">draw {pct(p.draw)},</span> <span className="nowrap">{away} {pct(p.loss)}</span></>
       )}</h1>
+      {home !== away && <Share card={card} />}
       <p className="lede">Pick any two clubs and a venue. The chances come from the walk-forward tested goals model, the same one behind the simulator.</p>
       <div className="controls">
         <span className="matchup">

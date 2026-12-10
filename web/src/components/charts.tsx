@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { teamHref } from "../data";
 
 /** Width of a container in CSS pixels, so charts are drawn at their real size and
  *  their text stays at 13px on a phone instead of being scaled down. */
@@ -27,7 +28,7 @@ export function ticks(lo: number, hi: number, target = 5) {
   return { values: out, step };
 }
 
-const href = (team: string) => `#team/${encodeURIComponent(team)}`;
+const href = teamHref;
 
 export interface DumbbellRow { key: string; label: string; a: number; b: number; link?: boolean }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { AppData } from "./types";
-import { fmtDate, loadData } from "./data";
+import { fmtDate, fromSlug, loadData } from "./data";
 import { Home } from "./components/Home";
 import { TeamTable } from "./components/TeamTable";
 import { Predictor } from "./components/Predictor";
@@ -22,7 +22,7 @@ const TABS = [
 ] as const;
 type View = (typeof TABS)[number][0];
 
-/** The route lives in the URL hash: "#players", "#team/Arsenal", "#player/Harry%20Kane"; empty is home. */
+/** The route lives in the URL hash: "#players", "#team/Bayern-München", "#player/Harry-Kane"; empty is home. */
 type Route = { page: "home" } | { page: View; args?: string[] } | { page: "team"; name: string } | { page: "player"; name: string };
 function parse(): Route {
   const [head, ...rest] = location.hash.replace(/^#\/?/, "").split("/");
@@ -74,6 +74,19 @@ export default function App() {
   }, []);
   useEffect(centre, [route, data]);
 
+  // Links spell names with hyphens; turn them back into the names the data uses.
+  const teamName = (n: string) => (data && fromSlug(n, data.all_teams.map((t) => t.team))) || n;
+  const playerName = (n: string) => (data && fromSlug(n, (function* () {
+    for (const p of data.player_ratings.players) yield p.player;
+    for (const p of data.players.all) yield p.player;
+    for (const p of data.players.advanced ?? []) yield p.player;
+  })())) || n;
+  useEffect(() => {
+    if (!data || (route.page !== "team" && route.page !== "player")) return;
+    const real = route.page === "team" ? teamName(route.name) : playerName(route.name);
+    document.title = `${real} · Back Three Lab`;
+  }, [route, data]);
+
   const current = route.page === "team" ? "teams" : route.page === "player" ? "players" : route.page;
 
   return (
@@ -99,16 +112,16 @@ export default function App() {
             {route.page === "home" && <Home data={data} />}
             {route.page === "teams" && <TeamTable teams={data.teams} />}
             {route.page === "players" && <Players players={data.players} />}
-            {route.page === "compare" && <Compare data={data.player_ratings} args={"args" in route ? route.args ?? [] : []} />}
+            {route.page === "compare" && <Compare data={data.player_ratings} generated={data.generated} args={"args" in route ? route.args ?? [] : []} />}
             {route.page === "ratings" && <Ratings data={data.player_ratings} args={"args" in route ? route.args ?? [] : []} />}
             {route.page === "benefit" && <Benefit effect={data.format_effect} players={data.players.all} />}
             {route.page === "simulator" && <Simulator sims={data.simulation} />}
-            {route.page === "predictor" && <Predictor model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} />}
+            {route.page === "predictor" && <Predictor generated={data.generated} args={"args" in route ? route.args ?? [] : []} model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} />}
             {route.page === "record" && <TrackRecord data={data.track_record} />}
             {route.page === "matches" && <Matches matches={data.matches} upcoming={data.upcoming} />}
             {route.page === "methods" && <Methods data={data} />}
-            {route.page === "team" && <TeamPage data={data} team={route.name} />}
-            {route.page === "player" && <PlayerPage data={data} player={route.name} />}
+            {route.page === "team" && <TeamPage data={data} team={teamName(route.name)} />}
+            {route.page === "player" && <PlayerPage data={data} player={playerName(route.name)} />}
           </>
         )}
       </main>

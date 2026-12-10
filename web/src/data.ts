@@ -89,8 +89,22 @@ export const clubName = (fbref: string) => FBREF_TEAM[fbref] ?? fbref;
 const FULL_NAME: Record<string, string> = { "Man City": "Manchester City", "Man United": "Manchester United" };
 export const fullName = (team: string) => FULL_NAME[team] ?? team;
 
-export const teamHref = (team: string) => `#team/${encodeURIComponent(team)}`;
-export const playerHref = (player: string) => `#player/${encodeURIComponent(player)}`;
+/** A name as it reads in a link: spaces become hyphens, so "#compare/Pedri/Jude-Bellingham". */
+export const slug = (name: string) => encodeURIComponent(name.replace(/ /g, "-"));
+/** The name a link part stands for: an exact name (older "%20" links) or its hyphen form. No two names share one. */
+export function fromSlug(part: string | undefined, names: Iterable<string>): string | undefined {
+  if (!part) return undefined;
+  const want = part.toLowerCase();
+  let hit: string | undefined;
+  for (const n of names) {
+    if (n === part) return n;
+    if (!hit && n.replace(/ /g, "-").toLowerCase() === want) hit = n;
+  }
+  return hit;
+}
+
+export const teamHref = (team: string) => `#team/${slug(team)}`;
+export const playerHref = (player: string) => `#player/${slug(player)}`;
 
 /** "Quarter-finals" -> "quarter-finals", for use mid-sentence. */
 export const stagePhrase = (s: string) => (s === "Final" ? "final" : s.charAt(0).toLowerCase() + s.slice(1));

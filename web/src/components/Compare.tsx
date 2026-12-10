@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
-import { clubName, fmtDate, ordinal, playerHref } from "../data";
+import { clubName, fmtDate, fromSlug, ordinal, playerHref } from "../data";
 import { GROUP_ONE, GROUP_PLURAL, compareHref, fmtRange, fmtStat, groupsOf, population, verdict } from "./ratingUtil";
+import type { CardSpec } from "./card";
+import { Share } from "./Share";
 
 /** Pick one player by typing: the list offers every rated player; only an exact name is taken. */
 function Picker({ label, value, names, onPick }: { label: string; value: string; names: string[]; onPick: (n: string) => void }) {
@@ -63,18 +65,23 @@ function Freshness({ data, topN }: { data: PlayerRatings; topN: number }) {
   );
 }
 
-export function Compare({ data, args }: { data: PlayerRatings; args: string[] }) {
+export function Compare({ data, args, generated }: { data: PlayerRatings; args: string[]; generated: string }) {
   const byName = new Map(data.players.map((p) => [p.player, p]));
   const names = [...byName.keys()].sort((x, y) => x.localeCompare(y));
-  const pick = (n: string | undefined, fallback: string) => (n && byName.has(n) ? n : byName.has(fallback) ? fallback : names[0]);
+  const pick = (n: string | undefined, fallback: string) => fromSlug(n, names) ?? (byName.has(fallback) ? fallback : names[0]);
   const [a, setA] = useState(() => pick(args[0], "Vitinha"));
   const [b, setB] = useState(() => pick(args[1], "Declan Rice"));
   const A = byName.get(a)!, B = byName.get(b)!;
-  const [ga, setGa] = useState<PosGroup>(A.main), [gb, setGb] = useState<PosGroup>(B.main);
-  useEffect(() => setGa(A.main), [A]);
-  useEffect(() => setGb(B.main), [B]);
-  // Keep the pair in the address so it can be shared, without the jump to the top a hash change makes.
-  useEffect(() => { history.replaceState(null, "", compareHref(a, b)); }, [a, b]);
+  // A link may name a second role ("#compare/A/B/DF/MF"); otherwise each player starts in his main one.
+  const role = (p: RatedPlayer, g: string | undefined) => (groupsOf(p).includes(g as PosGroup) ? (g as PosGroup) : p.main);
+  const [ga, setGa] = useState<PosGroup>(() => role(A, args[2])), [gb, setGb] = useState<PosGroup>(() => role(B, args[3]));
+  const firstA = useRef(A), firstB = useRef(B);
+  useEffect(() => { if (A !== firstA.current) setGa(A.main); firstA.current = A; }, [A]);
+  useEffect(() => { if (B !== firstB.current) setGb(B.main); firstB.current = B; }, [B]);
+  // Keep the exact view in the address so it can be shared, without the jump to the top a hash change makes.
+  useEffect(() => {
+    history.replaceState(null, "", compareHref(a, b, ga === A.main && gb === B.main ? undefined : [ga, gb]));
+  }, [a, b, ga, gb, A, B]);
 
   const topN = data.big_games?.top_n ?? 8, minBig = data.big_games?.min_minutes ?? 270;
   const keys = [...new Set([...data.features[ga], ...data.features[gb]])];
@@ -89,10 +96,39 @@ export function Compare({ data, args }: { data: PlayerRatings; args: string[] })
       : `${a} v ${b} as ${GROUP_PLURAL[ga]}: too close to call (${scores})`)
     : `${a} and ${b}, per 90 minutes`;
 
+  // The card: the verdict as headline, the rating, then the stats where the two differ most
+  // (clear edges first), each with its own verdict.
+  const card = (): CardSpec => {
+    const plain = (t: string) => { const x = t.replace(/ \(.*\)$/, ""); return x.charAt(0).toLowerCase() + x.slice(1); };
+    const shared = keys.filter((k) => data.features[ga].includes(k) && data.features[gb].includes(k) && A.per90[k] != null && B.per90[k] != null);
+    const rated = ra != null && rb != null;
+    const picks = shared.map((k) => {
+      const v = verdict({ name: a, range: A.ci?.per90[k] }, { name: b, range: B.ci?.per90[k] }, data.stats[k].lower_is_better, "");
+      const gap = Math.abs((A.groups[ga]?.pct[k] ?? 50) - (B.groups[gb]?.pct[k] ?? 50));
+      return { k, v, gap };
+    }).sort((x, y) => Number(!!y.v.edge) - Number(!!x.v.edge) || y.gap - x.gap).slice(0, rated ? 3 : 4);
+    const pair = (x: string, y: string) => [{ text: x, tone: "a" as const }, { text: " v ", tone: "mute" as const }, { text: y, tone: "b" as const }];
+    return {
+      kicker: `Compare players${same ? ` · as ${GROUP_PLURAL[ga]}` : ""}`,
+      headline: title,
+      stats: [
+        ...(rated ? [{ value: pair(String(Math.round(ra!)), String(Math.round(rb!))), label: `Statistical rating, 0 to 100, ${same ? `among ${population(data, ga).length} ${GROUP_PLURAL[ga]}` : "each in his own position"}: ${plain(rv.text)}` }] : []),
+        ...picks.map(({ k, v }) => ({
+          value: pair(fmtStat(k, A.per90[k] ?? null), fmtStat(k, B.per90[k] ?? null)),
+          label: `${data.stats[k].label} ${k === "save_pct" ? "per shot on target" : "per 90"}: ${plain(v.text)}`,
+        })),
+      ],
+      sample: `${a} ${A.minutes.toLocaleString()} min in ${A.ci?.matches ?? "–"} matches, ${b} ${B.minutes.toLocaleString()} in ${B.ci?.matches ?? "–"}, ${[...new Set([...A.seasons, ...B.seasons])].sort()[0]} on`,
+      date: `data to ${fmtDate(generated)}`,
+      file: `${a} v ${b}`,
+    };
+  };
+
   return (
     <section>
       <p className="kicker">Compare players</p>
       <h1>{title}</h1>
+      <Share card={card} />
       <p className="lede">
         Per-90 figures from FBref across every new-format season, each set against players of the same position with
         {" "}{data.min_minutes}+ minutes. The bar is the percentile: 90 means better than 90% of that group. Each stat shows all

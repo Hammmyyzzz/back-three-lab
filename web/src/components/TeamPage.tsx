@@ -4,6 +4,8 @@ import { NAT, clubName, fmtDate, ordinal, pct, playerHref, plural, stagePhrase, 
 import { EloChart, Figure } from "./charts";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
+import type { CardSpec } from "./card";
+import { Share } from "./Share";
 
 const ROUND: Record<Stage, number> = {
   "In progress": 0, "League phase": 1, "Knockout play-offs": 2, "Round of 16": 3,
@@ -72,6 +74,27 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
   const country = NAT[club.country] ?? club.country;
   const atk = rankOf("gf_pg"), def = rankOf("ga_pg", true);
 
+  // The card: where the club stands as the headline, then Elo, record, goals a match (with the 90%
+  // ranges from team_ranges) and the 2026/27 top-eight chance or best finish.
+  const tr = data.team_ranges.teams[team];
+  const card = (): CardSpec => ({
+    kicker: `Scouting report · ${country}`,
+    headline: live && live.rank_now != null
+      ? `${team}: ${ordinal(live.rank_now)} in 2026/27, top eight in ${pct(live.p_top8)} of 10,000 simulations`
+      : `${team}: ${ordinal(eloRank)} of ${data.all_teams.length} clubs by Elo in the new format`,
+    stats: [
+      { value: String(club.elo_now), label: `Elo now, ${ordinal(eloRank)} of ${data.all_teams.length} clubs` },
+      { value: `${club.won}-${club.drawn}-${club.lost}`, label: `won, drawn, lost; ${club.ppg.toFixed(2)} points a match` },
+      { value: [{ text: club.gf_pg.toFixed(2), tone: "a" }, { text: "–", tone: "mute" }, { text: club.ga_pg.toFixed(2), tone: "b" }],
+        label: tr ? `goals for and against a match; 90% ranges ${tr.gf.range[0].toFixed(2)}–${tr.gf.range[1].toFixed(2)} and ${tr.ga.range[0].toFixed(2)}–${tr.ga.range[1].toFixed(2)}` : "goals for and against a match" },
+      live ? { value: [{ text: pct(live.p_top8), tone: "a" }], label: `chance of a 2026/27 top-eight finish, projected ${live.mean_pts} points` }
+        : { value: club.best, label: "best finish in the new format" },
+    ],
+    sample: `${plural(club.played, "match", "matches")} over ${plural(club.seasons, "season")}, ${data.teams.filter((t) => t.team === team).map((t) => t.season).sort()[0] ?? ""} on`,
+    date: `data to ${fmtDate(data.generated)}`,
+    file: team,
+  });
+
   return (
     <>
       <div className="report-head">
@@ -85,6 +108,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
           <span>Elo rating now, {ordinal(eloRank)} of the {data.all_teams.length} clubs that have played in the new format</span>
         </div>
       </div>
+      <Share card={card} />
 
       <div className="summary">
         <p>
