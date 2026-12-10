@@ -55,6 +55,7 @@ SM_COLUMNS = {
     "duels_won": "duels_won", "total_duels": "duels", "aerials_won": "aerials_won", "clearances": "clearances",
     "ball_recovery": "recoveries", "blocked_shots": "blocks", "big_chances_created": "big_chances_created",
     "big_chances_missed": "big_chances_missed", "touches": "touches", "dispossessed": "dispossessed",
+    "duels_lost": "duels_lost", "chances_created": "chances_created", "through_balls": "through_balls",
 }
 KEEPER_ONLY = {"saves", "goals_against", "pens_saved"}
 
@@ -223,7 +224,8 @@ TOTALS_COLUMNS = ["season", "team", "pid", "player", "name", "fbref_name", "posi
                   "tackles_won", "interceptions", "fouls", "fouled", "crosses", "offsides", "own_goals", "saves",
                   "clean_sheets", "save_pct", "goals_against", "shots_on_target_against", "pens_faced", "pens_saved",
                   "key_passes", "passes", "accurate_passes", "pass_pct", "final_third_passes", "dribbles", "duels_won",
-                  "aerials_won", "clearances", "recoveries"]
+                  "aerials_won", "clearances", "recoveries", "touches", "long_balls", "long_balls_won", "blocks",
+                  "dispossessed", "duels_lost", "accurate_crosses"]
 
 
 def write_totals() -> pd.DataFrame:

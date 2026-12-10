@@ -92,6 +92,7 @@ RATIO = {"save_pct": ("saves", "shots_on_target_against"), "pass_pct": ("accurat
 # scores built only from what we have, each named with the stats it uses (equal weights, the same
 # opponent-adjusted percentiles as the rating, shown as a percentile among the position).
 NO_OVERALL = {"MF": "no passing data in our sources"}
+CANDIDATES, SELECT = [], []
 SUBSCORES = {"MF": {"attack": ("Attacking output", ["np_goals", "shots"]),
                     "defence": ("Defensive work", ["tackles_won", "interceptions"])}}
 if SRC == "sportmonks":
@@ -102,14 +103,25 @@ if SRC == "sportmonks":
         "final_third_passes": ("Passes in the final third", 1, False), "dribbles": ("Successful dribbles", 1, False),
         "duels_won": ("Duels won", 1, False), "aerials_won": ("Aerial duels won", 1, False),
         "clearances": ("Clearances", 1, False), "recoveries": ("Ball recoveries", 1, False),
+        # Recorded in every match of all three seasons too (10 Dec 2026, coverage.csv), for all-round players.
+        "touches": ("Touches", 1, False), "long_balls_won": ("Accurate long balls", 1, False),
+        "blocks": ("Blocks", 1, False), "dispossessed": ("Dispossessed", -1, False),
+        "duels_lost": ("Duels lost", -1, False), "accurate_crosses": ("Accurate crosses", 1, False),
     })
     FEATURES = {
+        # Rated: the core of each role. CANDIDATES below are added only where they help out of sample.
         "FW": ["np_goals", "assists", "shots_on_target", "shots", "key_passes", "dribbles", "fouled"],
         "MF": ["np_goals", "assists", "key_passes", "passes", "pass_pct", "final_third_passes", "dribbles",
                "tackles_won", "interceptions", "recoveries"],
-        "DF": ["tackles_won", "interceptions", "clearances", "aerials_won", "passes", "pass_pct", "assists", "np_goals", "fouls"],
+        "DF": ["tackles_won", "interceptions", "clearances", "aerials_won", "passes", "pass_pct", "assists",
+               "np_goals", "fouls"],
         "GK": ["save_pct", "goals_against", "clean_sheets"],
     }
+    # Forward selection (section 3): each candidate is tried on top of the core, the one that most raises the mean
+    # out-of-sample AUC (trained or equal weights, whichever is higher) is kept, and so on until none raises it.
+    # Only for midfielders and defenders: forwards (5 picks) and keepers (2) are too few to judge an extra stat.
+    CANDIDATES = ["duels_won", "touches", "long_balls_won", "dispossessed", "blocks", "duels_lost", "accurate_crosses"]
+    SELECT = ["MF", "DF"]
     NO_OVERALL, SUBSCORES = {}, {}
 RATE = {k for k in RATIO if k in STATS}
 PARTS = list(dict.fromkeys(x for k in RATE for x in RATIO[k]))
@@ -204,8 +216,7 @@ def fit(X: pd.DataFrame, y: pd.Series) -> np.ndarray:
     return model.coef_[0]
 
 
-weights = {}
-for g in GROUPS:
+def cv(g: str):
     X = season_pcts(train, rates, g)
     ok = X.notna().all(axis=1)
     X, rows = X[ok], train.loc[X.index[ok]]
@@ -218,6 +229,35 @@ for g in GROUPS:
         folds.append({"test_season": test_season, "test_picks": int(y[te].sum()), "test_players": int(te.sum()),
                       "auc_trained": round(float(roc_auc_score(y[te], X[te] @ w)), 3),
                       "auc_equal": round(float(roc_auc_score(y[te], X[te] @ equal)), 3)})
+    best = max(np.mean([f["auc_trained"] for f in folds]), np.mean([f["auc_equal"] for f in folds]))
+    return X, rows, y, equal, folds, float(best)
+
+
+selection = {}
+for g in SELECT:
+    core = list(FEATURES[g])
+    best = cv(g)[-1]
+    steps = [{"added": None, "auc": round(best, 3)}]
+    while True:
+        tried = []
+        for c in CANDIDATES:
+            if c in FEATURES[g]:
+                continue
+            FEATURES[g] = core + [x for x in FEATURES[g] if x not in core] + [c]
+            tried.append((cv(g)[-1], c))
+            FEATURES[g] = FEATURES[g][:-1]
+        if not tried or max(tried)[0] <= best + 1e-9:
+            break
+        best, c = max(tried)
+        FEATURES[g] = FEATURES[g] + [c]
+        steps.append({"added": c, "auc": round(best, 3)})
+    selection[g] = {"core": core, "candidates": CANDIDATES, "kept": FEATURES[g][len(core):], "steps": steps}
+    print(f"{g}: kept {selection[g]['kept'] or 'none'} of {len(CANDIDATES)} candidates, mean fold AUC "
+          + " -> ".join(str(st["auc"]) for st in steps))
+
+weights = {}
+for g in GROUPS:
+    X, rows, y, equal, folds, _ = cv(g)
     w_all = fit(X, y)
     trained_better = np.mean([f["auc_trained"] for f in folds]) > np.mean([f["auc_equal"] for f in folds])
     use = w_all if trained_better else equal
@@ -489,10 +529,57 @@ def ci_for(name: str, r) -> tuple:
     return ci, big_ci
 
 
+# ---------- 7. shown on Compare, not rated: stats Sportmonks does not record in every match of all three seasons ----------
+# "recorded": only seasons where at least 85% of matches have the stat (big chances: 2025/26 on; 2024/25 has them in
+# 114 of 189), and in those only the matches that have it. "events": listed only where it happened (a through ball),
+# so a match without one counts as none, in every season. Per 90 over those minutes, a percentile among the same
+# position's rated players with EXTRA_MIN+ such minutes, and a 90% range from resampling his matches (own seed,
+# so the rating ranges above are unchanged).
+EXTRA = {"big_chances_created": ("Big chances created", "recorded"), "chances_created": ("Chances created", "recorded"),
+         "through_balls": ("Through balls", "events")} if SRC == "sportmonks" else {}
+EXTRA_MIN, EXTRA_SHARE = 450, 0.85
+extra_info, extra_of = {}, {}
+if EXTRA and big_rows is not None:
+    played = pm[pm.minutes > 0]
+    xrng = np.random.default_rng(BOOT_SEED + 1)
+    for k, (lab, mode) in EXTRA.items():
+        has = played.groupby(["season", "game_id"])[k].apply(lambda v: v.notna().any())
+        share = has.groupby(level=0).mean()
+        if mode == "recorded":
+            seasons = sorted(s for s, v in share.items() if v >= EXTRA_SHARE)
+            rows = played[played.season.isin(seasons) & played[k].notna()]
+        else:
+            seasons = sorted(played.season.unique())
+            rows = played.assign(**{k: played[k].fillna(0)})
+        extra_info[k] = {"label": lab, "seasons": seasons, "min_minutes": EXTRA_MIN, "mode": mode,
+                         "matches": {s: [int(has.loc[s].sum()), int(len(has.loc[s]))] for s in sorted(share.index)}}
+        rows = rows[rows.pid.isin(tot.index)]
+        agg = rows.groupby("pid").agg(total=(k, "sum"), minutes=("minutes", "sum"), matches=("game_id", "nunique"))
+        p90 = agg.total / agg.minutes * 90
+        for g in GROUPS:
+            peers = [p for p in pop[g] if p in agg.index and agg.at[p, "minutes"] >= EXTRA_MIN]
+            ref = np.sort(p90.loc[peers].to_numpy())
+            for p in sorted(tot.index, key=lambda i: (label[i], i)):
+                if g not in (tot.at[p, "main"], tot.at[p, "alt"]):
+                    continue
+                e = extra_of.setdefault(p, {}).setdefault(k, {"per90": None, "minutes": 0, "matches": 0, "ci": None, "pct": {}})
+                if p not in agg.index:
+                    continue
+                e.update(per90=round(float(p90[p]), 3), minutes=int(agg.at[p, "minutes"]), matches=int(agg.at[p, "matches"]))
+                if e["ci"] is None:
+                    rp = rows[rows.pid == p]
+                    W = xrng.multinomial(len(rp), np.full(len(rp), 1 / len(rp)), size=BOOT_N).astype(float)
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        e["ci"] = rng_range((W @ rp[k].to_numpy(float)) / (W @ rp.minutes.to_numpy(float)) * 90)
+                ok = e["minutes"] >= EXTRA_MIN and len(ref)
+                e["pct"][g] = round(float(pct_sorted(np.array([p90[p]]), ref, 1)[0]), 1) if ok else None
+
 for name, r in tot.loc[sorted(tot.index, key=lambda i: (label[i], i))].iterrows():   # name: the pid
     groups = {}
     for g in dict.fromkeys([r.main] + ([r.alt] if r.alt in GROUPS and r.alt != r.main else [])):
-        pr = {k: pct_against(pd.Series([raw.at[name, k]]), raw.loc[pop[g], k], STATS[k][1])[0] for k in FEATURES[g]}
+        # Percentiles for every stat (Compare shows the ones outside the rating too); the rating uses FEATURES[g].
+        pr = {k: pct_against(pd.Series([raw.at[name, k]]), raw.loc[pop[g], k], STATS[k][1])[0]
+              for k in FEATURES[g] + [x for x in STATS if x not in FEATURES[g]]}
         pa = {k: pct_against(pd.Series([rated.at[name, k]]), rated.loc[pop[g], k], STATS[k][1])[0] for k in FEATURES[g]}
         rating = None
         if g not in NO_OVERALL and all(not math.isnan(v) for v in pa.values()):
@@ -513,6 +600,7 @@ for name, r in tot.loc[sorted(tot.index, key=lambda i: (label[i], i))].iterrows(
         "groups": groups,
         "ci": ci,
         "big": big,
+        "extra": extra_of.get(name) if EXTRA else None,
     })
 
 result = {
@@ -537,6 +625,8 @@ result = {
         "coverage": {s: {"reports": int(pm[pm.season == s].game_id.nunique()), "played": int((m.season == s).sum())}
                      for s in sorted(m.season.unique())},
     },
+    "extra_stats": extra_info if EXTRA else {},
+    "selection": selection,
     "players": players,
 }
 # Stats the source has but the rating leaves out because they are not recorded in every season: in how many

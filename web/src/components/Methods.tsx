@@ -1,4 +1,4 @@
-import type { AppData, PredictorReport, TestScores } from "../types";
+import type { AppData, FeatureSelection, PosGroup, PredictorReport, TestScores } from "../types";
 import { fmtDate, pct, safeUrl } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
@@ -171,6 +171,8 @@ export function Methods({ data }: { data: AppData }) {
           <p>
             <b>Left out.</b> {Object.values(PR.not_rated ?? {}).map((x) => `${x.label} (recorded in ${Object.entries(x.recorded).map(([s, r]) => `${r![0]} of ${r![1]} matches in ${s}`).join(", ")})`).join("; ")}:
             {" "}not in the rating, which needs every stat in all three seasons. Sportmonks has no expected goals (xG) on this plan.
+            {PR.extra_stats && Object.keys(PR.extra_stats).length > 0 && <>{" "}Compare shows {Object.values(PR.extra_stats).map((e) => `${e.label.toLowerCase()} (${e.mode === "recorded" ? `${e.seasons.join(" and ")}, the seasons with it in 85%+ of matches, counting only matches that have it` : "every season; Sportmonks lists one only when it happens, so a match without any counts as none"})`).join(", ")} on
+              their own, with a percentile among the position's rated players with {Object.values(PR.extra_stats)[0].min_minutes}+ minutes in those seasons and a 90% range from resampling those matches.</>}
           </p>
         </>}
         {PR.no_overall?.MF && <p>
@@ -212,6 +214,16 @@ export function Methods({ data }: { data: AppData }) {
           (both ways round), against the same ranking with every stat weighted equally. The score is the area under the ROC curve:
           0.5 is guessing, 1.0 puts every pick above every other player. The trained weights are used only where they did better.
         </p>
+        {PR.selection && Object.keys(PR.selection).length > 0 && <p>
+          <b>Which stats.</b> Each position starts from the core of its role. For {(Object.keys(PR.selection) as PosGroup[]).map((g) => GROUP_PLURAL[g]).join(" and ")},
+          {" "}{Object.values(PR.selection)[0]!.candidates.map((k) => PR.stats[k].label.toLowerCase()).join(", ")} were each tried on top: the one
+          that most raised the test score in the table below (the mean over both tested seasons, trained or equal weights, whichever is higher) was
+          kept, then the next, until none raised it. {(Object.entries(PR.selection) as [PosGroup, FeatureSelection][]).map(([g, x]) =>
+            `${cap(GROUP_PLURAL[g])} kept ${x.kept.length ? x.kept.map((k) => PR.stats[k].label.toLowerCase()).join(", ") : "none"} (${x.steps.map((st) => st.auc.toFixed(3)).join(" to ")})`).join("; ")}.
+          {" "}{cap(GROUPS.filter((g) => !(g in PR.selection!)).map((g) => `${GROUP_PLURAL[g]} (${PR.weights[g].picks} picks)`).join(" and "))} keep
+          their core: too few picks to judge an extra stat. Every stat not kept is still on Compare, under &ldquo;Not in the
+          rating&rdquo;. The same two seasons choose the stats and score them, so the scores in the table are a little flattering.
+        </p>}
       </div>
       <Scroll>
         <table>
