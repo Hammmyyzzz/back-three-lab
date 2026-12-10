@@ -112,6 +112,21 @@ export interface RatedPlayer {
   // pct only for groups where he has big_games.min_minutes+ such minutes.
   big: BigGames | null;
   ci: PlayerCI | null;                                // 90% ranges; null without match reports
+  // Stats recorded in fewer matches (extra_stats), from those seasons only; a key is missing under min_minutes.
+  extra?: Record<string, ExtraStat> | null;
+}
+export interface ExtraStat {
+  per90: number | null; minutes: number; matches: number; ci: Range;
+  pct: Partial<Record<PosGroup, number | null>>;     // among the position's rated players with min_minutes+
+}
+export interface ExtraStatInfo {
+  label: string; seasons: Season[]; min_minutes: number;
+  mode: "recorded" | "events";   // recorded: seasons with it in 85%+ of matches; events: listed only when made
+  matches: Partial<Record<Season, [number, number]>>;   // [matches with it, matches]
+}
+export interface FeatureSelection {
+  core: string[]; candidates: string[]; kept: string[];
+  steps: { added: string | null; auc: number }[];       // mean out-of-sample AUC after each stat kept
 }
 /** A 90% range [low, high] from the match bootstrap; null where there is no figure to resample. */
 export type Range = [number, number] | null;
@@ -159,6 +174,9 @@ export interface PlayerRatings {
   bootstrap: Bootstrap | null;
   /** Stats the source has but the rating leaves out, with [matches recorded, matches] per season. */
   not_rated: Record<string, { label: string; recorded: Partial<Record<Season, [number, number]>> }>;
+  extra_stats?: Record<string, ExtraStatInfo>;
+  /** Which candidate stats each position's rating kept (forward selection on out-of-sample AUC). */
+  selection?: Partial<Record<PosGroup, FeatureSelection>>;
   players: RatedPlayer[];
 }
 

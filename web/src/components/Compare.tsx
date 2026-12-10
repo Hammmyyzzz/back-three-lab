@@ -154,6 +154,91 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
     };
   };
 
+  const statRow = (k: string, rated: boolean) => {
+      const s = data.stats[k];
+      const line = (tag: string, v: number | null | undefined, pc: number | null | undefined, inGroup: boolean,
+        ci: Range | undefined, ci90: Range | undefined, tone: "a" | "b", why?: string) => (
+        <div className="cmp-line" title={ci90 ? `90% range ${fmtRange(k, ci90)} ${statUnit(k)}` : undefined}>
+          <span className="k">{tag}</span>
+          <span className="v">{fmtStat(k, v ?? null)}</span>
+          <span className="track">
+            {inGroup && pc != null && <i style={{ width: `${pc}%` }} />}
+            {inGroup && pc != null && ci && <s className="ci" style={{ [tone === "a" ? "right" : "left"]: `${ci[0]}%`, width: `${Math.max(ci[1] - ci[0], 0.6)}%` }} />}
+          </span>
+          <span className="p">{!inGroup ? "not in this role" : pc == null ? (why ?? "–") : ordinal(Math.round(pc))}</span>
+        </div>
+      );
+      const cell = (p: RatedPlayer, g: PosGroup, tone: "a" | "b") => {
+        const inGroup = rated ? data.features[g].includes(k) : p.groups[g]?.pct[k] !== undefined;
+        const big = p.big;
+        const short = big != null && big.minutes < minBig;
+        return (
+          <div className={`cmp-side ${tone}`} role="cell">
+            {line("All", p.per90[k], p.groups[g]?.pct[k], inGroup, p.ci?.pct[g]?.[k], p.ci?.per90[k], tone)}
+            {line(`Top ${topN}`, big?.per90[k], big?.pct[g]?.[k], inGroup, big?.ci?.pct[g]?.[k], big?.ci?.per90[k], tone,
+              big?.minutes === 0 ? `no top-${topN} matches` : short ? `under ${minBig} min` : rated ? undefined : "per 90 only")}
+          </div>
+        );
+      };
+      const vAll = verdict({ name: a, range: A.ci?.per90[k] }, { name: b, range: B.ci?.per90[k] }, s.lower_is_better, mins(A.minutes, B.minutes));
+      const vBig = A.big?.minutes === 0 || B.big?.minutes === 0
+        ? { text: `No top-${topN} matches for ${[A, B].filter((p) => p.big?.minutes === 0).map((p) => p.player).join(" or ")}`, edge: null }
+        : verdict({ name: a, range: A.big?.ci?.per90[k] }, { name: b, range: B.big?.ci?.per90[k] }, s.lower_is_better,
+            mins(A.big?.minutes ?? 0, B.big?.minutes ?? 0));
+      return (
+        <div className="cmp-row" role="row" key={k}>
+          {cell(A, ga, "a")}
+          <div className="cmp-label" role="rowheader">{s.label}<small>{statUnit(k)}{s.lower_is_better ? ", lower is better" : ""}</small></div>
+          {cell(B, gb, "b")}
+          <p className="cmp-verdict" role="cell">
+            <span>All: <b className={vAll.edge ?? ""}>{vAll.text}</b></span>
+            <span>Top {topN}: <b className={vBig.edge ?? ""}>{vBig.text}</b></span>
+          </p>
+        </div>
+      );
+  };
+  // Stats shown but not rated: everything the source has outside both players' rated features. Keeper
+  // stats only for keepers, and for keepers only the passing and handling outfield stats.
+  const anyGK = ga === "GK" || gb === "GK";
+  const GK_EXTRA = ["passes", "pass_pct", "long_balls_won", "touches", "clearances", "aerials_won"];
+  const other = Object.keys(data.stats).filter((k) => !keys.includes(k)
+    && (anyGK ? GK_EXTRA.includes(k) : !data.features.GK.includes(k)) && (A.per90[k] != null || B.per90[k] != null));
+  const extraKeys = anyGK ? [] : Object.keys(data.extra_stats ?? {});
+  const extraNote = (k: string) => {
+    const e = data.extra_stats![k];
+    const left = (Object.keys(e.matches) as Season[]).filter((s) => !e.seasons.includes(s));
+    return e.mode === "recorded"
+      ? `${e.label}: ${e.seasons.join(" and ")} only${left.length ? ` (${left.map((s) => `${s} has it in ${e.matches[s]![0]} of ${e.matches[s]![1]} matches`).join(", ")})` : ""}.`
+      : `${e.label}: Sportmonks lists one only when a player makes one, so a match without any counts as none.`;
+  };
+  const extraRow = (k: string) => {
+    const e = data.extra_stats![k];
+    const cell = (p: RatedPlayer, g: PosGroup, tone: "a" | "b") => {
+      const x = p.extra?.[k], pc = x?.pct[g];
+      return (
+        <div className={`cmp-side ${tone}`} role="cell">
+          <div className="cmp-line" title={x?.ci ? `90% range ${x.ci[0].toFixed(2)}–${x.ci[1].toFixed(2)} per 90` : undefined}>
+            <span className="k">{x ? `${x.minutes.toLocaleString()}′` : ""}</span>
+            <span className="v">{fmtStat(k, x?.per90 ?? null)}</span>
+            <span className="track">{pc != null && <i style={{ width: `${pc}%` }} />}</span>
+            <span className="p">{x == null ? `under ${e.min_minutes} min` : pc == null ? "–" : ordinal(Math.round(pc))}</span>
+          </div>
+        </div>
+      );
+    };
+    const xa = A.extra?.[k], xb = B.extra?.[k];
+    const v = verdict({ name: a, range: xa?.ci ?? undefined }, { name: b, range: xb?.ci ?? undefined }, false,
+      `${xa?.matches ?? "–"} v ${xb?.matches ?? "–"} matches, ${e.seasons.length > 1 ? `${e.seasons[0]} to ${e.seasons.at(-1)}` : e.seasons[0]}`);
+    return (
+      <div className="cmp-row" role="row" key={k}>
+        {cell(A, ga, "a")}
+        <div className="cmp-label" role="rowheader">{e.label}<small>per 90, {e.seasons[0]} on</small></div>
+        {cell(B, gb, "b")}
+        <p className="cmp-verdict" role="cell"><span><b className={v.edge ?? ""}>{v.text}</b></span></p>
+      </div>
+    );
+  };
+
   return (
     <section>
       <p className="kicker">{kicker}</p>
@@ -179,50 +264,31 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       <Freshness data={data} topN={topN} />
 
       <div className="cmp-rows" role="table" aria-label={`${a} and ${b}, per 90 minutes and percentile`}>
-        {keys.map((k) => {
-          const s = data.stats[k];
-          const line = (tag: string, v: number | null | undefined, pc: number | null | undefined, inGroup: boolean,
-            ci: Range | undefined, ci90: Range | undefined, tone: "a" | "b", why?: string) => (
-            <div className="cmp-line" title={ci90 ? `90% range ${fmtRange(k, ci90)} ${statUnit(k)}` : undefined}>
-              <span className="k">{tag}</span>
-              <span className="v">{fmtStat(k, v ?? null)}</span>
-              <span className="track">
-                {inGroup && pc != null && <i style={{ width: `${pc}%` }} />}
-                {inGroup && pc != null && ci && <s className="ci" style={{ [tone === "a" ? "right" : "left"]: `${ci[0]}%`, width: `${Math.max(ci[1] - ci[0], 0.6)}%` }} />}
-              </span>
-              <span className="p">{!inGroup ? "not in this role" : pc == null ? (why ?? "–") : ordinal(Math.round(pc))}</span>
-            </div>
-          );
-          const cell = (p: RatedPlayer, g: PosGroup, tone: "a" | "b") => {
-            const inGroup = data.features[g].includes(k);
-            const big = p.big;
-            const short = big != null && big.minutes < minBig;
-            return (
-              <div className={`cmp-side ${tone}`} role="cell">
-                {line("All", p.per90[k], p.groups[g]?.pct[k], inGroup, p.ci?.pct[g]?.[k], p.ci?.per90[k], tone)}
-                {line(`Top ${topN}`, big?.per90[k], big?.pct[g]?.[k], inGroup, big?.ci?.pct[g]?.[k], big?.ci?.per90[k], tone,
-                  big?.minutes === 0 ? `no top-${topN} matches` : short ? `under ${minBig} min` : undefined)}
-              </div>
-            );
-          };
-          const vAll = verdict({ name: a, range: A.ci?.per90[k] }, { name: b, range: B.ci?.per90[k] }, s.lower_is_better, mins(A.minutes, B.minutes));
-          const vBig = A.big?.minutes === 0 || B.big?.minutes === 0
-            ? { text: `No top-${topN} matches for ${[A, B].filter((p) => p.big?.minutes === 0).map((p) => p.player).join(" or ")}`, edge: null }
-            : verdict({ name: a, range: A.big?.ci?.per90[k] }, { name: b, range: B.big?.ci?.per90[k] }, s.lower_is_better,
-                mins(A.big?.minutes ?? 0, B.big?.minutes ?? 0));
-          return (
-            <div className="cmp-row" role="row" key={k}>
-              {cell(A, ga, "a")}
-              <div className="cmp-label" role="rowheader">{s.label}<small>{statUnit(k)}{s.lower_is_better ? ", lower is better" : ""}</small></div>
-              {cell(B, gb, "b")}
-              <p className="cmp-verdict" role="cell">
-                <span>All: <b className={vAll.edge ?? ""}>{vAll.text}</b></span>
-                <span>Top {topN}: <b className={vBig.edge ?? ""}>{vBig.text}</b></span>
-              </p>
-            </div>
-          );
-        })}
+        {keys.map((k) => statRow(k, true))}
       </div>
+
+      {other.length > 0 && <>
+        <h2 className="cmp-section">Not in the rating</h2>
+        <p className="note">
+          Recorded in every match but not in this position's rating: either not the core of the role, or adding them did not
+          {" "}make the rating better at picking the Team of the Season (see <a href="#methods">Methods</a>). Percentiles are against
+          {" "}the same position as above; top-{topN} lines give the per 90 only.
+        </p>
+        <div className="cmp-rows" role="table" aria-label={`${a} and ${b}, stats not in the rating`}>
+          {other.map((k) => statRow(k, false))}
+        </div>
+      </>}
+
+      {extraKeys.length > 0 && <>
+        <h2 className="cmp-section">Chance creation, recorded in fewer matches</h2>
+        <p className="note">
+          {extraKeys.map((k) => extraNote(k)).join(" ")} Percentiles are against the same position with
+          {" "}{data.extra_stats![extraKeys[0]].min_minutes}+ minutes in those seasons; there are no top-{topN} lines.
+        </p>
+        <div className="cmp-rows" role="table" aria-label={`${a} and ${b}, chance creation`}>
+          {extraKeys.map((k) => extraRow(k))}
+        </div>
+      </>}
 
       <p className="note">
         Percentiles: share of {same ? GROUP_PLURAL[ga] : `${GROUP_PLURAL[ga]} (left) and ${GROUP_PLURAL[gb]} (right)`} with

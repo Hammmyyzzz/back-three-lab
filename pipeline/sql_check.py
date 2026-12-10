@@ -91,7 +91,11 @@ def position_ratings(con, app):
                     "main": r["main"], "alt": order[1] if len(order) > 1 else None,
                     "opp_elo": round(r["opp_elo"]), "per90": {k: per90[(p, k)] for k in stats}, "groups": groups})
     keys = ["id", "player", "clubs", "seasons", "minutes", "main", "alt", "opp_elo", "per90", "groups"]
-    return got, [{k: p[k] for k in keys} for p in pr["players"]]
+    # pandas gives a percentile for every stat; SQL for the rated ones (the rating's inputs): compare those.
+    want = [{k: p[k] for k in keys} for p in pr["players"]]
+    for p in want:
+        p["groups"] = {g: {**v, "pct": {k: v["pct"][k] for k in feats[g]}} for g, v in p["groups"].items()}
+    return got, want
 
 
 def rating_opponent(con, app):

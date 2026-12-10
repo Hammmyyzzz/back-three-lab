@@ -36,7 +36,11 @@ is parsed only as a baseline for the "Who benefits" comparison.
   `web/preview/sportmonks_PREVIEW.json` (gitignored; the dev server shows it with a preview banner, never the build) and
   leaves app_data.json alone. On FBref there is no overall midfielder rating (`NO_OVERALL`: no passing data); they get
   separate labelled scores (`SUBSCORES`). On Sportmonks every position has an overall rating, midfielders with passing and
-  key passes. Big chances are left out (`not_rated`): Sportmonks has them in only 114 of 189 2024/25 matches.
+  key passes. Extra stats (`CANDIDATES`: duels won, long balls, crosses, ...) join a position's rating only by forward
+  selection on the out-of-sample TOTS AUC (`selection`; midfielders and defenders only, too few FW/GK picks); every stat
+  not rated still has percentiles and shows on Compare under "Not in the rating". Big chances and chances created are
+  recorded in too few 2024/25 matches to rate (`not_rated`); they and through balls are `extra_stats` (`EXTRA`), shown
+  on Compare from the seasons that have them
   Headlines come from the clearest verdicts (`clearestHeadline`)
 - `pipeline/log_predictions.py` appends forecasts (model and Elo-only baseline) for fixtures not yet logged to
   `data/predictions_log.csv`: append-only, one row per fixture when first seen, only if dated after today. Run only by
