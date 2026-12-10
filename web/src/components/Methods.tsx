@@ -164,6 +164,31 @@ export function Methods({ data }: { data: AppData }) {
           end-of-season rating, to show who finished above or below where their strength suggested.
         </p>
 
+        <h3 id="bracket">Bracket</h3>
+        <p>
+          The <a href="#bracket">Bracket</a> carries the same {live?.sims.toLocaleString() ?? "10,000"} runs on through the
+          knockouts, so a club's top-eight chance there is the Simulator's. The rules come from UEFA's competition
+          regulations (2026/27, Articles 18-22): positions 1-8 go to the round of 16 and 9-24 to the play-offs, where 9/10
+          meet 23/24, 11/12 meet 21/22, 13/14 meet 19/20 and 15/16 meet 17/18; the play-off winners then meet 7/8, 5/6, 3/4
+          and 1/2 in turn. The draws only decide which club of each pair goes which way, and the two clubs of every top-eight
+          pair land in opposite halves; after that the path to the final is fixed. The better-placed club (or the club that
+          knocked it out, which takes over its place) is at home in the second leg. Each run makes its own draw until the
+          real one is known; from then on only the draws that give the real pairings are kept, and played legs count as played.
+          These rules reproduce every pairing and every second-leg venue of the real 2024/25 and 2025/26 knockouts
+          (in 2024/25 the quarter- and semi-final venues were drawn instead; the rule changed for 2025/26).
+        </p>
+        <p>
+          Each leg's goals come from the tested goals model with home advantage for the club at home. Level on aggregate,
+          extra time is played at a third of the 90-minute scoring rate, then penalties are a coin flip: our data hold only
+          three shoot-outs, far too few to model. The final is one match at a neutral ground, except that the club whose
+          stadium hosts it plays at home: in 2027 the {data.bracket.final_venue.stadium}, so {data.bracket.final_venue.home_club ?? "no club"} and
+          no one else. The "most likely bracket" replays the knockouts from the single most likely final table (the
+          assignment of clubs to places that is most probable overall), so its figures assume that table. In "Make your own"
+          each pick shows the model's exact chance for that tie, and the chance of the whole bracket is those chances
+          multiplied together, for the table and draw shown. League positions use UEFA's full tiebreak order. Ratings stay
+          fixed through each run, and injuries are not included.
+        </p>
+
         {PR.roles ? <RoleRatingText data={data} /> : <>
         <h3 id="rating">Statistical player rating</h3>
         <p>
@@ -327,7 +352,7 @@ export function Methods({ data }: { data: AppData }) {
 
         <h3 id="limits">Limitations</h3>
         <ul>
-          <li><b>League phase only, so far.</b> The live simulation stops at the end of the league phase; the play-offs and knockout rounds are not simulated yet.</li>
+          <li><b>Knockout odds rest on assumptions.</b> Penalties are a coin flip and extra time runs at a third of the normal scoring rate, both untested for want of data, and every draw outcome is taken as equally likely. Before the league phase ends, the bracket's odds also carry all the uncertainty of the final table.</li>
           <li><b>A small test.</b> {R.holdout_matches} held-out matches is enough to rank models, not to settle small differences: the accuracy gap between this model and the Elo-only one is {Math.abs(right(H.chosen) - right(H.elo_only))} match{Math.abs(right(H.chosen) - right(H.elo_only)) === 1 ? "" : "es"}.</li>
           <li><b>No xG model.</b> Predictions are built from goals scored, not from chance quality; the player data has no expected-goals column.</li>
           <li><b>Injuries are a manual adjustment.</b> Absences come from a hand-kept file and are shown separately in the Predictor. They are not part of the tested model, because there is no injury history to test them on.</li>

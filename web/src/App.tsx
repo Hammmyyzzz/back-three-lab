@@ -5,6 +5,7 @@ import { Home } from "./components/Home";
 import { TeamTable } from "./components/TeamTable";
 import { Predictor } from "./components/Predictor";
 import { Simulator } from "./components/Simulator";
+import { Bracket } from "./components/Bracket";
 import { Players } from "./components/Players";
 import { Benefit } from "./components/Benefit";
 import { Matches } from "./components/Matches";
@@ -17,7 +18,7 @@ import { TrackRecord } from "./components/TrackRecord";
 
 const TABS = [
   ["teams", "Teams"], ["players", "Players"], ["compare", "Compare"], ["ratings", "By position"],
-  ["benefit", "Who benefits"], ["simulator", "Simulator"],
+  ["benefit", "Who benefits"], ["simulator", "Simulator"], ["bracket", "Bracket"],
   ["predictor", "Predictor"], ["record", "Track record"], ["matches", "Matches"], ["methods", "Methods"],
 ] as const;
 type View = (typeof TABS)[number][0];
@@ -120,6 +121,7 @@ export default function App() {
             {route.page === "ratings" && <Ratings data={data.player_ratings} args={"args" in route ? route.args ?? [] : []} />}
             {route.page === "benefit" && <Benefit effect={data.format_effect} players={data.players.all} />}
             {route.page === "simulator" && <Simulator sims={data.simulation} />}
+            {route.page === "bracket" && <Bracket b={data.bracket} args={"args" in route ? route.args ?? [] : []} />}
             {route.page === "predictor" && <Predictor generated={data.generated} args={"args" in route ? route.args ?? [] : []} model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} />}
             {route.page === "record" && <TrackRecord data={data.track_record} />}
             {route.page === "matches" && <Matches matches={data.matches} upcoming={data.upcoming} />}

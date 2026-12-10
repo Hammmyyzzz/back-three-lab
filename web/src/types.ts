@@ -358,7 +358,7 @@ export interface Bracket {
   final_venue: { stadium: string; home_club: string | null };
   et_share: number; penalties: number;
   teams: BracketTeam[];
-  /** Slot occupants. Keys: po{h}{k}s / po{h}{k}u (play-off seeded / unseeded club), po{h}{k}w (its winner),
+  /** Slot occupants in the most likely bracket (the most likely final table, or the real one; draws left to chance). Keys: po{h}{k}s / po{h}{k}u (play-off seeded / unseeded club), po{h}{k}w (its winner),
    *  r16{h}{k}t (top-8 club), r16{h}{k}w, qf{h}{j}w, sf{h}w, champion. h: 0 = the half holding league position 1;
    *  k: path 1-4 (1/2, 3/4, 5/6, 7/8 with their play-off ties); j: 0 = paths 1 v 4, 1 = paths 2 v 3. */
   slots: Record<string, SlotCandidate[]>;

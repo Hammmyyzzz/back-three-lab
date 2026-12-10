@@ -107,7 +107,10 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `update_local.ps1` the post-matchday refresh in one command: pull, fetch new Sportmonks matches and extract,
   update_live.py (results + pipeline + copies), build, commit, push. It commits nothing from Sportmonks (consent pending)
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)
-- `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`
+- `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`. The Bracket page (`components/Bracket.tsx`)
+  uses `web/src/bracket.ts` (slots, draw decoding and share codes, mirroring bracket.py); `npm run check:bracket`
+  (`web/scripts/check-bracket.mts`, run in the deploy) checks it against app_data.json. Picks are saved in localStorage
+  (`btl-bracket-2026-27`, inside try/catch) and in the link (`#bracket/mine/<code>`)
 - `.github/workflows/deploy.yml` builds data + site and publishes to GitHub Pages
 - `.github/workflows/update-results.yml` runs `update_live.py` Wed + Thu 06:00 UTC, Sep-Jun, and Sundays in May-Jun (secret `FOOTBALL_DATA_KEY`),
   commits changed data and starts the deploy
@@ -142,5 +145,5 @@ is parsed only as a baseline for the "Who benefits" comparison.
 
 ## Next up (see web/README.md)
 Port the all-clubs rating race and the leagues view from `app/index.html` to React (everything else,
-plus Home, club/player reports and Methods, is done; routes use the URL hash); then knockout simulation.
+plus Home, club/player reports, Bracket and Methods, is done; routes use the URL hash).
 Design rules for the web app are at the top of `web/src/styles.css` and in `web/README.md`.
