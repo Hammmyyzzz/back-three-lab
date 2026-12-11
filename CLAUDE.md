@@ -39,7 +39,12 @@ is parsed only as a baseline for the "Who benefits" comparison.
   shoot-outs never count. simulate.py adds `pre` and `upset` to each match; `tests/test_upsets.py`
 - `pipeline/simulate.py` → adds simulations, 2026/27 live odds, fixture forecasts and the predictor to `app_data.json`
 - `pipeline/availability.py` → adds `availability` (absences from `data/availability_2026-27.csv`, filled by hand,
-  format in `data/availability_README.md`) to `app_data.json`. An adjustment shown in the Predictor, not part of the tested model
+  format in `data/availability_README.md`) to `app_data.json`. An adjustment shown in the Predictor, not part of the tested model.
+  A row with `out_until` covers every match from its matchday to that day, knockouts included (dated by
+  `bracket_rules.KO_CALENDAR`, the last day of each leg's window). simulate.py imports `load_entries`/`factors` and runs the
+  live league phase and knockouts a second time with the factors → `with_absences` (shown beside the tested figures on the
+  Simulator and Bracket). That run uses its own generator and `bracket.coupled` goal counts, so the tested numbers never
+  change and the gap is the absences only. `tests/test_absences.py`
 - `pipeline/player_source.py` the player-stats source in one place: `season_totals(src)` and `match_rows(src)` give
   FBref's columns from either FBref (committed `players_advanced.csv`, `players_matches.csv`) or Sportmonks
   (`data/sportmonks/player_matches.csv`, local). **Sportmonks consent is still pending: `SPORTMONKS_PUBLISHED = False`.**

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Bracket as BracketData, BracketTeam, KnockoutLeg, KnockoutRound, SlotCandidate } from "../types";
+import type { Bracket as BracketData, BracketTeam, KnockoutLeg, KnockoutRound, SlotCandidate, WithAbsences } from "../types";
 import { fmtDate, num, pct, teamHref } from "../data";
 import {
   DRAW_COUNT, QF_PATHS, ROUND_LABEL, TREE_ORDER, buildTies, decodeBracket, decodeDraw, encodeBracket, oneIn,
@@ -8,6 +8,7 @@ import {
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { downloadBracketCard } from "./card";
+import { Absences, absenceClubs, type AbsenceRow } from "./Absences";
 
 const VIEWS = [["odds", "Odds by round"], ["likely", "Most likely bracket"], ["mine", "Make your own"]] as const;
 type View = (typeof VIEWS)[number][0];
@@ -34,7 +35,18 @@ function legsBetween(legs: KnockoutLeg[], round: KnockoutRound, a: string, b: st
 const legText = (l: KnockoutLeg) =>
   `${l.home} ${l.home_goals}–${l.away_goals} ${l.away}${l.decided === "AET" ? " (a.e.t.)" : l.decided.startsWith("PEN") ? ` (pens ${l.decided.slice(4)})` : ""}`;
 
-export function Bracket({ b, args }: { b: BracketData; args: string[] }) {
+/** Win chance (and, for the clubs with an absence, reaching the final) in the tested model and with known absences. */
+function absenceRows(b: BracketData, wa: WithAbsences): AbsenceRow[] {
+  const by = Object.fromEntries(b.teams.map((t) => [t.team, t]));
+  const own = new Set(wa.players.filter((p) => p.counted).map((p) => p.team));
+  const clubs = absenceClubs(wa, (c) => wa.bracket[c].win - by[c].win, 0.005, b.teams.map((t) => t.team));
+  return clubs.flatMap((c) => [
+    { key: `${c}|win`, what: `${c} to win`, tested: pct(by[c].win, 1), adjusted: pct(wa.bracket[c].win, 1) },
+    ...(own.has(c) ? [{ key: `${c}|final`, what: `${c} to reach the final`, tested: pct(by[c].final, 1), adjusted: pct(wa.bracket[c].final, 1) }] : []),
+  ]);
+}
+
+export function Bracket({ b, args, absences }: { b: BracketData; args: string[]; absences?: WithAbsences }) {
   const [view, setView] = useState<View>(() => (VIEWS.some(([v]) => v === args[0]) ? args[0] as View : "odds"));
   useEffect(() => { if (view !== "mine") history.replaceState(null, "", view === "odds" ? "#bracket" : `#bracket/${view}`); }, [view]);
   const fav = b.teams[0];
@@ -59,6 +71,10 @@ export function Bracket({ b, args }: { b: BracketData; args: string[] }) {
         ))}
       </div>
       {view === "odds" && <Odds b={b} />}
+      {view === "odds" && absences && (
+        <Absences w={absences} rows={absenceRows(b, absences)} runs={`${num(b.sims)} seasons`}
+          minNote="Every other figure on this page is the tested model. Clubs without an absence are listed here when their chance to win moves by half a percentage point or more: an affected club is less likely to knock them out." />
+      )}
       {view === "likely" && <Likely b={b} />}
       {view === "mine" && <Mine b={b} code={args[0] === "mine" ? args[1] : undefined} />}
       <p className="note">

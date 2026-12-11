@@ -58,5 +58,16 @@ def seeded_hosts_return(season: str, rnd: str) -> bool:
     raise ValueError(rnd)
 
 
+# The knockout calendar: the last day of each leg's window (a match counts inside an absence only if the player
+# is out to that day). Used only for the absence adjustment (availability.py), never for the tested model.
+# Source: UEFA's 2026/27 match calendar as listed on Wikipedia's 2026-27 UEFA Champions League page (checked
+# 10 Dec 2026): play-offs 16-17 / 23-24 Feb, round of 16 9-10 / 16-17 Mar, quarter-finals 6-7 / 13-14 Apr,
+# semi-finals 27-28 Apr / 4-5 May, final 5 Jun 2027.
+KO_CALENDAR = {
+    "2026/27": {"Playoffs": ("2027-02-17", "2027-02-24"), "Round of 16": ("2027-03-10", "2027-03-17"),
+                "Quarterfinals": ("2027-04-07", "2027-04-14"), "Semifinals": ("2027-04-28", "2027-05-05"),
+                "Final": ("2027-06-05",)},
+}
+
 def final_home_club(season: str):
     return FINAL_VENUE.get(season, {}).get("home_club")

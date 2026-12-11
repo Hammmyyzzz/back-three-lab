@@ -19,7 +19,7 @@ const CANDIDATE_COLUMNS: Column<Candidate>[] = [
 ];
 
 export function Methods({ data }: { data: AppData }) {
-  const P = data.predictor, R = P.report, E = data.models.elo;
+  const P = data.predictor, R = P.report, E = data.models.elo, WA = data.with_absences;
   const cands = useSort(R.candidates, CANDIDATE_COLUMNS, "ll");
   const chosen = R.candidates.find((c) => c.model === P.model);
   const H = R.holdout;
@@ -191,7 +191,35 @@ export function Methods({ data }: { data: AppData }) {
           assignment of clubs to places that is most probable overall), so its figures assume that table. In "Make your own"
           each pick shows the model's exact chance for that tie, and the chance of the whole bracket is those chances
           multiplied together, for the table and draw shown. League positions use UEFA's full tiebreak order. Ratings stay
-          fixed through each run, and injuries are not included.
+          fixed through each run, and injuries are not included in these figures (see the next section).
+        </p>
+
+        <h3 id="absences">Known absences: a second set of figures</h3>
+        <p>
+          The Simulator and the Bracket also show each affected figure a second time, labelled "With known absences
+          (adjustment, not part of the tested model)", beside the tested one: for example {(() => {
+            const c = WA.players.find((p) => p.counted)?.team;
+            const t = c && data.bracket.teams.find((x) => x.team === c);
+            return t ? `${c} to win: ${pct(t.win, 1)} → ${pct(WA.bracket[c].win, 1)}` : "a club's chance to win, before and after";
+          })()}. Absences are entered by hand, each with a source link. A row can cover one league matchday, or carry an
+          "expected out until" date and then cover every Champions League match of the club from the matchday it starts on to that
+          day, knockouts included. Each knockout leg is dated by the last day of its window in UEFA's calendar, so a player
+          counts as missing only if he is expected out for the whole window.
+        </p>
+        <p>
+          Every simulated match inside an absence gets the adjustment the Predictor uses: the club's expected goals are
+          multiplied by one minus the missing players' share of its 2026/27 Champions League goals plus assists, and its
+          opponent's by one plus the missing defenders' and goalkeepers' share of its defender and goalkeeper minutes. A player
+          with no goals, assists or defender minutes this season changes nothing, however important he is; the method sees
+          only what the data record. Doubtful players are listed but not counted.
+        </p>
+        <p>
+          The second set uses the same {num(data.bracket.sims)} runs as the first. Each goal count is tied to the tested run's: the
+          same random number goes through the adjusted Poisson distribution, so a match no absence touches has exactly
+          the same score in both, and the same draws, coin flips and tiebreaks are used. The difference between the two
+          figures is therefore the absences, not fresh random noise; a club that never plays an affected one can still move a
+          little through the table and the bracket. The tested figures, the fixture forecasts and the forecasts logged
+          for the track record never use the adjustment. It is not tested: there is no injury history to test it on.
         </p>
 
         {PR.roles ? <RoleRatingText data={data} /> : <>
@@ -368,7 +396,7 @@ export function Methods({ data }: { data: AppData }) {
             run high and its win chances a little low. In very uneven matches the draw chance gets very small (the lowest it gave
             was {pct(minDraw, 1)}). The Dixon-Coles adjustment above changes only the four lowest scorelines.</li>}
           <li><b>No xG model.</b> Predictions are built from goals scored, not from chance quality; the player data has no expected-goals column.</li>
-          <li><b>Injuries are a manual adjustment.</b> Absences come from a hand-kept file and are shown separately in the Predictor. They are not part of the tested model, because there is no injury history to test them on.</li>
+          <li><b>Injuries are a manual adjustment.</b> Absences come from a hand-kept file and are shown separately, in the Predictor and beside the tested figures on the Simulator and Bracket. They are not part of the tested model, because there is no injury history to test them on, and return dates are estimates.</li>
           <li><b>Hand-set Elo.</b> The rating's K and home advantage were chosen, not fitted.</li>
           <li><b>Leaderboard players only.</b> Season scorer lists have cut-offs, so a player's goals across seasons are a minimum, not an exact total.</li>
           <li><b>Formats differ.</b> The old-format comparison sets six group games against eight league games and a different set of opponents; it describes what happened, not what caused it.</li>

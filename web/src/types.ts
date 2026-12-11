@@ -274,6 +274,8 @@ export interface AvailabilityPlayer {
   goals: number; assists: number; minutes: number;
   attack_share: number;      // share of the club's 2026/27 goals + assists
   defence_share: number;     // share of the club's defender + goalkeeper minutes (0 if not a defender)
+  from_matchday: number;     // the first league-phase matchday the row covers
+  out_until: string | null;  // expected return (YYYY-MM-DD): the row covers every match to that day; null = one matchday
   source_url: string; date_checked: string;
 }
 export interface AvailabilityTeam {
@@ -286,6 +288,19 @@ export interface AvailabilityTeam {
 export interface Availability {
   label: string; method: string; stats_source: string;
   teams: Record<string, AvailabilityTeam>;
+}
+
+/** From simulate.py: the 2026/27 live simulation and the knockouts run again with every listed absence applied
+ *  to the matches inside it (the Predictor's factors). An adjustment, not part of the tested model; the runs are
+ *  coupled to the tested ones, so the differences come from the absences, not from fresh random noise. */
+export interface WithAbsences {
+  label: string; method: string; stats_source: string;
+  players: (AvailabilityPlayer & { team: string })[];
+  /** Each knockout round's leg dates as the adjustment uses them: the last day of each leg's window. */
+  ko_dates: Record<KnockoutRound, string[]>;
+  matches_adjusted: number;  // remaining league-phase matches with a factor other than 1
+  live: Record<string, { p_top8: number; p_playoff: number; p_out: number; p_first: number; mean_pts: number }>;
+  bracket: Record<string, Omit<BracketTeam, "team">>;
 }
 
 export interface PoissonModel {
@@ -396,6 +411,7 @@ export interface AppData {
   current_elo: Record<string, number>;
   predictor: Predictor;
   availability: Availability;
+  with_absences: WithAbsences;
   simulation: Record<string, Simulation>;
   bracket: Bracket;
   models: { poisson: PoissonModel; logistic: { test_accuracy: number; baseline_accuracy: number }; elo: { k: number; home_advantage: number } };
