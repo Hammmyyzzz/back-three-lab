@@ -7,7 +7,7 @@ import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
 import { Jobs } from "./Jobs";
-import { Club, Info, Rk } from "./ui";
+import { Club, HeroNum, Info, PageHead, Rk } from "./ui";
 
 /** Pick one player by typing: the list offers every rated player; only an exact name is taken. */
 function Picker({ label, value, names, onPick, tone }: { label: string; value: string; names: string[]; onPick: (n: string) => void; tone: "a" | "b" }) {
@@ -33,9 +33,7 @@ function Side({ p, group, setGroup, tone, data, sharedNone }: {
     <div className={`cmp-head ${tone}`}>
       <h2><a href={playerHref(p.id)}>{p.player}</a></h2>
       <p className="muted">{p.clubs.map((c, i) => <span key={c}>{i > 0 && " "}<Club team={clubName(c)} link={false} /></span>)} · {p.seasons.join(", ")}</p>
-      {roles.length === 1 ? (
-        <p className="role-label">As {article(GROUP_ONE[roles[0]])}</p>
-      ) : (
+      {roles.length > 1 && (
         <div className="controls tight">
           {roles.map((g) => (
             <button key={g} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>
@@ -311,6 +309,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
 
   return (
     <section>
+      <PageHead num={<HeroNum value={statItems.filter((i) => i.edge).length} label={`Clear edges in ${statItems.length} stats`} />}>
       <h1>{title}</h1>
       <p className="lede head-row">
         Per 90 and percentile, all matches and v the top {topN}.
@@ -321,6 +320,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
           line on each bar is its 90% range from resampling the player's matches; a clear edge needs ranges that do not overlap.
         </Info>
       </p>
+      </PageHead>
       <DataCredit source={data.source} />
       <Share card={card} />
       <div className="controls">
@@ -329,7 +329,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       </div>
 
       <div className="cmp-roles">
-        <p className={`head-row ${same ? "cmp-same" : "cmp-diff"}`}><b>{rolesNote}.</b>{!same && <Info label="Different roles">Each is rated and ranked against his own group, so the ratings are not set side by side and the verdicts rest on the per-90 figures and their 90% ranges.</Info>}</p>
+        <p className={`head-row ${same ? "cmp-same" : "cmp-diff"}`}><b>{rolesNote}.</b>{sharedNone && <> No overall rating: {data.no_overall![ga]}.</>}{!same && <Info label="Different roles">Each is rated and ranked against his own group, so the ratings are not set side by side and the verdicts rest on the per-90 figures and their 90% ranges.</Info>}</p>
         {bothAs.length > 1 || !same ? (
           <div className="controls tight">
             {bothAs.map(({ g, missing }) => (
@@ -346,7 +346,6 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
         ))}
       </div>
 
-      {sharedNone && <p className="cmp-none">{sharedNone}</p>}
       <div className="cmp-heads">
         <Side p={A} group={ga} setGroup={setGa} tone="a" data={data} sharedNone={!!sharedNone} />
         <Side p={B} group={gb} setGroup={setGb} tone="b" data={data} sharedNone={!!sharedNone} />

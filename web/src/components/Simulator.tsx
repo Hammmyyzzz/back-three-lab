@@ -63,7 +63,7 @@ export function Simulator({ sims, absences, absencesNote }: { sims: Record<strin
   const w = words(sim);
   return (
     <section>
-      <PageHead num={w.hero && <HeroNum value={w.hero.value} label={w.hero.label} />}>
+      <PageHead num={w.hero && <HeroNum tone="accent" value={w.hero.value} label={w.hero.label} />}>
       <h1>{w.title}</h1>
       <p className="lede head-row">{w.line}<Info label="About this view">{w.lede} {w.note} Each bar splits the simulated finishes into the three outcomes.</Info></p>
       </PageHead>
