@@ -54,7 +54,7 @@ export function Bracket({ b, args, absences, absencesNote }: { b: BracketData; a
   const anyLegs = b.legs.length > 0;
   return (
     <section>
-      <PageHead num={<HeroNum value={pct(fav.win)} label={`${fav.team}, win chance`} />}>
+      <PageHead num={<HeroNum tone="accent" value={pct(fav.win)} label={`${fav.team}, win chance`} />}>
       <h1>{fav.team} the favourites</h1>
       <p className="lede head-row">Model estimates from {num(b.sims)} simulated seasons.
         <Info label="How the bracket is simulated">

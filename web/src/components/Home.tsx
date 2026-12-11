@@ -75,7 +75,7 @@ export function Home({ data }: { data: CoreData }) {
             <Info label="About goals">League phase against the old group stage.</Info></span></div>
           <div className="fig"><b>{nw.draw_pct}%</b><span>Draws · was {o.draw_pct}%
             <Info label="About draws">League-phase matches drawn, against the old group stage.</Info></span></div>
-          <div className="fig"><b className="accent">{H.rps.toFixed(3)}</b><span>Forecast error · Elo {E.rps.toFixed(3)}
+          <div className="fig"><b>{H.rps.toFixed(3)}</b><span>Forecast error · Elo {E.rps.toFixed(3)}
             <Info label="About forecast error" end>
               Ranked probability score (lower is better) on {n} 2026/27 matches the model never saw, against Elo alone. {sameHits
                 ? `Both called ${pct(H.accuracy_1x2, 1)} of results.`

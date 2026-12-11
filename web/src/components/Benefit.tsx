@@ -124,7 +124,7 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
         <button className="chip" aria-pressed={!depth} onClick={() => setDepth(false)}>Points per match</button>
         <button className="chip" aria-pressed={depth} onClick={() => setDepth(true)}>Rounds reached</button>
       </div>
-      <Figure caption={<>Hollow: old format. Solid: new. Risers yellow, fallers cyan. Clubs with 12+ matches in both.</>}>
+      <Figure caption={<>Hollow: old format. Solid: new. Fallers in cyan. Clubs with 12+ matches in both.</>}>
         <Dumbbell
           rows={rows.map((c) => ({ key: c.team, label: c.team, a: c.a, b: c.b, link: true }))}
           fmt={(v) => v.toFixed(depth ? 1 : 2)}

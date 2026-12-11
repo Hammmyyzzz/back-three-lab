@@ -34,7 +34,7 @@ class Tokens(unittest.TestCase):
     def test_root_defines_the_scale(self):
         root, _ = split_styles()
         defined = set(re.findall(r"--([\w-]+)\s*:", root))
-        for t in ["bg", "ink", "mute", "accent", "support", "display", "text", "mono", "fs-xs", "fs-sm", "fs-md", "fs-lg",
+        for t in ["bg", "ink", "mute", "accent", "support", "display", "text", "num", "fs-xs", "fs-sm", "fs-md", "fs-lg",
                   "fs-h1", "fs-h2", "fs-h3", "w-regular", "w-bold", "radius", "control-h", "sp-1", "sp-4", "line"]:
             self.assertIn(t, defined, f"token --{t} missing from :root")
         text_sizes = [t for t in defined if re.fullmatch(r"fs-(xs|sm|md|lg)", t)]
@@ -50,12 +50,12 @@ class Tokens(unittest.TestCase):
                 continue  # alpha masks: only the alpha of the colour matters
             if COLOUR.search(val) or NAMED.search(val):
                 bad.append(f"colour literal: {prop}: {val}")
-            if prop == "font-family" and not re.fullmatch(r"var\(--(display|text|mono)\)|inherit", val):
+            if prop == "font-family" and not re.fullmatch(r"var\(--(display|text|num)\)|inherit", val):
                 bad.append(f"font-family: {val}")
             if prop == "font-size" and not re.fullmatch(r"var\(--fs-[\w-]+\)|inherit", val):
                 bad.append(f"font-size: {val}")
             if prop == "font":
-                if not re.search(r"var\(--(display|text|mono)\)|^inherit$", val):
+                if not re.search(r"var\(--(display|text|num)\)|^inherit$", val):
                     bad.append(f"font without a family token: {val}")
                 if re.search(r"\b\d00\b|\b(bold|normal)\b", re.sub(r"var\([^)]*\)", "", val)):
                     bad.append(f"font weight literal: {val}")

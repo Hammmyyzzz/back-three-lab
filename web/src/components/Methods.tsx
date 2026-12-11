@@ -5,6 +5,7 @@ import { Scroll } from "./Scroll";
 import { CREATIVE_NOTE, GROUP_PLURAL, cap, groupList, population } from "./ratingUtil";
 import { RoleRatingTables, RoleRatingText } from "./RoleRatingMethods";
 import { DataCredit } from "./DataCredit";
+import { HeroNum, PageHead } from "./ui";
 
 type Candidate = PredictorReport["candidates"][number];
 const f3 = (v: number) => v.toFixed(3);
@@ -39,11 +40,13 @@ export function Methods({ data }: { data: AppData }) {
 
   return (
     <section className="prose-page">
+      <PageHead num={<HeroNum value={num(R.holdout_matches)} label="Matches in the blind test" />}>
       <h1>How the numbers are made</h1>
       <p className="standfirst">
         Rebuilt after every matchday. The goals model was chosen on one season and checked on another it never saw;
         the results below are from that check.
       </p>
+      </PageHead>
       <DataCredit source={PR.source} />
       <ul className="toc">
         {[["elo", "Elo ratings"], ["poisson", "The goals model"], ["dc", "Dixon-Coles"], ["walk", "Walk-forward testing"],

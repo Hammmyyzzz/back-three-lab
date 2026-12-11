@@ -40,7 +40,7 @@ export interface DumbbellRow { key: string; label: string; a: number; b: number;
  */
 export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, labelled, oldLabel, newLabel, changeFmt, gapAfter, tickValues, tickFmt }: {
   rows: DumbbellRow[]; fmt: (v: number) => string; axisTitle: string;
-  mode: "highlight" | "direction"; highlight?: Record<string, "accent" | "support">;
+  mode: "highlight" | "direction"; highlight?: Record<string, "accent" | "support" | "rise">;
   /** Rows whose two values are written beside the dots (highlight mode); default: every highlighted row. */
   labelled?: string[];
   oldLabel: string; newLabel: string; changeFmt: (d: number) => string;
@@ -64,7 +64,7 @@ export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, labelled,
   const height = top + rows.length * rowH + gap + bottom;
   const axisY = height - bottom + 4;
   const show = new Set(labelled ?? Object.keys(highlight));
-  const tone = (r: DumbbellRow) => (mode === "direction" ? (r.b >= r.a ? "accent" : "support") : highlight[r.key]);
+  const tone = (r: DumbbellRow) => (mode === "direction" ? (r.b >= r.a ? "rise" : "support") : highlight[r.key]);
 
   return (
     <div ref={ref}>
@@ -79,7 +79,7 @@ export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, labelled,
         ))}
         <line className="axis-line" x1={plotL} x2={plotR} y1={axisY} y2={axisY} />
         <text className="axis-title" x={(plotL + plotR) / 2} y={height - 6} textAnchor="middle">{axisTitle}</text>
-        <text className="axis-title" x={width} y={rowY(0) - 12} textAnchor="end">Change</text>
+        <text className="axis-title" x={width} y={rowY(0) - (narrow ? 26 : 12)} textAnchor="end">Change</text>
         {rows.map((r, i) => {
           const y = rowY(i), c = tone(r), xa = x(r.a), xb = x(r.b), named = !!c && mode === "highlight" && show.has(r.key);
           const label = <text className={`lab${named ? " strong" : ""}`} x={labelW} y={y + 4.5} textAnchor="end">{r.label}</text>;

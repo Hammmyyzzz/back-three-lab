@@ -57,10 +57,14 @@ export function Rk({ v, children, title }: { v: number | null | undefined; child
   return <span className={`rk t${tier(v)}`} title={title}>{children ?? Math.round(v)}</span>;
 }
 
-/** Heatmap cell props for a probability (0-1): stronger background for a bigger chance, dark ink once it is strong. */
+/** Heatmap cell props for a probability (0-1). The ramp skips the middle shades (41-65%), where neither dark nor
+ *  light text reaches 4.5:1 in both themes: chances under 60% get a light cell with dark text (0-40%), 60% and over a
+ *  dark cell with light text (66-88%). */
 export function heat(p: number, extra = "") {
-  const k = Math.round(88 * Math.max(0, Math.min(1, p)));
-  return { className: `${extra} heat${k >= 48 ? " hot" : ""}`.trim(), style: { "--heat": `${k}%` } as CSSProperties };
+  const q = Math.max(0, Math.min(1, p));
+  const hot = q >= 0.6;
+  const k = Math.round(hot ? 66 + (q - 0.6) / 0.4 * 22 : q / 0.6 * 40);
+  return { className: `${extra} heat${hot ? " hot" : ""}`.trim(), style: { "--heat": `${k}%` } as CSSProperties };
 }
 
 /** The page's shape while its data loads. */
@@ -99,7 +103,7 @@ export function PlayIcon() {
 }
 
 /** The page's one huge number with a short label (and an optional note). */
-export function HeroNum({ value, label, info, tone = "accent" }: { value: ReactNode; label: ReactNode; info?: ReactNode; tone?: "accent" | "ink" }) {
+export function HeroNum({ value, label, info, tone = "ink" }: { value: ReactNode; label: ReactNode; info?: ReactNode; tone?: "accent" | "ink" }) {
   return (
     <div className={`hero-num ${tone}`}>
       <b>{value}</b>

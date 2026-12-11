@@ -25,7 +25,7 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
 
   return (
     <section>
-      <PageHead num={<HeroNum value={matches.filter((m) => m.upset).length} label={`Upsets in ${matches.length} results`} />}>
+      <PageHead num={<HeroNum tone="accent" value={matches.filter((m) => m.upset).length} label={`Upsets in ${matches.length} results`} />}>
       <h1>Every result, every upset</h1>
       <p className="lede head-row">Every result with the model’s pre-match chances. Upset: the winner had under 1‑in‑5.
         <Info label="About upsets and the bar">

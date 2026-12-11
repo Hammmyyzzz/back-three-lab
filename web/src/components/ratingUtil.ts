@@ -164,7 +164,7 @@ export function clearestHeadline(a: string, b: string, items: HeadlineItem[], wh
 /** A percentile as an ordinal: "6th", "<1st" below one. */
 export const pctOrd = (v: number) => (v < 1 ? "<1st" : ordinal(Math.round(v)));
 /** One end of a 90% range in words: "the bottom" and "the top" at the ends, else the ordinal. */
-const rangeEnd = (v: number) => (v < 1 ? "the bottom" : v >= 99.5 ? "the top" : ordinal(Math.round(v)));
+export const rangeEnd = (v: number) => (v < 1 ? "the bottom" : v >= 99.5 ? "the top" : ordinal(Math.round(v)));
 /** "likely between 1st and 12th": a percentile's 90% range in words. */
 export const likely = (r: NonNullable<Range>) => `likely between ${rangeEnd(r[0])} and ${rangeEnd(r[1])}`;
 /** What "likely" means, for the tooltip beside it. */

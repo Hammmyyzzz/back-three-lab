@@ -5,7 +5,7 @@ import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { fromGoals, fromSlug, num, oddsLine, pct, predict, safeUrl, slug, type Prediction } from "../data";
 import { DataCredit } from "./DataCredit";
-import { Club, Info, heat } from "./ui";
+import { Club, HeroNum, Info, PageHead, heat } from "./ui";
 
 const fromIso = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -272,11 +272,11 @@ export function Predictor({ model, availability, matches, ranges, args, generate
 
   return (
     <section>
-      <h1>{home === away ? "Pick two different clubs" : (
-        <><span className="nowrap">{home} {pct(p.win)} ·</span> <span className="nowrap">draw {pct(p.draw)} ·</span> <span className="nowrap">{away} {pct(p.loss)}</span></>
-      )}</h1>
+      <PageHead num={home !== away && <HeroNum tone="accent" value={pct(Math.max(p.win, p.loss))} label={`${p.win >= p.loss ? home : away}, win chance`} />}>
+      <h1>{home === away ? "Pick two different clubs" : <>{home} <span className="nowrap">v {away}</span></>}</h1>
       <p className="lede head-row">Any two clubs, any venue.
         <Info label="About the model">The chances come from the walk-forward tested goals model, the same one behind the simulator.</Info></p>
+      </PageHead>
       {adj && <DataCredit source={availability.stats_source.startsWith("Sportmonks") ? "Sportmonks" : "FBref"} />}
       {home !== away && <Share card={card} />}
       <div className="controls">

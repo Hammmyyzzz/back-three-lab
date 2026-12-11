@@ -25,8 +25,42 @@ const TABS = [
   ["simulator", "Simulator"], ["teams", "Teams"],
   ["compare", "Compare"], ["ratings", "By position"], ["benefit", "Who benefits"], ["players", "Players"], ["methods", "Methods"],
 ] as const;
-const DEEP_FROM = "compare";
+const DEEP_FROM = TABS.findIndex(([t]) => t === "compare");
+const SEASON_TABS = TABS.slice(0, DEEP_FROM), DEEP_TABS = TABS.slice(DEEP_FROM);
 type View = (typeof TABS)[number][0];
+type Tab = (typeof TABS)[number];
+
+/** A section group as a drop-down, for widths where its tabs do not fit. The button names the page when it is in
+ *  the group, so the current section stays marked. Closes on a pick, a tap outside or Escape. */
+function NavMenu({ label, items, current, className }: { label: string; items: readonly Tab[]; current: string; className: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const active = items.find(([t]) => t === current);
+  useEffect(() => setOpen(false), [current]);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", off);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", off); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <div className={`nav-menu ${className}`} ref={ref}>
+      <button type="button" className={`tab menu-btn${active ? " on" : ""}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {active ? <><span className="menu-group">{label}</span>{active[1]}</> : label}
+        <span className="caret" aria-hidden="true" />
+      </button>
+      {open && (
+        <ul className="menu-panel">
+          {items.map(([t, l]) => (
+            <li key={t}><a href={`#${t}`} aria-current={t === current ? "page" : undefined} onClick={() => setOpen(false)}>{l}</a></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /** The route lives in the URL hash: "#players", "#team/Bayern-Munich", "#player/harry-kane"; empty is home. */
 type Route = { page: "home" } | { page: View; args?: string[] } | { page: "team"; name: string } | { page: "player"; name: string };
@@ -60,32 +94,6 @@ export default function App() {
     const name = "name" in route ? route.name : TABS.find(([t]) => t === route.page)?.[1];
     document.title = name ? `${name} · Back Three Lab` : "Back Three Lab: Champions League data desk";
   }, [route]);
-  // On a phone the section bar scrolls sideways. Fade whichever edge has more tabs beyond it,
-  // and centre the current section so it never sits half off the screen.
-  const bar = useRef<HTMLDivElement>(null);
-  const [fade, setFade] = useState({ left: false, right: false });
-  const measure = () => {
-    const el = bar.current;
-    if (!el) return;
-    const left = el.scrollLeft > 2, right = el.scrollWidth - el.clientWidth - el.scrollLeft > 2;
-    setFade((f) => (f.left === left && f.right === right ? f : { left, right }));
-  };
-  const centre = () => {
-    const el = bar.current, tab = el?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (el && el.scrollWidth > el.clientWidth)
-      el.scrollLeft = tab ? tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2 : 0;
-    measure();
-  };
-  useEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const ro = new ResizeObserver(centre);
-    ro.observe(el);
-    el.addEventListener("scroll", measure, { passive: true });
-    return () => { ro.disconnect(); el.removeEventListener("scroll", measure); };
-  }, []);
-  useEffect(centre, [route, data]);
-
   // Links spell names with hyphens; turn them back into the names the data uses.
   // Older links and other spellings ("#team/Bayern-München") resolve through TEAM_ALIASES.
   const teamName = (n: string) => (data && (fromSlug(n, data.all_teams.map((t) => t.team))
@@ -123,13 +131,13 @@ export default function App() {
         </div>
       </header>
       <nav className="sections" aria-label="Sections">
-        <div className={`wrap${fade.left ? " fade-l" : ""}${fade.right ? " fade-r" : ""}`} ref={bar}>
-          <span className="nav-group">This season</span>
-          {TABS.map(([t, label]) => (
-            <span key={t} className="tab-wrap">
-              {t === DEEP_FROM && <span className="nav-group deep">Deep dive</span>}
-              <a href={`#${t}`} className="tab" aria-current={t === current ? "page" : undefined}>{label}</a>
-            </span>
+        <div className="wrap nav-row">
+          {([["This season", SEASON_TABS, "season"], ["Deep dive", DEEP_TABS, "deep"]] as const).map(([label, items, key]) => (
+            <div key={key} className={`nav-half nav-${key}`}>
+              <span className={`nav-group${key === "deep" ? " deep" : ""}`}>{label}</span>
+              {items.map(([t, l]) => <a key={t} href={`#${t}`} className="tab" aria-current={t === current ? "page" : undefined}>{l}</a>)}
+              <NavMenu label={label} items={items} current={current} className={`m-${key}`} />
+            </div>
           ))}
         </div>
       </nav>
