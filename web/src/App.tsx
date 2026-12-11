@@ -131,8 +131,8 @@ export default function App() {
           <>
             {route.page === "home" && <Home data={data} />}
             {route.page === "teams" && <TeamTable teams={data.teams} />}
-            {route.page === "simulator" && <Simulator sims={data.simulation} absences={data.with_absences} />}
-            {route.page === "bracket" && <Bracket b={data.bracket} args={"args" in route ? route.args ?? [] : []} absences={data.with_absences} />}
+            {route.page === "simulator" && <Simulator sims={data.simulation} absences={data.with_absences} absencesNote={data.absences_hidden?.note} />}
+            {route.page === "bracket" && <Bracket b={data.bracket} args={"args" in route ? route.args ?? [] : []} absences={data.with_absences} absencesNote={data.absences_hidden?.note} />}
             {route.page === "predictor" && <Predictor generated={data.generated} args={"args" in route ? route.args ?? [] : []} model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} />}
             {route.page === "record" && <TrackRecord data={data.track_record} />}
             {route.page === "matches" && <Matches matches={data.matches} upcoming={data.upcoming} />}

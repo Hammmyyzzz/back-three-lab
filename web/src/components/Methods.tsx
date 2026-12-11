@@ -19,7 +19,7 @@ const CANDIDATE_COLUMNS: Column<Candidate>[] = [
 ];
 
 export function Methods({ data }: { data: AppData }) {
-  const P = data.predictor, R = P.report, E = data.models.elo, WA = data.with_absences;
+  const P = data.predictor, R = P.report, E = data.models.elo, WA = data.with_absences, AV = data.availability;
   const cands = useSort(R.candidates, CANDIDATE_COLUMNS, "ll");
   const chosen = R.candidates.find((c) => c.model === P.model);
   const H = R.holdout;
@@ -196,12 +196,15 @@ export function Methods({ data }: { data: AppData }) {
 
         <h3 id="absences">Known absences: a second set of figures</h3>
         <p>
-          The Simulator and the Bracket also show each affected figure a second time, labelled "With known absences
+          {WA ? <>The Simulator and the Bracket also show each affected figure a second time, labelled "With known absences
           (adjustment, not part of the tested model)", beside the tested one: for example {(() => {
             const c = WA.players.find((p) => p.counted)?.team;
             const t = c && data.bracket.teams.find((x) => x.team === c);
             return t ? `${c} to win: ${pct(t.win, 1)} → ${pct(WA.bracket[c].win, 1)}` : "a club's chance to win, before and after";
-          })()}. Absences are entered by hand, each with a source link. A row can cover one league matchday, or carry an
+          })()}.</> : <>The Simulator, Bracket and Predictor can show each affected figure a second time, labelled "With known
+          absences (adjustment, not part of the tested model)", beside the tested one. That view is switched off until the
+          injury research covers every club to at least a basic standard, so that clubs with research gaps do not look fully
+          fit while researched clubs are marked down. {data.absences_hidden?.note}</>} Absences are entered by hand, each with a source link. A row can cover one league matchday, or carry an
           "expected out until" date and then cover every Champions League match of the club from the matchday it starts on to that
           day, knockouts included. Each knockout leg is dated by the last day of its window in UEFA's calendar, so a player
           counts as missing only if he is expected out for the whole window.
@@ -209,10 +212,10 @@ export function Methods({ data }: { data: AppData }) {
         <p>
           Every simulated match inside an absence gets the adjustment the Predictor uses. A missing player's share is his
           part of the club's 2026/27 Champions League goals plus assists (and, for defenders and goalkeepers, of its
-          defender and goalkeeper minutes). Someone plays instead of him, so we assume the replacement produces {pct(WA.replacement)} of
-          what he did ("replacement factor") and count only the other {pct(1 - WA.replacement)}: the club's expected goals are multiplied by one
-          minus {pct(1 - WA.replacement)} of the missing attacking share, and its opponent's by one plus {pct(1 - WA.replacement)} of the missing defensive share.
-          However many players are out, neither change goes beyond {pct(WA.cap)}. Both figures are assumptions, not fitted. A player
+          defender and goalkeeper minutes). Someone plays instead of him, so we assume the replacement produces {pct(AV.replacement)} of
+          what he did ("replacement factor") and count only the other {pct(1 - AV.replacement)}: the club's expected goals are multiplied by one
+          minus {pct(1 - AV.replacement)} of the missing attacking share, and its opponent's by one plus {pct(1 - AV.replacement)} of the missing defensive share.
+          However many players are out, neither change goes beyond {pct(AV.cap)}. Both figures are assumptions, not fitted. A player
           with no goals, assists or defender minutes this season changes nothing, however important he is; the method sees
           only what the data record. Doubtful players are listed but not counted.
         </p>

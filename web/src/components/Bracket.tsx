@@ -46,7 +46,7 @@ function absenceRows(b: BracketData, wa: WithAbsences): AbsenceRow[] {
   ]);
 }
 
-export function Bracket({ b, args, absences }: { b: BracketData; args: string[]; absences?: WithAbsences }) {
+export function Bracket({ b, args, absences, absencesNote }: { b: BracketData; args: string[]; absences?: WithAbsences; absencesNote?: string }) {
   const [view, setView] = useState<View>(() => (VIEWS.some(([v]) => v === args[0]) ? args[0] as View : "odds"));
   useEffect(() => { if (view !== "mine") history.replaceState(null, "", view === "odds" ? "#bracket" : `#bracket/${view}`); }, [view]);
   const fav = b.teams[0];
@@ -71,6 +71,7 @@ export function Bracket({ b, args, absences }: { b: BracketData; args: string[];
         ))}
       </div>
       {view === "odds" && <Odds b={b} absences={absences} />}
+      {view === "odds" && !absences && absencesNote && <p className="note">{absencesNote}</p>}
       {view === "odds" && absences && (
         <Absences w={absences} rows={absenceRows(b, absences)} runs={`${num(b.sims)} seasons`}
           minNote="Every other figure on this page is the tested model. Clubs without an absence are listed here when their chance to win moves by half a percentage point or more: an affected club is less likely to knock them out." />
