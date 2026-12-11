@@ -17,14 +17,16 @@
   who also play a second position are listed there too.
 - **Who benefits:** the old 32-team format (2021/22-2023/24) against the new one, by club and by country.
 - **Simulator:** each league phase replayed 10,000 times, and live 2026/27 odds for the top 8, play-offs and elimination.
-- **Bracket:** the same runs carried through the knockouts under UEFA's rules: each club's odds of reaching every round
-  and winning, the most likely bracket with draw-dependent pairings shown both ways, and a make-your-own bracket with the
-  model's chance for every pick, the chance it all comes true, a boldest-pick badge, a share link and an image card.
+- **Bracket:** projected, live and make-your-own. The same runs carried through the knockouts under UEFA's rules give
+  each club's odds of reaching every round and winning, and the most likely bracket with draw-dependent pairings shown
+  both ways; once the draws are made, the real pairings and results come in and replace the simulated ones. Make your own
+  shows the model's chance for every pick, the chance it all comes true, a boldest-pick badge, a share link and an image card.
 - **Predictor:** any two clubs, with win/draw/loss odds, expected goals and likely scores.
 - **Track record:** every forecast is logged before kick-off in an append-only file, then scored against the result:
   running accuracy and RPS against an Elo-only baseline, and a calibration chart (did 30% chances happen 30% of the time?).
 - **Matches:** a searchable log of every result with the model's pre-match odds and highlight links, upsets marked
-  (a winner that had less than a 1-in-5 chance before kick-off), and a forecast for every fixture still to play.
+  (the 20% rule: the winner had less than a 1-in-5 chance before kick-off; draws and shoot-outs never count), and a
+  forecast for every fixture still to play.
 - **Club and player reports:** a page for every club and player (`#team/Arsenal`), with a headline stat, a plain-English summary written from the data, the club's Elo rating through the new format, and the detail tables.
 - **Methods:** Elo, the Poisson goals model, Dixon-Coles, walk-forward testing and the Monte Carlo in plain English, with the real test results and the limitations.
 
@@ -51,9 +53,16 @@ view, which are next to port ([roadmap](web/README.md)).
 - **Knockouts.** Each run goes on through the play-offs, round of 16, quarter-finals, semi-finals and final:
   draws as coin flips under UEFA's rules (only the real pairings once drawn), two legs with home advantage in each,
   extra time, penalties as 50/50, and a neutral final except for the stadium's own club (Atlético Madrid in 2027).
+  The rules follow UEFA's 2026/27 regulations (Articles 19-22) and are tested by rebuilding the real 2024/25 and
+  2025/26 brackets tie by tie (`tests/test_bracket_rules.py`).
 - **Monte Carlo.** The remaining fixtures are played 10,000 times from the model's expected goals,
   ranked by points, then UEFA's tiebreaks in order (goal difference, goals, away goals, wins, away wins,
-  then opponents' points, goal difference and goals).
+  then opponents' points, goal difference and goals). With the full order the 2024/25 table matches UEFA's
+  official one: Real Madrid 11th and Bayern 12th, level until away wins, where an earlier version had them swapped.
+- **Known absences.** An optional adjustment, shown beside the tested figures and never mixed into them. A missing
+  player's share of his club's goals and assists (and, for defenders and goalkeepers, of their minutes) is halved, on the
+  assumption that his replacement produces about half as much, and no club's expected goals move more than 20% either
+  way. The view is paused until the injury research covers every club.
 - **Player rating.** On the site: FBref's per-90 stats, rated within each FBref position (goalkeeper, defender,
   midfielder, forward), opponent-adjusted, with weights tested against UEFA's Team of the Season (equal, non-negative or
   free, whichever tests best); midfielders get separate scores but no overall rating, as FBref has no passing data.
@@ -189,11 +198,12 @@ To pull new results yourself, put `FOOTBALL_DATA_KEY=...` in a `.env` file and r
 - **Knockout odds rest on assumptions.** Penalties are a coin flip and extra time runs at a third of the normal
   scoring rate (too few shoot-outs and extra times in the data to test either), and every draw outcome counts as equally
   likely. The bracket rules are checked against the real 2024/25 and 2025/26 knockouts (`tests/test_bracket_rules.py`).
-- **Injuries are a manual adjustment.** Absences come from a hand-kept file
-  ([format](data/availability_README.md)); a row can carry an "expected out until" date and cover every match to
-  then. The Predictor shows their effect separately, and the Simulator and Bracket show "With known absences" figures
-  beside the tested ones (the same runs, coupled, so the gap is the absences and not noise). Both are labelled as an
-  adjustment; it isn't part of the tested model, because there is no injury history to test it on.
+- **Injuries are a manual adjustment, paused for now.** Absences come from a hand-kept, sourced file
+  ([format](data/availability_README.md)). The 50% replacement factor and the 20% caps are assumptions, not fitted:
+  there is no injury history to test them on. A club's rating already includes the matches it played without the
+  player, so part of an absence can be counted twice. The view stays off until every club's injury research is at
+  least "limited" ([coverage](data/availability_coverage_2026-27.csv)), so researched clubs are not marked down while
+  clubs with research gaps look fully fit.
 - **No xG model.** Predictions use goals, not expected goals: the player data has no xG column.
 - **No passing stats yet.** The site's player data (FBref) has no passing, so midfielders have no overall rating.
   Passing comes with the Sportmonks data, which stays off the site until Sportmonks gives permission to publish.
