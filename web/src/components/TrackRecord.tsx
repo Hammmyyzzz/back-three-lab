@@ -81,67 +81,78 @@ export function TrackRecord({ data }: { data: TR }) {
 
       <div className="figs">
         <div className="fig"><b className="accent">{num(data.logged)}</b><span>forecasts logged; {plural(data.scored, "match", "matches")} played, {pending} still to come</span></div>
-        <div className="fig">{s ? <b>{pc(s.accuracy)}</b> : <b className="pending">First scored after {data.first_round}</b>}<span>picked the right result{s ? `; Elo alone ${pc(s.base_accuracy)}` : ""}</span></div>
-        <div className="fig">{s ? <b>{r3(s.rps)}</b> : <b className="pending">First scored after {data.first_round}</b>}<span>ranked probability score, lower is better{s ? `; Elo alone ${r3(s.base_rps)} (${better})` : ""}</span></div>
+        {s && <div className="fig"><b>{pc(s.accuracy)}</b><span>picked the right result; Elo alone {pc(s.base_accuracy)}</span></div>}
+        {s && <div className="fig"><b>{r3(s.rps)}</b><span>ranked probability score, lower is better; Elo alone {r3(s.base_rps)} ({better})</span></div>}
       </div>
 
-      <h2 className="section-rule">Running score</h2>
-      {data.running.length ? (
-        <Scroll>
-          <table>
-            <thead><tr><th>Match day</th><th>Round</th><th className="n">Matches</th><th className="n">So far</th>
-              <th className="n">Accuracy</th><th className="n">Elo only</th><th className="n">RPS</th><th className="n">Elo only</th></tr></thead>
-            <tbody>
-              {data.running.map((r) => (
-                <tr key={r.date}><td>{fmtDate(r.date)}</td><td>{r.round}</td><td className="n">{r.matches}</td><td className="n">{r.n}</td>
-                  <td className="n"><b>{pc(r.accuracy)}</b></td><td className="n">{pc(r.base_accuracy)}</td>
-                  <td className="n"><b>{r3(r.rps)}</b></td><td className="n">{r3(r.base_rps)}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </Scroll>
-      ) : <p className="muted">Appears after the first logged match is played ({data.first_round}).</p>}
+      {!played.length ? (
+        // Before the first logged match is played there is nothing to score: say when that starts, not empty charts.
+        <>
+          <h2 className="section-rule">Scoring starts {firstDates.length ? fmtDate(firstDates[0]) : `with ${data.first_round}`}</h2>
+          <p>
+            Once the first logged matches are played, this page adds the running accuracy and ranked probability score against
+            Elo alone, and a calibration chart: whether things the model gave 30% happened about 30% of the time.
+          </p>
+        </>
+      ) : (
+        <>
+          <h2 className="section-rule">Running score</h2>
+          <Scroll>
+            <table>
+              <thead><tr><th>Match day</th><th>Round</th><th className="n">Matches</th><th className="n">So far</th>
+                <th className="n">Accuracy</th><th className="n">Elo only</th><th className="n">RPS</th><th className="n">Elo only</th></tr></thead>
+              <tbody>
+                {data.running.map((r) => (
+                  <tr key={r.date}><td>{fmtDate(r.date)}</td><td>{r.round}</td><td className="n">{r.matches}</td><td className="n">{r.n}</td>
+                    <td className="n"><b>{pc(r.accuracy)}</b></td><td className="n">{pc(r.base_accuracy)}</td>
+                    <td className="n"><b>{r3(r.rps)}</b></td><td className="n">{r3(r.base_rps)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </Scroll>
 
-      <h2 className="section-rule">Calibration</h2>
-      <Figure caption={<>
-        Each match gives three forecasts (home win, draw, away win), grouped in 10% bins by predicted probability. A well-calibrated
-        model sits on the dashed line: things it gave 30% happen about 30% of the time. Solid dots: the model, labelled with the
-        number of forecasts in the bin. Rings: Elo alone. Dot size grows with the count; bins with few forecasts are noisy.</>}>
-        <Calibration model={data.calibration.model} baseline={data.calibration.baseline} empty={!played.length} />
-      </Figure>
-      <Scroll>
-        <table>
-          <thead><tr><th>Predicted</th><th className="n">Forecasts</th><th className="n">Average forecast</th><th className="n">Happened</th>
-            <th className="n">Elo only: forecasts</th><th className="n">Happened</th></tr></thead>
-          <tbody>
-            {data.calibration.model.map((b, i) => {
-              const e = data.calibration.baseline[i];
-              return (
-                <tr key={b.lo}><td>{pc(b.lo)}–{pc(b.hi)}</td><td className="n">{b.n}</td>
-                  <td className="n">{b.mean_p == null ? "–" : pc(b.mean_p)}</td><td className="n">{b.freq == null ? "–" : pc(b.freq)}</td>
-                  <td className="n">{e.n}</td><td className="n">{e.freq == null ? "–" : pc(e.freq)}</td></tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Scroll>
+          <h2 className="section-rule">Calibration</h2>
+          <Figure caption={<>
+            Each match gives three forecasts (home win, draw, away win), grouped in 10% bins by predicted probability. A well-calibrated
+            model sits on the dashed line: things it gave 30% happen about 30% of the time. Solid dots: the model, labelled with the
+            number of forecasts in the bin. Rings: Elo alone. Dot size grows with the count; bins with few forecasts are noisy.</>}>
+            <Calibration model={data.calibration.model} baseline={data.calibration.baseline} empty={false} />
+          </Figure>
+          <Scroll>
+            <table>
+              <thead><tr><th>Predicted</th><th className="n">Forecasts</th><th className="n">Average forecast</th><th className="n">Happened</th>
+                <th className="n">Elo only: forecasts</th><th className="n">Happened</th></tr></thead>
+              <tbody>
+                {data.calibration.model.map((b, i) => {
+                  const e = data.calibration.baseline[i];
+                  return (
+                    <tr key={b.lo}><td>{pc(b.lo)}–{pc(b.hi)}</td><td className="n">{b.n}</td>
+                      <td className="n">{b.mean_p == null ? "–" : pc(b.mean_p)}</td><td className="n">{b.freq == null ? "–" : pc(b.freq)}</td>
+                      <td className="n">{e.n}</td><td className="n">{e.freq == null ? "–" : pc(e.freq)}</td></tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Scroll>
+        </>
+      )}
 
       <h2 className="section-rule">Every logged forecast</h2>
       {data.rows.length ? (
         <Scroll>
           <table>
             <thead>
-              <tr className="group"><th colSpan={3} /><th colSpan={4} className="n">Model</th><th colSpan={3} className="n">Elo only</th><th colSpan={4} /></tr>
-              <tr><th>Date</th><th>Round</th><th className="pin">Match</th>
-                <th className="n">Home</th><th className="n">Draw</th><th className="n">Away</th><th className="n">xG</th>
+              <tr className="group"><th /><th colSpan={4} className="n">Model</th><th colSpan={3} className="n">Elo only</th><th colSpan={4} /></tr>
+              <tr><th className="pin">Match</th>
+                <th className="n">Home</th><th className="n">Draw</th><th className="n">Away</th><th className="n" title="Goals the model expects each side to score; not shot-based xG">Exp. goals</th>
                 <th className="n">Home</th><th className="n">Draw</th><th className="n">Away</th>
                 <th>Result</th><th className="n">RPS</th><th className="n">Elo only</th><th>Logged</th></tr>
             </thead>
             <tbody>
               {data.rows.map((r) => (
                 <tr key={`${r.round}|${r.home}|${r.away}`}>
-                  <td>{fmtDate(r.date)}</td><td>{r.round.replace("Matchday", "MD")}</td>
-                  <td className="pin team"><a href={teamHref(r.home)}>{r.home}</a> v <a href={teamHref(r.away)}>{r.away}</a></td>
+                  <td className="pin team"><a href={teamHref(r.home)}>{r.home}</a> v <a href={teamHref(r.away)}>{r.away}</a>
+                    <small className="muted block">{fmtDate(r.date)} · {r.round}</small></td>
                   <Probs p={[r.p_home, r.p_draw, r.p_away]} outcome={r.outcome} />
                   <td className="n">{r.xg_home.toFixed(1)}–{r.xg_away.toFixed(1)}</td>
                   <Probs p={[r.base_p_home, r.base_p_draw, r.base_p_away]} outcome={r.outcome} />

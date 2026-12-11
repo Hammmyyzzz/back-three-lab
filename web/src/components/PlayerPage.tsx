@@ -3,7 +3,8 @@ import type { AppData, PlayerAdvanced, Season } from "../types";
 import { clubName, fmtDate, fmtPos, num, playerHref, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
-import { GROUP_ONE, GROUP_PLURAL, byJobs, cardSource, noOverall, population, scoreLabel, sideScores } from "./ratingUtil";
+import { GROUP_ONE, GROUP_PLURAL, byJobs, cardSource, likely, noOverall, pctOrd, population, scoreItems, scoreLabel, sideScores } from "./ratingUtil";
+import { Scores } from "./Scores";
 import { Jobs } from "./Jobs";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
@@ -142,7 +143,6 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
     const headline = matches != null
       ? `${player}: ${plural(goals, "goal")} and ${plural(assists, "assist")} in ${plural(matches, "Champions League match", "Champions League matches")} ${since}`
       : `${player}: ${fbMinutes.toLocaleString()} Champions League minutes ${since}`;
-    const ci = rated?.ci?.rating[rated.main];
     // No overall rating for his position (midfielders): his separate scores instead, minutes move to the sample line.
     const none = rated ? noOverall(data.player_ratings, rated.main) : null;
     const side = rated && rg?.rating != null && !byJobs(data.player_ratings, rated.main)
@@ -152,29 +152,25 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
       { value: String(goals), label: "goals" },
       { value: String(assists), label: "assists" },
     ];
-    if (rated && none) {
-      for (const s of Object.keys(data.player_ratings.scores?.[rated.main] ?? {})) {
-        const v = rg?.scores?.[s], r = rated.ci?.scores?.[rated.main]?.[s];
-        stats.push({ value: [{ text: v == null ? "–" : String(Math.round(v)), tone: "a" }],
-          label: `${scoreLabel(data.player_ratings, rated.main, s)}, ${among}${r ? `, 90% range ${Math.round(r[0])}–${Math.round(r[1])}` : ""}` });
-      }
-    } else {
-      // Four figures fit the card: with an all-round score beside the rating, minutes move to the sample line.
-      if (!side.length) stats.push({ value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: `minutes, from ${cov.stats_source}` });
-      if (rated && rg?.rating != null) stats.push({
-        value: [{ text: String(Math.round(rg.rating)), tone: "a" }],
-        label: `statistical rating ${among}${ci ? `, 90% range ${Math.round(ci[0])}–${Math.round(ci[1])}` : ""}`,
-      });
-      for (const s of side) {
-        const v = rg?.scores?.[s];
-        if (v != null) stats.push({ value: [{ text: String(Math.round(v)), tone: "a" }],
-          label: `${data.player_ratings.scores![rated!.main]![s].label.toLowerCase()}, every rated stat equally weighted` });
-      }
+    // His composite scores as percentiles (midfielders: Shooting, assists per 90, Defensive work).
+    const scoreCards = rated ? scoreItems(data.player_ratings, rated, rated.main).filter((i) => i.value != null) : [];
+    // Four figures fit the card: goals and assists, then the scores; minutes join them only if there is room. With
+    // three scores (midfielders) the assist count gives way: it is in the headline already.
+    if (scoreCards.length >= 3) stats.splice(1, 1);
+    if (scoreCards.length < 2) stats.push({ value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: `minutes, from ${cov.stats_source}` });
+    for (const i of scoreCards.slice(0, 4 - stats.length)) {
+      stats.push({ value: [{ text: pctOrd(i.value!), tone: "a" }],
+        label: `${i.name}${i.stats ? ` (${i.stats})` : ""}, percentile ${among}${i.range ? `, ${likely(i.range)}` : ""}` });
+    }
+    for (const s of side) {
+      const v = rg?.scores?.[s];
+      if (v != null && stats.length < 4) stats.push({ value: [{ text: pctOrd(v), tone: "a" }],
+        label: `${data.player_ratings.scores![rated!.main]![s].label.toLowerCase()}, every rated stat equally weighted, percentile` });
     }
     return {
       kicker: `${cardSource(data.player_ratings).kicker}Scouting report${club ? ` · ${club}` : ""}${position ? ` · ${position}` : ""}`,
       headline, stats, note: none ?? undefined,
-      sample: [matches != null ? plural(matches, "match", "matches") : null, (none || side.length) && fbMinutes ? `${fbMinutes.toLocaleString()} ${cov.stats_source} minutes` : null,
+      sample: [matches != null ? plural(matches, "match", "matches") : null, (none || side.length || stats.length >= 4) && fbMinutes ? `${fbMinutes.toLocaleString()} ${cov.stats_source} minutes` : null,
         rated?.ci ? `${none ? "scores" : "rating"} from ${rated.ci.matches} ${data.player_ratings.source === "Sportmonks" ? "matches of Sportmonks statistics" : "FBref match reports"}` : null,
         fb.length ? `${cov.stats_source} ${[...new Set(fb.map((f) => f.season))].sort().join(", ")}` : null].filter(Boolean).join(" · "),
       date: `data to ${fmtDate(data.generated)}${cardSource(data.player_ratings).date}`,
@@ -205,23 +201,21 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
         ) : board.length > 0 && (
           <p>{player} is on the {andList(board.map((x) => x.season))} leaderboard{board.length > 1 ? "s" : ""} for {andList(clubs)}.</p>
         )}
-        {rated && rg && (rg.rating != null ? (
+        {rated && rg && (
           <><p>
-            {byJobs(data.player_ratings, rated.main) ? <>Rated as {/^[aeiou]/.test(GROUP_ONE[rated.main]) ? "an" : "a"} {GROUP_ONE[rated.main]}{rated.alt ? ` (also ${GROUP_ONE[rated.alt]})` : ""}: </> : null}
-            Statistical rating <b>{Math.round(rg.rating)}</b> out of 100 among the {population(data.player_ratings, rated.main).length}{" "}
-            {GROUP_PLURAL[rated.main]} with {data.player_ratings.min_minutes}+ minutes
-            {rated.ci?.rating[rated.main] ? ` (90% range ${Math.round(rated.ci.rating[rated.main]![0])}–${Math.round(rated.ci.rating[rated.main]![1])})` : ""},
+            {byJobs(data.player_ratings, rated.main) ? <>Rated as {/^[aeiou]/.test(GROUP_ONE[rated.main]) ? "an" : "a"} {GROUP_ONE[rated.main]}{rated.alt ? ` (also ${GROUP_ONE[rated.alt]})` : ""}. </> : null}
+            {noOverall(data.player_ratings, rated.main) ? `${noOverall(data.player_ratings, rated.main)}. ` : null}
+            Percentiles among the {population(data.player_ratings, rated.main).length} {GROUP_PLURAL[rated.main]} with {data.player_ratings.min_minutes}+ minutes,
             {" "}from {data.player_ratings.source} statistics adjusted for {byJobs(data.player_ratings, rated.main) ? "possession and " : ""}opponent strength.{" "}
             {!byJobs(data.player_ratings, rated.main) && sideScores(data.player_ratings, rated.main).map((s) => {
-              const v = rg.scores?.[s], r = rated.ci?.scores?.[rated.main]?.[s];
-              return v == null ? null : <span key={s}>{scoreLabel(data.player_ratings, rated.main, s)} <b>{Math.round(v)}</b>
-                {r ? ` (90% range ${Math.round(r[0])}–${Math.round(r[1])})` : ""}.{" "}</span>;
+              const v = rg.scores?.[s];
+              return v == null ? null : <span key={s}>{scoreLabel(data.player_ratings, rated.main, s)}: <b>{pctOrd(v)}</b> percentile.{" "}</span>;
             })}
             <a href={`#ratings/${rated.main}`}>All {GROUP_PLURAL[rated.main]}</a>
-          </p>{byJobs(data.player_ratings, rated.main) && <Jobs data={data.player_ratings} p={rated} group={rated.main} />}</>
-        ) : noOverall(data.player_ratings, rated.main) && (
-          <p>{noOverall(data.player_ratings, rated.main)}. <a href={`#ratings/${rated.main}`}>All {GROUP_PLURAL[rated.main]}</a></p>
-        ))}
+          </p>
+          <Scores data={data.player_ratings} p={rated} group={rated.main} />
+          {byJobs(data.player_ratings, rated.main) && <Jobs data={data.player_ratings} p={rated} group={rated.main} />}</>
+        )}
         {latest && <p>{seasonSentence(latest, current, clubs.length > 1)}</p>}
         {sources && <p className="sources">{sources}</p>}
       </div>
@@ -269,7 +263,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
               </tbody>
             </table>
           </Scroll>
-          <p className="note">Champions League only. Rows are matched to the leaderboards by player, not by name, so two players with one name are never merged; a leaderboard name spelled differently from {cov.stats_source} is not linked.</p>
+          <p className="note">Champions League only. Two players who share a name are kept apart. If a leaderboard spells a name differently from {cov.stats_source}, the two are not joined up.</p>
         </section>
       )}
     </>

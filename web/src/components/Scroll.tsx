@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
- * A table box that scrolls sideways on narrow screens. When columns are hidden off the
- * right edge it says so underneath, so a clipped column never looks like a broken page.
+ * A table box that scrolls sideways when the table is wider than the page. When columns are hidden off the
+ * right edge it says so above the table (where it is seen before a long table), at every screen width.
  */
 export function Scroll({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -24,8 +24,8 @@ export function Scroll({ children }: { children: ReactNode }) {
   }, []);
   return (
     <>
-      <div className="scroll" ref={ref}>{children}</div>
-      {wide && <p className="scroll-hint" aria-hidden="true" style={{ visibility: more ? "visible" : "hidden" }}>More columns: swipe the table sideways →</p>}
+      {wide && <p className="scroll-hint" aria-hidden="true" style={{ visibility: more ? "visible" : "hidden" }}>More columns to the right: scroll or swipe the table sideways →</p>}
+      <div className={`scroll${more ? " more" : ""}`} ref={ref}>{children}</div>
     </>
   );
 }

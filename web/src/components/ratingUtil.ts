@@ -1,4 +1,5 @@
 import type { PlayerRatings, PosGroup, Range, RatedPlayer } from "../types";
+import { ordinal } from "../data";
 
 /** The groups players are rated in: line-up roles on Sportmonks, the four positions on FBref. */
 export const groupList = (data: PlayerRatings): PosGroup[] =>
@@ -85,7 +86,7 @@ export const cardSource = (data: PlayerRatings) => ({
 export const noOverall = (data: PlayerRatings, g: PosGroup) =>
   data.no_overall?.[g] ? `Overall rating not available: ${data.no_overall[g]}` : null;
 
-/** "Attacking output (non-penalty goals, shots)": a separate score with the stats it uses. */
+/** "Shooting (non-penalty goals, shots)": a separate score with the stats it uses. */
 export const scoreLabel = (data: PlayerRatings, g: PosGroup, s: string) => {
   const d = data.scores?.[g]?.[s];
   if (!d) return s;
@@ -111,8 +112,8 @@ const PHRASE: Record<string, [string, string]> = {
   tackles_won: ["wins far more tackles", "edges tackles"], interceptions: ["makes far more interceptions", "edges interceptions"],
   fouls: ["commits far fewer fouls", "commits fewer fouls"], save_pct: ["saves a far higher share", "edges save %"],
   goals_against: ["concedes far fewer", "edges goals against"], clean_sheets: ["keeps far more clean sheets", "edges clean sheets"],
-  attack: ["is far ahead on attacking output", "edges attacking output"], defence: ["is far ahead on defensive work", "edges defensive work"],
-  rating: ["rates far higher overall", "edges the overall rating"],
+  attack: ["is far ahead on shooting", "edges shooting"], defence: ["is far ahead on defensive work", "edges defensive work"],
+  rating: ["rates far higher on the statistical rating", "edges the statistical rating"],
   key_passes: ["creates far more chances", "creates more chances"], passes: ["passes far more", "edges passes"],
   pass_pct: ["passes far more accurately", "edges pass accuracy"],
   final_third_passes: ["passes far more in the final third", "edges final-third passes"],
@@ -158,4 +159,45 @@ export function clearestHeadline(a: string, b: string, items: HeadlineItem[], wh
   // "edges passes and final-third passes", not "edges passes and edges final-third passes"
   const [s1, s2] = [say(first), say(next)];
   return s1.startsWith("edges ") && s2.startsWith("edges ") ? `${name(first)} ${s1} and ${s2.slice(6)}` : `${name(first)} ${s1} and ${s2}`;
+}
+
+/** A percentile as an ordinal: "6th", "<1st" below one. */
+export const pctOrd = (v: number) => (v < 1 ? "<1st" : ordinal(Math.round(v)));
+/** One end of a 90% range in words: "the bottom" and "the top" at the ends, else the ordinal. */
+const rangeEnd = (v: number) => (v < 1 ? "the bottom" : v >= 99.5 ? "the top" : ordinal(Math.round(v)));
+/** "likely between 1st and 12th": a percentile's 90% range in words. */
+export const likely = (r: NonNullable<Range>) => `likely between ${rangeEnd(r[0])} and ${rangeEnd(r[1])}`;
+/** What "likely" means, for the tooltip beside it. */
+export const likelyTip = (matches: number | undefined, source: string) =>
+  `The 90% range: the player's ${matches ?? ""} matches of ${source} figures resampled 2,000 times; 90% of the results fall in it. See Methods.`.replace("  ", " ");
+
+/** Composite scores and the stats shown beside them as percentiles, for one player in one group. */
+export interface ScoreItem { key: string; name: string; stats: string | null; value: number | null; range: Range | null | undefined }
+/**
+ * What a player is summed up by in a group. Where there is no overall rating (FBref midfielders): Shooting,
+ * assists per 90 as a stat of its own, and Defensive work. Elsewhere the statistical rating, named with its stats.
+ */
+export function scoreItems(data: PlayerRatings, p: RatedPlayer, g: PosGroup): ScoreItem[] {
+  const r = p.groups[g];
+  const statsOf = (ks: string[]) => ks.map((k) => data.stats[k]?.label.toLowerCase() ?? k).join(", ");
+  if (noOverall(data, g)) {
+    const subs = Object.entries(data.scores?.[g] ?? {}).map(([s, d]): ScoreItem => ({
+      key: s, name: d.label, stats: statsOf(d.stats), value: r?.scores?.[s] ?? null, range: p.ci?.scores?.[g]?.[s],
+    }));
+    const assists: ScoreItem[] = data.features[g].includes("assists")
+      ? [{ key: "assists", name: "Assists per 90", stats: null, value: r?.pct.assists ?? null, range: p.ci?.pct[g]?.assists }] : [];
+    // Shooting, then assists, then the defensive score.
+    return [...subs.slice(0, 1), ...assists, ...subs.slice(1)];
+  }
+  return [{ key: "rating", name: byJobs(data, g) ? "Rating" : "Statistical rating", stats: byJobs(data, g) ? null : statsOf(data.features[g]),
+    value: r?.rating ?? null, range: p.ci?.rating[g] }];
+}
+/** The note under a midfielder's scores where passing is missing from the data. */
+export const CREATIVE_NOTE = "Creative play (passing, chances created) isn't measured in our current data, so these scores undersell playmakers.";
+/** "Defensive work: too close to call (ranges overlap)", the same overlap rule as the stat rows. */
+export function scoreVerdict(name: string, a: { name: string; range: Range | undefined }, b: { name: string; range: Range | undefined }) {
+  const v = verdict(a, b, false, "");
+  const text = v.edge ? `clear edge to ${v.edge === "a" ? a.name : b.name} (ranges don't overlap)`
+    : v.text.startsWith("No range") ? v.text.replace(/ \(\)$/, "").replace(/^No/, "no") : "too close to call (ranges overlap)";
+  return { text: `${name}: ${text}`, edge: v.edge, v };
 }

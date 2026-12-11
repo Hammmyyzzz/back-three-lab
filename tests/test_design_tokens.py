@@ -79,7 +79,9 @@ class Tokens(unittest.TestCase):
                     bad.append(f"{rel}:{i} inline font or colour style")
                 if re.search(r'\b(fill|stroke)="(?!none")', code):
                     bad.append(f"{rel}:{i} SVG colour attribute (use a class)")
-                if re.search(r"(Barlow|Inter\b|Arial|Helvetica|monospace|sans-serif)", code) and f.name != "card.ts":
+                # "Inter" is also a club: a quoted club name ("Inter", "Inter Milan") is not a font family.
+                fonts = re.sub(r'"Inter( Milan)?"', "", code)
+                if re.search(r"(Barlow|Inter\b|Arial|Helvetica|monospace|sans-serif)", fonts) and f.name != "card.ts":
                     bad.append(f"{rel}:{i} font family named in a component")
         card = (SRC / "components" / "card.ts").read_text(encoding="utf-8")
         self.assertNotRegex(card, r"[\"'](?:Barlow|Inter|Arial)", "card.ts names a font family instead of reading the tokens")

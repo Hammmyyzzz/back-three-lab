@@ -89,12 +89,19 @@ export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, labelled,
               <circle className="old" cx={xa} cy={y} r={5} />
               <circle className={c ?? "faint"} cx={xb} cy={y} r={6} />
               {/* Direct labels: name the two dots on the first row instead of a legend. */}
-              {i === 0 && (
-                <>
-                  <text x={xa} y={y - 12} textAnchor={xa < xb ? "end" : "start"}>{oldLabel}</text>
-                  <text x={xb} y={y - 12} textAnchor={xa < xb ? "start" : "end"} className={c ? `${c}` : undefined}>{newLabel}</text>
-                </>
-              )}
+              {i === 0 && (() => {
+                // Each label sits on the outer side of its dot. If the outer one would run into the Change column
+                // it turns inward (ending at its dot), and if the two labels would then touch, the inner one moves up a line.
+                const charW = 7.2, edge = width - changeW - 6;
+                const up = xa < xb, outer = up ? newLabel : oldLabel, xo = up ? xb : xa, xi = up ? xa : xb, inner = up ? oldLabel : newLabel;
+                const turn = xo + outer.length * charW > edge;
+                const clash = turn && xo + 6 - outer.length * charW < xi + 6;
+                const textAt = (text: string, xx: number, anchor: "start" | "end", dy: number, cls?: string) =>
+                  <text x={xx} y={y - dy} textAnchor={anchor} className={cls}>{text}</text>;
+                const outerEl = turn ? textAt(outer, xo + 6, "end", 12, up ? c : undefined) : textAt(outer, xo, "start", 12, up ? c : undefined);
+                const innerEl = textAt(inner, xi, "end", clash ? 26 : 12, up ? undefined : c);
+                return <>{outerEl}{innerEl}</>;
+              })()}
               {named && !narrow && (
                 <>
                   <text x={xa + (xa < xb ? -9 : 9)} y={y + 4.5} textAnchor={xa < xb ? "end" : "start"}>{fmt(r.a)}</text>

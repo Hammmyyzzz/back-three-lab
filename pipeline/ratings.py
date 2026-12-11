@@ -10,7 +10,7 @@ What it does, in order:
      (the first code of e.g. "MFFW"; the second code is offered as an alternative group).
   2. Opponent strength: FBref only has season totals, so a player is credited with his
      club's average pre-match opponent Elo in that season (every match, knockouts too).
-     Attacking output (goals, assists, shots) is scaled by exp(elo_coef * gap / 100) and a
+     Goals, assists and shots are scaled by exp(elo_coef * gap / 100) and a
      keeper's goals against by the inverse, where elo_coef is the goals model's Elo
      coefficient and gap is how much stronger than average the opponents were. Tackles,
      interceptions, crosses, fouls and save % are left as they are.
@@ -99,7 +99,7 @@ RATIO = {"save_pct": ("saves", "shots_on_target_against"), "pass_pct": ("accurat
 # opponent-adjusted percentiles as the rating, shown as a percentile among the position).
 NO_OVERALL = {"MF": "no passing data in our sources"}
 CANDIDATES, SELECT = [], []
-SUBSCORES = {"MF": {"attack": ("Attacking output", ["np_goals", "shots"]),
+SUBSCORES = {"MF": {"attack": ("Shooting", ["np_goals", "shots"]),
                     "defence": ("Defensive work", ["tackles_won", "interceptions"])}}
 if SRC == "sportmonks":
     # Sportmonks records every player's passing, chance creation, dribbles, duels and clearances in every match,

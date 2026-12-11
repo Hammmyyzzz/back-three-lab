@@ -29,9 +29,9 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
 
   const era: [string, string][] = [
     [nw.goals_pg.toFixed(2), `goals per match in the league phase, vs ${o.goals_pg.toFixed(2)} in the old group stage`],
-    [`${nw.draw_pct}%`, `draws, vs ${o.draw_pct}% before (${signed(nw.draw_pct - o.draw_pct, 1)} pts)`],
-    [`${nw.big_wins_pct}%`, `matches won by 3+ goals, vs ${o.big_wins_pct}%`],
-    [`${nw.home_win_pct}%`, `home wins, vs ${o.home_win_pct}%`],
+    [`${nw.draw_pct.toFixed(1)}%`, `draws, vs ${o.draw_pct.toFixed(1)}% before (${signed(nw.draw_pct - o.draw_pct, 1)} percentage points)`],
+    [`${nw.big_wins_pct.toFixed(1)}%`, `matches won by 3+ goals, vs ${o.big_wins_pct.toFixed(1)}%`],
+    [`${nw.home_win_pct.toFixed(1)}%`, `home wins, vs ${o.home_win_pct.toFixed(1)}%`],
   ];
 
   return (
@@ -54,7 +54,7 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
         <button className="chip" aria-pressed={!depth} onClick={() => setDepth(false)}>Points per match</button>
         <button className="chip" aria-pressed={depth} onClick={() => setDepth(true)}>Rounds reached</button>
       </div>
-      <Figure caption={<>Each row is a club with 12+ matches in both formats. Hollow dot: old format, 2021/22 to 2023/24. Solid dot: new format, from 2024/25. Clubs that improved are highlighted; the change column gives the difference.</>}>
+      <Figure caption={<>Each row is a club with 12+ matches in both formats. Hollow dot: old format, 2021/22 to 2023/24. Solid dot: new format, from 2024/25. Clubs that improved are in blue and clubs that declined in orange; the change column gives the difference.</>}>
         <Dumbbell
           rows={rows.map((c) => ({ key: c.team, label: c.team, a: c.a, b: c.b, link: true }))}
           fmt={(v) => v.toFixed(depth ? 1 : 2)}
