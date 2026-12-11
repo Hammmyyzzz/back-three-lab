@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Bracket as BracketData, BracketTeam, KnockoutLeg, KnockoutRound, SlotCandidate, WithAbsences } from "../types";
 import { fmtDate, num, pct, teamHref } from "../data";
 import {
@@ -9,8 +9,9 @@ import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { downloadBracketCard } from "./card";
 import { Absences, absenceClubs, type AbsenceRow } from "./Absences";
+import { Club, HeroNum, Info, Kit, PageHead, heat, kitVars } from "./ui";
 
-const VIEWS = [["odds", "Odds by round"], ["likely", "Most likely bracket"], ["mine", "Make your own"]] as const;
+const VIEWS = [["odds", "Odds"], ["likely", "Most likely"], ["mine", "Make your own"]] as const;
 type View = (typeof VIEWS)[number][0];
 const STORE = "btl-bracket-2026-27";
 
@@ -53,9 +54,10 @@ export function Bracket({ b, args, absences, absencesNote }: { b: BracketData; a
   const anyLegs = b.legs.length > 0;
   return (
     <section>
-      <p className="kicker">Bracket · model estimates</p>
-      <h1>{fav.team} are {pct(fav.win)} to win the 2026/27 Champions League</h1>
-      <p className="lede">
+      <PageHead num={<HeroNum value={pct(fav.win)} label={`${fav.team}, win chance`} />}>
+      <h1>{fav.team} the favourites</h1>
+      <p className="lede head-row">Model estimates from {num(b.sims)} simulated seasons.
+        <Info label="How the bracket is simulated">
         {b.league_complete
           ? "The league phase is over, so the positions are real. "
           : `The rest of the league phase and every knockout tie, played ${num(b.sims)} times with the tested goals model, from the real table after ${fmtDate(b.after)}. `}
@@ -64,7 +66,9 @@ export function Bracket({ b, args, absences, absencesNote }: { b: BracketData; a
           : "The draws are not made yet, so each run makes its own draw under UEFA's rules. "}
         Two legs with home advantage in each, extra time and then penalties as a coin flip; the final is at
         the {b.final_venue.stadium}{b.final_venue.home_club ? `, home advantage only for ${b.final_venue.home_club}` : ", a neutral ground"}.
+        </Info>
       </p>
+      </PageHead>
       <div className="controls" role="group" aria-label="View">
         {VIEWS.map(([v, label]) => (
           <button key={v} className="chip" aria-pressed={v === view} onClick={() => setView(v)}>{label}</button>
@@ -78,11 +82,12 @@ export function Bracket({ b, args, absences, absencesNote }: { b: BracketData; a
       )}
       {view === "likely" && <Likely b={b} />}
       {view === "mine" && <Mine b={b} code={args[0] === "mine" ? args[1] : undefined} />}
-      <p className="note">
-        Model estimates, not certainties. Every figure is the share of {num(b.sims)} simulated seasons; the goals model
+      <p className="note head-row">
+        <span>Model estimates, not certainties. Rules checked against the real 2024/25 and 2025/26 brackets.</span>
+        <Info label="About the rules">Every figure is the share of {num(b.sims)} simulated seasons; the goals model
         and its walk-forward test are in <a href="#methods">Methods</a>. The bracket follows UEFA's rules
         (league positions 1-8 to the round of 16, 9-24 to the play-offs, fixed paths, the better-placed club at home in
-        the second leg), checked against the real 2024/25 and 2025/26 brackets.
+        the second leg), checked against the real 2024/25 and 2025/26 brackets.</Info>
       </p>
     </section>
   );
@@ -98,7 +103,7 @@ function Odds({ b, absences }: { b: BracketData; absences?: WithAbsences }) {
   const cell = (r: BracketTeam, k: R, strong = false) => {
     const t = share(r[k]), a = hasAbs && showAbs ? share(absences!.bracket[r.team][k]) : t;
     return (
-      <td className={strong ? "n strong" : "n"}>
+      <td {...heat(r[k], `${strong ? "n strong" : "n"}${k === "win" && r.team === b.teams[0].team ? " top" : ""}`)}>
         {t}{a !== t && <span className="abs-val" title="With known absences (adjustment, not part of the tested model)">{a}</span>}
       </td>
     );
@@ -114,7 +119,8 @@ function Odds({ b, absences }: { b: BracketData; absences?: WithAbsences }) {
   ];
   return (
     <>
-      <h2 className="gap">Each club's chance of reaching each round</h2>
+      <h2 className="gap head-row">Chance of reaching each round
+        <Info label="About the columns">"Knockouts" is a top-24 finish; "Top 8" goes straight to the round of 16 (the same runs as the Simulator).</Info></h2>
       {hasAbs && (
         <div className="controls" role="group" aria-label="Known absences">
           <button className="chip" aria-pressed={showAbs} onClick={() => setShowAbs((v) => !v)}>Show with known absences</button>
@@ -127,7 +133,7 @@ function Odds({ b, absences }: { b: BracketData; absences?: WithAbsences }) {
           <tbody>
             {sort.sorted.map((r) => (
               <tr key={r.team}>
-                <td className="team pin"><a href={teamHref(r.team)}>{r.team}</a></td>
+                <td className="team pin"><Club team={r.team} /></td>
                 {cell(r, "ko")}{cell(r, "top8")}{cell(r, "r16")}
                 {cell(r, "qf")}{cell(r, "sf")}{cell(r, "final")}
                 {cell(r, "win", true)}
@@ -136,13 +142,10 @@ function Odds({ b, absences }: { b: BracketData; absences?: WithAbsences }) {
           </tbody>
         </table>
       </Scroll>
-      <p className="caption">
-        "Knockouts" is a top-24 finish; "Top 8" goes straight to the round of 16 (the same runs as the Simulator).{" "}
-        {!all && b.teams.length > rows.length && <button className="linkish" onClick={() => setAll(true)}>Show all {b.teams.length} clubs</button>}
-      </p>
+      {!all && b.teams.length > rows.length && <p className="caption"><button className="linkish" onClick={() => setAll(true)}>Show all {b.teams.length} clubs</button></p>}
 
-      <h2 className="gap">Possible opponents</h2>
-      <p className="lede">Who a club meets depends on the final table and the draws. These are its most likely opponents in each round, as a share of the runs in which it gets there.</p>
+      <h2 className="gap head-row">Possible opponents
+        <Info label="About opponents">Who a club meets depends on the final table and the draws. These are its most likely opponents in each round, as a share of the runs in which it gets there.</Info></h2>
       <div className="controls">
         <label className="small" htmlFor="bk-club">Club</label>
         <select id="bk-club" value={club} onChange={(e) => setClub(e.target.value)}>
@@ -156,7 +159,7 @@ function Odds({ b, absences }: { b: BracketData; absences?: WithAbsences }) {
             <tr key={k}>
               <td>{label}</td>
               <td className="n">{share(p)}</td>
-              <td>{opp[k]!.map(([c, s], i) => <span key={c}>{i > 0 && " · "}<a className="team" href={teamHref(c)}>{c}</a> {share(s)}</span>)}</td>
+              <td>{opp[k]!.map(([c, s]) => <span key={c} className="opp"><Club team={c} /> <span className="n">{share(s)}</span></span>)}</td>
             </tr>
           ))}
         </tbody>
@@ -173,7 +176,7 @@ function Cand({ c, pos }: { c: SlotCandidate[] | undefined; pos: Record<string, 
   const at = (n: string) => (pos[n] ? <small className="muted">{pos[n]} </small> : null);
   return (
     <span className="bk-line">
-      <span className="bk-name">{at(name)}<a className="team" href={teamHref(name)}>{name}</a>
+      <span className="bk-name">{at(name)}<Kit team={name} /><a className="team" href={teamHref(name)}>{name}</a>
         {alt.map(([n2, s2]) => <small key={n2} className="muted"> or {n2} {share(s2)}</small>)}</span>
       <span className="n">{share(p)}</span>
     </span>
@@ -202,18 +205,18 @@ function Likely({ b }: { b: BracketData }) {
   const champ = b.slots.champion ?? [];
   return (
     <>
-      <h2 className="gap">The most likely bracket</h2>
-      <p className="lede">
+      <h2 className="gap head-row">The most likely bracket
+        <Info label="About the most likely bracket">
         {b.league_complete
           ? "From the real final table. "
           : <>From the single most likely final table (positions shown before each club), with the knockouts played {num(b.sims)} times from there. </>}
         Each box shows the club found in that slot most often, and how often; where the draw decides between two
         clubs, both are shown. The top half is the side of the league winner's place. These slot figures assume that
         table, so they differ a little from the odds by round, which allow for every possible table.
-      </p>
+        </Info></h2>
       {([0, 1] as const).map((h) => (
         <div className="bk-half" key={h}>
-          <h3>{h === 0 ? "Top half: the league winner's side" : "Bottom half: the runner-up's side"}</h3>
+          <h3>{h === 0 ? "Top half · league winner's side" : "Bottom half · runner-up's side"}</h3>
           <div className="bk-cols">
             <div className="bk-col"><p className="bk-round">Knockout play-offs</p>
               {TREE_ORDER.map((k) => T("Playoffs", `po${h}${k}s`, `po${h}${k}u`))}</div>
@@ -297,6 +300,13 @@ function Mine({ b, code }: { b: BracketData; code?: string }) {
   const chance = picked.reduce((p, t) => p * (pickChance(t) ?? 1), 1);
   const bold = picked.filter((t) => !t.locked).map((t) => ({ t, p: pickChance(t)! })).sort((x, y) => x.p - y.p)[0];
   const champion = ties[ties.length - 1].winner;
+  // Easter egg: a short burst in the champion's kit colours when the last tie is picked (not on a bracket that loads complete).
+  const wasComplete = useRef(complete);
+  const [party, setParty] = useState(false);
+  useEffect(() => {
+    if (complete && !wasComplete.current) { setParty(true); const t = setTimeout(() => setParty(false), 1600); wasComplete.current = complete; return () => clearTimeout(t); }
+    wasComplete.current = complete;
+  }, [complete]);
   const loser = (t: Tie) => (t.winner === t.clubA ? t.clubB : t.clubA);
   const boldWords = bold ? `${bold.t.winner} over ${loser(bold.t)}, ${ROUND_LABEL[bold.t.round].toLowerCase()}` : "";
   const boldText = bold ? `${bold.t.winner} over ${loser(bold.t)} (${pct(bold.p)}, ${ROUND_LABEL[bold.t.round].toLowerCase()})` : "";
@@ -334,7 +344,7 @@ function Mine({ b, code }: { b: BracketData; code?: string }) {
 
   const half = (h: 0 | 1) => (
     <div className="bk-half" key={h}>
-      <h3>{h === 0 ? "Top half: the league winner's side" : "Bottom half: the runner-up's side"}</h3>
+      <h3>{h === 0 ? "Top half · league winner's side" : "Bottom half · runner-up's side"}</h3>
       <div className="bk-cols">
         <div className="bk-col"><p className="bk-round">Knockout play-offs</p>
           {TREE_ORDER.map((k) => <PickTie key={k} t={byId[`po${h}${k}`]} pick={pick} pos={pos} />)}</div>
@@ -349,24 +359,24 @@ function Mine({ b, code }: { b: BracketData; code?: string }) {
 
   return (
     <>
-      <h2 className="gap">{from === "shared" ? "A shared bracket" : "Pick the winner of every tie"}</h2>
-      <p className="lede">
+      <h2 className="gap head-row">{from === "shared" ? "A shared bracket" : "Pick every tie"}
+        <Info label="About your bracket">
         {b.league_complete ? "The real league table. " : "The positions are the single most likely final table. "}
         {b.draws === null
           ? "The draws are not made yet, so this uses one possible draw; try another to see a different path. "
           : b.draws.length > 1 ? "The pairings made so far are real; the rest of the draw is one possibility. " : "All the pairings are real. "}
         Each club shows the model's chance of winning that tie. Ties already played are filled in with the real winner.
-      </p>
+        </Info></h2>
       {from === "shared" && <p className="small"><button className="chip" onClick={startOwn}>Make your own instead</button></p>}
       <div className="figs bk-figs">
         <div className="fig"><b className={champion ? "accent" : "pending"}>{champion ?? "Not picked"}</b><span>{from === "shared" ? "Champions in this bracket" : "Your champions"}</span></div>
         <div className="fig"><b className={complete ? "" : "pending"}>{complete ? oneIn(chance) : `${picked.length} of ${ties.length}`}</b>
-          <span>{complete ? `Chance ${from === "shared" ? "this" : "your whole"} bracket comes true (model estimate)` : "Ties picked; pick them all for the chance it comes true"}</span></div>
+          <span>{complete ? "Chance it comes true (model estimate)" : "Ties picked"}</span></div>
         <div className="fig"><b className={bold ? "support" : "pending"}>{bold ? pct(bold.p) : "–"}</b>
-          <span>{bold ? <><span className="pill bold-pick">Boldest pick</span> {boldWords}</> : "Your least likely pick shows here"}</span></div>
+          <span>{bold ? <><span className="pill bold-pick">Boldest pick</span> {boldWords}</> : "Boldest pick"}</span></div>
       </div>
       <div className="share" role="group" aria-label="Your bracket">
-        <button className="chip" onClick={favourites}>Fill the rest with favourites</button>
+        <button className="chip" onClick={favourites}>Fill with favourites</button>
         <button className="chip" onClick={() => setState((s) => ({ ...s, picks: {} }))}>Clear picks</button>
         {canRedraw && <button className="chip" onClick={redraw}>Try another draw</button>}
         <button className="chip" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
@@ -374,6 +384,15 @@ function Mine({ b, code }: { b: BracketData; code?: string }) {
           {busy ? "Drawing…" : "Download image"}
         </button>
       </div>
+      {party && champion && (
+        <div className="celebrate" role="status" style={kitVars(champion)}>
+          <span className="burst" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => {
+            const t = Math.PI * (0.1 + 0.8 * (i / 11)), r = 110 + (i % 3) * 30;
+            return <i key={i} style={{ "--bx": `${Math.round(-Math.cos(t) * r)}px`, "--by": `${Math.round(-Math.sin(t) * r)}px` } as React.CSSProperties} />;
+          })}</span>
+          <b>Bracket complete</b> <Kit team={champion} />{champion}
+        </div>
+      )}
       {half(0)}
       {half(1)}
       <div className="bk-half">
@@ -389,7 +408,7 @@ function PickTie({ t, pick, pos }: { t: Tie; pick: (t: Tie, club: string | null)
   const side = (club: string | null, p: number | null, placeholder: string) => (
     <button className="bk-pick" aria-pressed={club !== null && t.winner === club} disabled={!club || t.locked}
       onClick={() => pick(t, club)}>
-      <span className="bk-name">{club && showPos && pos[club] ? <small className="bk-pos">{pos[club]} </small> : null}{club ?? <span className="muted">{placeholder}</span>}</span>
+      <span className="bk-name">{club && showPos && pos[club] ? <small className="bk-pos">{pos[club]} </small> : null}{club && <Kit team={club} />}{club ?? <span className="muted">{placeholder}</span>}</span>
       <span className="n">{p === null ? "" : pct(p)}</span>
     </button>
   );

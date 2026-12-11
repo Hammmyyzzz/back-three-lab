@@ -39,12 +39,10 @@ export function Methods({ data }: { data: AppData }) {
 
   return (
     <section className="prose-page">
-      <p className="kicker">Methods</p>
-      <h1>How the numbers are made, and how well they test</h1>
+      <h1>How the numbers are made</h1>
       <p className="standfirst">
-        Everything here is rebuilt from the match files after every matchday. The goals model was chosen on one
-        season and then checked on another it never saw; the results below are from that check, not from the data
-        it was fitted on.
+        Rebuilt after every matchday. The goals model was chosen on one season and checked on another it never saw;
+        the results below are from that check.
       </p>
       <DataCredit source={PR.source} />
       <ul className="toc">

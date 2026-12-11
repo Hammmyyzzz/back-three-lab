@@ -7,14 +7,15 @@ import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
 import { Jobs } from "./Jobs";
+import { Club, Info, Rk } from "./ui";
 
 /** Pick one player by typing: the list offers every rated player; only an exact name is taken. */
-function Picker({ label, value, names, onPick }: { label: string; value: string; names: string[]; onPick: (n: string) => void }) {
+function Picker({ label, value, names, onPick, tone }: { label: string; value: string; names: string[]; onPick: (n: string) => void; tone: "a" | "b" }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   const id = `pick-${label.replace(/\W/g, "")}`;
   return (
-    <label className="picker">
+    <label className={`picker ${tone}`}>
       <span>{label}</span>
       <input list={`${id}-list`} value={text} aria-label={label} autoComplete="off"
         onChange={(e) => { setText(e.target.value); if (names.includes(e.target.value)) onPick(e.target.value); }}
@@ -31,7 +32,7 @@ function Side({ p, group, setGroup, tone, data, sharedNone }: {
   return (
     <div className={`cmp-head ${tone}`}>
       <h2><a href={playerHref(p.id)}>{p.player}</a></h2>
-      <p className="muted">{p.clubs.map(clubName).join(", ")} · {num(p.minutes)} minutes, {p.seasons.join(", ")}</p>
+      <p className="muted">{p.clubs.map((c, i) => <span key={c}>{i > 0 && " "}<Club team={clubName(c)} link={false} /></span>)} · {p.seasons.join(", ")}</p>
       {roles.length === 1 ? (
         <p className="role-label">As {article(GROUP_ONE[roles[0]])}</p>
       ) : (
@@ -60,15 +61,15 @@ function Side({ p, group, setGroup, tone, data, sharedNone }: {
 function Freshness({ data, topN }: { data: PlayerRatings; topN: number }) {
   const bg = data.big_games;
   const what = data.source === "Sportmonks" ? "Sportmonks match statistics" : "FBref match reports";
-  if (bg == null) return <p className="freshness behind">Top-{topN} lines: no {what} fetched yet.</p>;
+  if (bg == null) return <p className="freshness behind">Top-{topN} lines: no {what} yet.</p>;
   const live = (Object.keys(bg.coverage) as Season[]).sort().at(-1)!;
   const c = bg.coverage[live], when = bg.fetched[live];
   const missing = c.played - c.reports;
   return (
     <p className={`freshness${missing > 0 ? " behind" : ""}`}>
-      Top-{topN} lines use {what}{when ? <> fetched <b>{fmtDate(when)}</b></> : null}:
-      {" "}{c.reports} of {c.played} played {live} matches
-      {missing > 0 ? `, so the ${missing} latest ${missing === 1 ? "match is" : "matches are"} not in them yet` : ", all of them"}.
+      <span>Top-{topN} lines: <b>{c.reports} of {c.played}</b> {live} matches{missing > 0 ? `, latest ${missing} not in yet` : ""}</span>
+      <Info label="About the top-8 lines">{what}{when ? <> fetched {fmtDate(when)}</> : null}: {c.reports} of {c.played} played {live} matches
+        {missing > 0 ? `, so the ${missing} latest ${missing === 1 ? "match is" : "matches are"} not in them yet` : ", all of them"}.</Info>
     </p>
   );
 }
@@ -229,7 +230,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
             {pc != null && <i style={{ width: `${pc}%` }} />}
             {pc != null && ci && <s className="ci" style={{ [tone === "a" ? "right" : "left"]: `${ci[0]}%`, width: `${Math.max(ci[1] - ci[0], 0.6)}%` }} />}
           </span>
-          <span className="p">{pc == null ? (why ?? "–") : pctile(pc)}</span>
+          <span className="p">{pc == null ? (why ?? "–") : <Rk v={pc}>{pctile(pc)}</Rk>}</span>
         </div>
       );
       const cell = (p: RatedPlayer, g: PosGroup, tone: "a" | "b") => {
@@ -288,7 +289,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
             <span className="k">{x ? `${num(x.minutes)}′` : ""}</span>
             <span className="v">{fmtStat(k, x?.per90 ?? null)}</span>
             <span className="track">{pc != null && <i style={{ width: `${pc}%` }} />}</span>
-            <span className="p">{x == null ? `under ${e.min_minutes} min` : pc == null ? "–" : pctile(pc)}</span>
+            <span className="p">{x == null ? `under ${e.min_minutes} min` : pc == null ? "–" : <Rk v={pc}>{pctile(pc)}</Rk>}</span>
           </div>
         </div>
       );
@@ -310,23 +311,25 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
 
   return (
     <section>
-      <p className="kicker">{kicker}</p>
       <h1>{title}</h1>
-      <p className="lede">
-        Per-90 figures from {data.source} across every new-format season, each set against players of the same {data.roles ? "role" : "position"} with
-        {" "}{data.min_minutes}+ minutes. The bar is the percentile: 90 means better than 90% of that group. Each stat shows all
-        matches and, below, only matches against the {topN} strongest clubs by Elo: how a player does in big games. The thin
-        line on each bar is its 90% range from resampling the player's matches; a clear edge needs ranges that do not overlap.
+      <p className="lede head-row">
+        Per 90 and percentile, all matches and v the top {topN}.
+        <Info label="How to read Compare">
+          Per-90 figures from {data.source} across every new-format season, each set against players of the same {data.roles ? "role" : "position"} with
+          {" "}{data.min_minutes}+ minutes. The bar is the percentile: 90 means better than 90% of that group. Each stat shows all
+          matches and, below, only matches against the {topN} strongest clubs by Elo: how a player does in big games. The thin
+          line on each bar is its 90% range from resampling the player's matches; a clear edge needs ranges that do not overlap.
+        </Info>
       </p>
       <DataCredit source={data.source} />
       <Share card={card} />
       <div className="controls">
-        <Picker label="First player" value={a} names={names} onPick={setA} />
-        <Picker label="Second player" value={b} names={names} onPick={setB} />
+        <Picker label="First player" value={a} names={names} onPick={setA} tone="a" />
+        <Picker label="Second player" value={b} names={names} onPick={setB} tone="b" />
       </div>
 
       <div className="cmp-roles">
-        <p className={same ? "cmp-same" : "cmp-diff"}><b>{rolesNote}.</b>{same ? "" : " Each is rated and ranked against his own group, so the ratings are not set side by side and the verdicts rest on the per-90 figures and their 90% ranges."}</p>
+        <p className={`head-row ${same ? "cmp-same" : "cmp-diff"}`}><b>{rolesNote}.</b>{!same && <Info label="Different roles">Each is rated and ranked against his own group, so the ratings are not set side by side and the verdicts rest on the per-90 figures and their 90% ranges.</Info>}</p>
         {bothAs.length > 1 || !same ? (
           <div className="controls tight">
             {bothAs.map(({ g, missing }) => (
@@ -339,7 +342,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
           </div>
         ) : null}
         {bothAs.filter((x) => x.missing.length).map(({ g, missing }) => (
-          <p key={g} className="note tight">{missing.join(" and ")} {missing.length > 1 ? "have" : "has"} no rating as {article(GROUP_ONE[g])}: under a quarter of {missing.length > 1 ? "their" : "his"} starts there.</p>
+          <p key={g} className="note tight">{missing.join(" and ")}: no rating as {article(GROUP_ONE[g])} (under a quarter of starts).</p>
         ))}
       </div>
 
@@ -370,29 +373,31 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       ))}
 
       {other.length > 0 && <>
-        <h2 className="section-rule gap">Not in the rating</h2>
-        <p className="note">
-          Recorded in every match but not in this position's rating: either not the core of the role, or adding them did not
-          {" "}make the rating better at picking the Team of the Season (see <a href="#methods">Methods</a>). Percentiles are against
-          {" "}the same position as above; top-{topN} lines give the per 90 only.
-        </p>
+        <h2 className="section-rule gap head-row">Not in the rating
+          <Info label="Why these are not rated">
+            Recorded in every match but not in this position's rating: either not the core of the role, or adding them did not
+            {" "}make the rating better at picking the Team of the Season (see <a href="#methods">Methods</a>). Percentiles are against
+            {" "}the same position as above; top-{topN} lines give the per 90 only.
+          </Info></h2>
         <div className="cmp-rows" role="table" aria-label={`${a} and ${b}, stats not in the rating`}>
           {other.map((k) => statRow(k, false))}
         </div>
       </>}
 
       {extraKeys.length > 0 && <>
-        <h2 className="section-rule gap">Chance creation, recorded in fewer matches</h2>
-        <p className="note">
-          {extraKeys.map((k) => extraNote(k)).join(" ")} Percentiles are against the same position with
-          {" "}{data.extra_stats![extraKeys[0]].min_minutes}+ minutes in those seasons; there are no top-{topN} lines.
-        </p>
+        <h2 className="section-rule gap head-row">Chance creation
+          <Info label="About chance creation">
+            Recorded in fewer matches. {extraKeys.map((k) => extraNote(k)).join(" ")} Percentiles are against the same position with
+            {" "}{data.extra_stats![extraKeys[0]].min_minutes}+ minutes in those seasons; there are no top-{topN} lines.
+          </Info></h2>
         <div className="cmp-rows" role="table" aria-label={`${a} and ${b}, chance creation`}>
           {extraKeys.map((k) => extraRow(k))}
         </div>
       </>}
 
-      <p className="note">
+      <p className="note head-row">
+        <span>{data.source === "Sportmonks" ? "Sportmonks has no xG." : "FBref has no passing, carrying, aerial or clearance data."} Big-game lines: v the top {topN} by Elo.</span>
+        <Info label="Method notes">
         Percentiles: share of {same ? GROUP_PLURAL[ga] : `${GROUP_PLURAL[ga]} (left) and ${GROUP_PLURAL[gb]} (right)`} with
         {" "}{data.min_minutes}+ new-format minutes that the player beats, {data.roles
           ? "grouped by the role each started the most minutes in (from the line-ups). A player with a quarter of his starts in a second role can be switched to it. The per-90 figures here are raw; the rating also adjusts for possession and opponent strength"
@@ -401,8 +406,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
         {data.source === "Sportmonks"
           ? " Sportmonks has no expected goals (xG), so chance quality is seen only through shots, key passes and goals."
           : " FBref has no passing, carrying, aerial or clearance data, so those parts of the game are missing, which matters most for deep midfielders and centre-backs."}
-      </p>
-      <p className="note">
+        {" "}
         {data.big_games == null
           ? `Big-game figures need ${data.source === "Sportmonks" ? "Sportmonks match statistics" : "FBref match reports"}, which have not been fetched, so they show a dash.`
           : <>Top {topN}: matches against each season's {topN} highest clubs by Elo at the end of the season (Elo to date for
@@ -410,6 +414,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
             players with {minBig}+ such minutes ({same ? `${data.big_games.peers[ga]} ${GROUP_PLURAL[ga]}` : `${data.big_games.peers[ga]} ${GROUP_PLURAL[ga]} and ${data.big_games.peers[gb]} ${GROUP_PLURAL[gb]}`});
             {" "}below that the per-90 is shown without one. A player's own club never counts as his opponent, so a player at a
             top-{topN} club faces fewer of them. The clubs: {Object.entries(data.big_games.clubs).map(([s, c]) => `${s} ${c.map(clubName).join(", ")}`).join("; ")}.</>}
+        </Info>
       </p>
     </section>
   );

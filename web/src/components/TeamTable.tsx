@@ -3,6 +3,7 @@ import type { Season, Stage, TeamSeason } from "../types";
 import { num, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
+import { Club, HeroNum, Info, PageHead, Rk } from "./ui";
 
 // How far a club got, so "Reached" sorts by round rather than alphabetically.
 const ROUND: Record<Stage, number> = {
@@ -29,9 +30,13 @@ export function TeamTable({ teams }: { teams: TeamSeason[] }) {
 
   return (
     <section>
-      <p className="kicker">Teams</p>
-      <h1>Team leaderboard, {season}{season === "2026/27" ? " so far" : ""}</h1>
-      <p className="lede">The performance index weights percentile ranks for goals scored a game (30%), goals conceded (30%), win rate (25%) and end-of-season Elo (15%; the latest Elo for 2026/27, which is still being played). Choose a season, sort any column, or open a club for its report.</p>
+      <PageHead num={sort.sorted[0] && <HeroNum value={rows.slice().sort((x, y) => y.performance_index - x.performance_index)[0].performance_index.toFixed(1)}
+        label={`${rows.slice().sort((x, y) => y.performance_index - x.performance_index)[0].team}, top index`} />}>
+      <h1>Teams, {season}{season === "2026/27" ? " so far" : ""}</h1>
+      <p className="lede head-row">Ranked by performance index. Tap a club for its report.
+        <Info label="About the index">The performance index weights percentile ranks for goals scored a game (30%), goals conceded (30%), win rate (25%) and end-of-season Elo (15%; the latest Elo for 2026/27, which is still being played). Sort any column.</Info>
+      </p>
+      </PageHead>
       <div className="controls">
         {(["2026/27", "2025/26", "2024/25"] as Season[]).map((s) => (
           <button key={s} className="chip" aria-pressed={s === season} onClick={() => setSeason(s)}>{s}</button>
@@ -46,8 +51,8 @@ export function TeamTable({ teams }: { teams: TeamSeason[] }) {
             {sort.sorted.map((t, i) => (
               <tr key={t.team} onClick={() => { location.hash = teamHref(t.team); }} className="click">
                 <td className="n">{i + 1}</td>
-                <td className="team pin"><a href={teamHref(t.team)} onClick={(e) => e.stopPropagation()}>{t.team}</a></td>
-                <td className="n">{t.performance_index.toFixed(1)}</td>
+                <td className="team pin" onClick={(e) => e.stopPropagation()}><Club team={t.team} /></td>
+                <td className="n"><Rk v={t.performance_index}>{t.performance_index.toFixed(1)}</Rk></td>
                 <td className="n">{t.league_pts}</td>
                 <td className="n">{signed(t.pts_vs_expected)}</td>
                 <td className="n">{t.gf_pg.toFixed(2)}</td>
@@ -59,7 +64,8 @@ export function TeamTable({ teams }: { teams: TeamSeason[] }) {
           </tbody>
         </table>
       </Scroll>
-      <p className="note">Index: performance index. Pts: league-phase points. vs xPts: points above or below what the club’s league-phase goals for and against would normally earn (a linear regression on the completed seasons). GF/g and GA/g: goals for and against a game. SoS: average end-of-season Elo of the league-phase opponents. Select a column heading to sort; select it again to reverse.</p>
+      <p className="note head-row"><span>Index 0–100 · vs xPts: points above expected · SoS: opponents' average Elo.</span>
+        <Info label="Column notes">Index: performance index. Pts: league-phase points. vs xPts: points above or below what the club’s league-phase goals for and against would normally earn (a linear regression on the completed seasons). GF/g and GA/g: goals for and against a game. SoS: average end-of-season Elo of the league-phase opponents. Select a column heading to sort; select it again to reverse.</Info></p>
     </section>
   );
 }

@@ -1,8 +1,8 @@
 """Redraw web/public/og.png, the link-preview image, from the current app_data.json on every run.
 
-The same 1200x675 card as the site's Download image (web/src/components/card.ts), in the light theme
-and the site's fonts (Barlow Condensed and Inter, SIL Open Font License, in pipeline/fonts/), so a
-shared link always previews with the latest figures and data date. Run last in the pipeline.
+The same 1200x675 card as the site's Download image (web/src/components/card.ts), in the dark theme (the
+site's default) and the site's fonts (Big Shoulders Display and Public Sans, SIL Open Font License, in
+pipeline/fonts/), so a shared link always previews with the latest figures and data date. Run last in the pipeline.
 """
 from __future__ import annotations
 
@@ -21,32 +21,29 @@ SITE = "hammmyyzzz.github.io/back-three-lab"
 STYLES = ROOT / "web" / "src" / "styles.css"
 
 
-def light_tokens() -> dict[str, str]:
-    """The light-theme colour tokens, read from the top of web/src/styles.css (the one place colours are defined)."""
+def dark_tokens() -> dict[str, str]:
+    """The dark-theme colour tokens, read from the top of web/src/styles.css (the one place colours are defined)."""
     css = STYLES.read_text(encoding="utf-8")
-    found = dict(re.findall(r"--([a-z-]+):\s*light-dark\((#[0-9a-fA-F]{3,6}),", css))
-    names = {"bg": "bg", "ink": "ink", "mute": "mute", "rule": "rule", "strong": "strong-rule", "accent": "accent"}
+    found = {k: dark for k, _light, dark in re.findall(r"--([a-z-]+):\s*light-dark\((#[0-9a-fA-F]{3,8}),\s*(#[0-9a-fA-F]{3,8})\)", css)}
+    names = {"bg": "bg", "ink": "ink", "mute": "mute", "rule": "rule", "strong": "strong-rule", "accent": "accent", "fill": "accent-fill"}
     missing = [v for v in names.values() if v not in found]
     if missing:
         raise SystemExit(f"og_image: colour tokens not found in styles.css: {missing}")
     return {k: found[v] for k, v in names.items()}
 
 
-C = light_tokens()
+C = dark_tokens()
 
 _cache: dict = {}
 
 
 def font(kind: str, px: int) -> ImageFont.FreeTypeFont:
-    """kind: display700, display800, text400, text600."""
+    """kind: display (headlines and figures, --w-display), brand (the wordmark, --w-brand), text400, text600."""
     key = (kind, px)
     if key not in _cache:
-        if kind.startswith("display"):
-            f = ImageFont.truetype(str(FONTS / ("BarlowCondensed-ExtraBold.ttf" if kind == "display800" else "BarlowCondensed-Bold.ttf")), px)
-        else:
-            f = ImageFont.truetype(str(FONTS / "Inter.ttf"), px)
-            f.set_variation_by_name("SemiBold" if kind == "text600" else "Regular")
-        _cache[key] = f
+        file = {"display": "BigShouldersDisplay-800.ttf", "brand": "BigShouldersDisplay-900.ttf",
+                "text400": "PublicSans-400.ttf", "text600": "PublicSans-600.ttf"}[kind]
+        _cache[key] = ImageFont.truetype(str(FONTS / file), px)
     return _cache[key]
 
 
@@ -83,20 +80,20 @@ def render(spec: dict) -> Image.Image:
     im = Image.new("RGB", (W_, H_), C["bg"])
     d = ImageDraw.Draw(im)
     X, W = 72, W_ - 144
-    d.rectangle([0, 0, W_, 10], fill=C["accent"])
+    d.rectangle([0, 0, W_, 10], fill=C["fill"])
     y = 88
-    d.text((X, y), spec["kicker"], font=font("text600", 21), fill=C["accent"], anchor="ls")
+    d.text((X, y), spec["kicker"], font=font("text600", 21), fill=C["mute"], anchor="ls")
 
     foot_top = H_ - 96
     stat_top = foot_top - 186
-    headline = keep_together(spec["headline"])
+    headline = keep_together(spec["headline"]).upper()
     room = stat_top - 24 - (y + 22)
     tall = lambda px, n: px * 0.8 + (n - 1) * round(px * 1.02) + px * 0.26
     sizes = [84, 78, 72, 66, 60, 54, 48, 44]
-    px, lines = fit("display700", headline, sizes, W, 3)
+    px, lines = fit("display", headline, sizes, W, 3)
     while tall(px, len(lines)) > room and px > sizes[-1]:
-        px, lines = fit("display700", headline, [s for s in sizes if s < px], W, 3)
-    f = font("display700", px)
+        px, lines = fit("display", headline, [s for s in sizes if s < px], W, 3)
+    f = font("display", px)
     if len(lines) > 1:   # balance the lines, as text-wrap: balance does on the page
         lo, hi = W / 3, W
         while hi - lo > 2:
@@ -115,20 +112,20 @@ def render(spec: dict) -> Image.Image:
     for i, s in enumerate(spec["stats"]):
         x = X + i * (col + gap)
         vp = 60
-        while vp > 30 and font("display700", vp).getlength(s["value"]) > col:
+        while vp > 30 and font("display", vp).getlength(s["value"]) > col:
             vp -= 2
-        d.text((x, stat_top + 76), s["value"], font=font("display700", vp), fill=C["ink"], anchor="ls")
+        d.text((x, stat_top + 76), s["value"], font=font("display", vp), fill=C["ink"], anchor="ls")
         lp, ll = fit("text400", s["label"], [21, 19, 17, 16, 15], col, 3)
         for j, l in enumerate(ll):
             d.text((x, stat_top + 112 + j * round(lp * 1.35)), l, font=font("text400", lp), fill=C["mute"], anchor="ls")
 
     d.rectangle([X, foot_top, X + W, foot_top], fill=C["rule"])
     fy = foot_top + 52
-    a, b, site = "Back Three ", "Lab", f" · {SITE}"
-    wa, wb, ws = font("display800", 30).getlength(a), font("display800", 30).getlength(b), font("text400", 20).getlength(site)
+    a, b, site = "BACK THREE ", "LAB", f" · {SITE}"
+    wa, wb, ws = font("brand", 30).getlength(a), font("brand", 30).getlength(b), font("text400", 20).getlength(site)
     bx = X + W - (wa + wb + ws)
-    d.text((bx, fy), a, font=font("display800", 30), fill=C["ink"], anchor="ls")
-    d.text((bx + wa, fy), b, font=font("display800", 30), fill=C["accent"], anchor="ls")
+    d.text((bx, fy), a, font=font("brand", 30), fill=C["ink"], anchor="ls")
+    d.text((bx + wa, fy), b, font=font("brand", 30), fill=C["accent"], anchor="ls")
     d.text((bx + wa + wb, fy), site, font=font("text400", 20), fill=C["mute"], anchor="ls")
     meta = f"{spec['sample']} · {spec['date']}"
     mp, ml = fit("text400", meta, [20, 18, 16], W - (wa + wb + ws) - 32, 2)

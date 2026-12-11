@@ -1,24 +1,27 @@
 import { useState } from "react";
 import type { Simulation, WithAbsences } from "../types";
-import { fmtDate, ordinal, pct, teamHref } from "../data";
+import { fmtDate, ordinal, pct } from "../data";
 import { Absences, absenceClubs, type AbsenceRow } from "./Absences";
+import { Club, HeroNum, Info, PageHead, heat } from "./ui";
 
 const VIEWS = [
-  ["2026/27|live", "2026/27 live odds"],
-  ["2025/26|preseason", "2025/26 pre-season odds"],
-  ["2025/26|luck", "2025/26 luck check"],
-  ["2024/25|luck", "2024/25 luck check"],
+  ["2026/27|live", "2026/27 live"],
+  ["2025/26|preseason", "2025/26 pre-season"],
+  ["2025/26|luck", "2025/26 luck"],
+  ["2024/25|luck", "2024/25 luck"],
 ] as const;
 
 /** Headline, standfirst and note for each view, worded from the data (same wording as the prototype). */
 function words(sim: Simulation) {
   const T = sim.teams, n = sim.sims.toLocaleString();
-  if (!T.length) return { title: `${n} simulated league phases`, lede: "", note: "" };
+  if (!T.length) return { title: `${n} simulated league phases`, line: "", lede: "", note: "", hero: null };
   if (sim.mode === "live") {
     const fav = T.slice().sort((a, b) => b.p_first - a.p_first)[0];
     const bubble = T.filter((t) => t.p_top8 > 0.25 && t.p_top8 < 0.75);
     return {
-      title: `${fav.team} are ${pct(fav.p_first)} to top the 2026/27 league phase`,
+      title: `${fav.team} favourites to top the table`,
+      hero: { value: pct(fav.p_first), label: "Top-of-table chance" },
+      line: `Live table, remaining fixtures played ${n} times.`,
       lede: `The real table after ${sim.after ? fmtDate(sim.after) : "the latest matchday"}, then the ${sim.remaining} remaining fixtures played ${n} times with the tested goals model.${bubble.length ? ` ${bubble.map((t) => t.team).join(", ")}${bubble.length > 1 ? " are" : " is"} on the top-eight bubble.` : ""}`,
       note: `Sorted by top-eight chance. "Proj." is average final points across ${n} replays. Ratings stay fixed through the simulation.`,
     };
@@ -27,12 +30,16 @@ function words(sim: Simulation) {
   const flop = T.slice().sort((a, b) => (b.actual_rank - b.rank_median) - (a.actual_rank - a.rank_median) || b.p_top8 - a.p_top8)[0];
   const note = `Sorted by top-eight chance. "Sim" is the median finish across ${n} replays. Clubs level on points are split by UEFA’s tiebreaks: goal difference, goals, away goals, wins, away wins, then their opponents’ results. `;
   if (sim.mode === "preseason") return {
-    title: `Before 2025/26, ${fav.team} had a ${pct(fav.p_top8)} chance of a top-eight finish`,
+    title: `Pre-season 2025/26: ${fav.team} the favourites`,
+    hero: { value: pct(fav.p_top8), label: `${fav.team}, top-eight chance` },
+    line: `${shock.team} beat its odds most.`,
     lede: `Each club’s Elo going into the season, the real fixtures, and the Poisson model, replayed ${n} times. ${shock.team} beat its odds the most: it finished ${ordinal(shock.actual_rank)}, which happened in only ${pct(shock.p_as_good)} of simulations.`,
     note: note + "Clubs new to the competition start halfway between 1500 and the average 2024/25 rating of clubs from their league.",
   };
   return {
-    title: `${flop.team} finished ${ordinal(flop.actual_rank)}, but at full strength the median replay had it ${ordinal(flop.rank_median)}`,
+    title: `${flop.team} finished ${ordinal(flop.actual_rank)}; replays say ${ordinal(flop.rank_median)}`,
+    hero: { value: pct(shock.p_as_good), label: `${shock.team}: replays as good` },
+    line: `${sim.season} replayed with end-of-season ratings. ${shock.team} was luckiest.`,
     lede: `Ratings here are each club’s Elo at the end of ${sim.season}, a measure of how good it really was. ${shock.team} was the luckiest: finishing ${ordinal(shock.actual_rank)} or better happened in only ${pct(shock.p_as_good)} of ${n} replays.`,
     note: note + "End-of-season ratings include knockout results, so deep runs raise a club’s rating.",
   };
@@ -56,38 +63,39 @@ export function Simulator({ sims, absences, absencesNote }: { sims: Record<strin
   const w = words(sim);
   return (
     <section>
-      <p className="kicker">Simulator</p>
+      <PageHead num={w.hero && <HeroNum value={w.hero.value} label={w.hero.label} />}>
       <h1>{w.title}</h1>
-      <p className="lede">{w.lede}</p>
+      <p className="lede head-row">{w.line}<Info label="About this view">{w.lede} {w.note} Each bar splits the simulated finishes into the three outcomes.</Info></p>
+      </PageHead>
       <div className="controls">
         {VIEWS.map(([k, label]) => (
           <button key={k} className="chip" aria-pressed={k === key} onClick={() => setKey(k)}>{label}</button>
         ))}
       </div>
       <p className="keyline">
-        <span><i className="top8" />Top eight, straight to the last 16</span>
-        <span><i className="po" />9th to 24th, knockout play-off</span>
-        <span><i className="out" />25th or lower, out</span>
+        <span><i className="top8" />Top 8: last 16</span>
+        <span><i className="po" />9th–24th: play-off</span>
+        <span><i className="out" />25th+: out</span>
       </p>
       <div className="sim-head" aria-hidden="true">
         <span>Club</span>
         <span className="scale"><span>0%</span><span>50%</span><span>100%</span></span>
         <span className="n">Top 8</span>
-        <span className="proj">{live ? "Now · projected points" : "Real finish · simulated"}</span>
+        <span className="proj">{live ? "Now · proj. pts" : "Real · simulated"}</span>
       </div>
       {sim.teams.map((t) => (
         <div className="simrow" key={t.team}>
-          <span className="team"><a href={teamHref(t.team)}>{t.team}</a></span>
+          <span className="team"><Club team={t.team} /></span>
           <span className="bar" role="img" aria-label={`Top eight ${pct(t.p_top8)}, play-off ${pct(t.p_playoff)}, out ${pct(t.p_out)}`}>
             <i className="top8" style={{ width: pct(t.p_top8, 1) }} />
             <i className="po" style={{ width: pct(t.p_playoff, 1) }} />
             <i className="out" style={{ width: pct(t.p_out, 1) }} />
           </span>
-          <span className="n strong">{pct(t.p_top8)}</span>
+          <span {...heat(t.p_top8, "n strong")}>{pct(t.p_top8)}</span>
           <span className="muted">{live ? `Now ${ordinal(t.rank_now ?? 0)}, ${t.pts_now} pts · proj. ${t.mean_pts}` : `Real ${ordinal(t.actual_rank)} · sim ${ordinal(t.rank_median)}`}</span>
         </div>
       ))}
-      <p className="note">{w.note} Each bar splits the simulated finishes into the three outcomes. <a href="#methods">Methods</a> explains the model.</p>
+      <p className="note">Model estimates from the tested goals model; ratings stay fixed through each run. <a href="#methods">Methods</a></p>
       {live && !absences && absencesNote && <p className="note">{absencesNote}</p>}
       {live && absences && (
         <Absences w={absences} rows={absenceRows(sim, absences)} runs={`${sim.sims.toLocaleString()} league phases`}

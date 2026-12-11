@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import type { AppData, PlayerAdvanced, Player2425, Position, Season } from "../types";
-import { fmtDate, num } from "../data";
+import { fmtDate } from "../data";
 import { Bars, type BarItem } from "./Bars";
 import { DataCredit } from "./DataCredit";
+import { HeroNum, Info, PageHead } from "./ui";
 
 type View = "adv" | "all" | Season;
 type AdvKey = keyof Omit<PlayerAdvanced, "season" | "team" | "player" | "position">;
@@ -59,7 +60,7 @@ export function Players({ players }: { players: AppData["players"] }) {
         && (!rate || p.minutes >= 270) && (k !== "save_pct" || p.minutes >= 450))
       .sort((a, b) => val(b) - val(a)).slice(0, 20);
     title = `${ADV[k]}${rate ? " per 90" : ""}, ${advSeason}`;
-    lede = list.length ? `${list[0].player} leads with ${num(val(list[0]))}.` : "No players in this group.";
+    lede = list.length ? `${list[0].player} leads.` : "No players in this group.";
     items = list.map((p) => ({ key: p.team + p.id, id: p.id, player: p.player, club: p.team, value: val(p) }));
     {
       const md = [...new Set(Object.values(players.coverage.stats).map((c) => c.matchday))].sort((x, y) => x - y);
@@ -72,7 +73,7 @@ export function Players({ players }: { players: AppData["players"] }) {
     if (metric.endsWith("pa")) list = list.filter((p) => p.apps >= 6);
     list = list.sort((a, b) => f(b) - f(a) || b.goals - a.goals).slice(0, 20);
     title = `${lab}, 2024/25${plural(pos)}`;
-    lede = list.length ? `${list[0].player} leads with ${f(list[0])}.` : "No players in this group.";
+    lede = list.length ? `${list[0].player} leads.` : "No players in this group.";
     items = list.map((p) => ({ key: p.id, id: p.id, player: p.player, club: p.club, value: f(p) }));
     note = "Covers the 50 players with three or more goals. Per-appearance stats need at least six appearances.";
   } else if (view === "2025/26") {
@@ -80,7 +81,7 @@ export function Players({ players }: { players: AppData["players"] }) {
     const list = players["2025/26"].filter((p) => p[k] != null && (pos === "All" || p.position === pos))
       .sort((a, b) => (b[k] ?? 0) - (a[k] ?? 0) || a.matches - b.matches).slice(0, 20);
     title = `${SIMPLE[k]}, 2025/26${plural(pos)}`;
-    lede = list.length ? `${list[0].player} leads with ${list[0][k]} in ${list[0].matches} matches.` : "No players in this group.";
+    lede = list.length ? `${list[0].player} leads, in ${list[0].matches} matches.` : "No players in this group.";
     items = list.map((p) => ({ key: p.id, id: p.id, player: p.player, club: p.club, value: p[k] ?? 0 }));
     note = "From ESPN’s season leaderboards (the top 50 scorers and top 50 assisters; players level at the bottom of each list are only partly listed); the top seven scorers match UEFA’s official list.";
   } else if (view === "2026/27") {
@@ -88,8 +89,8 @@ export function Players({ players }: { players: AppData["players"] }) {
     const val = (p: { goals: number | null; assists: number | null }) => (k === "ga" ? (p.goals ?? 0) + (p.assists ?? 0) : p[k] ?? 0);
     const list = players["2026/27"].filter((p) => k === "ga" || p[k] != null)
       .sort((a, b) => val(b) - val(a) || a.matches - b.matches).slice(0, 20);
-    title = `${SIMPLE[k]}, 2026/27 league phase so far`;
-    lede = list.length ? `${list[0].player} leads with ${num(val(list[0]))} in ${list[0].matches} matches.` : "No players yet.";
+    title = `${SIMPLE[k]}, 2026/27 so far`;
+    lede = list.length ? `${list[0].player} leads, in ${list[0].matches} matches.` : "No players yet.";
     items = list.map((p) => ({ key: p.id, id: p.id, player: p.player, club: p.club, value: val(p) }));
     note = `ESPN’s 2026/27 leaderboards through Matchday ${players.coverage.leaderboards.matchday} (${fmtDate(players.coverage.leaderboards.date)}): the top 50 scorers and top assisters, with players level at the bottom of each list only partly listed.`;
   } else {
@@ -97,8 +98,8 @@ export function Players({ players }: { players: AppData["players"] }) {
     const val = (p: { goals: number; assists: number }) => (k === "ga" ? p.goals + p.assists : p[k]);
     const list = players.all.filter((p) => pos === "All" || p.position === pos)
       .sort((a, b) => val(b) - val(a) || b.goals - a.goals).slice(0, 20);
-    title = `${SIMPLE[k]}, all three seasons of the new format${plural(pos)}`;
-    lede = list.length ? `${list[0].player} leads with ${num(val(list[0]))}. Select a player for the season-by-season figures.` : "No players in this group.";
+    title = `${SIMPLE[k]}, new format${plural(pos)}`;
+    lede = list.length ? `All three seasons. ${list[0].player} leads.` : "No players in this group.";
     items = list.map((p) => ({
       key: p.id, id: p.id, player: p.player, club: p.club, value: val(p),
       title: Object.entries(p.by_season).map(([s, v]) => `${s}: ${v?.g ?? "–"} g, ${v?.a ?? "–"} a`).join(" · "),
@@ -108,15 +109,16 @@ export function Players({ players }: { players: AppData["players"] }) {
 
   const views: [View, string][] = [
     ...(adv ? [["adv", "Advanced stats"] as [View, string]] : []),
-    ["all", "All three seasons"], ["2026/27", "2026/27"], ["2025/26", "2025/26"], ["2024/25", "2024/25"],
+    ["all", "All seasons"], ["2026/27", "2026/27"], ["2025/26", "2025/26"], ["2024/25", "2024/25"],
   ];
   const simpleChips = (keys: Simple[]) => <Chips items={keys.map((k) => [k, SIMPLE[k]] as [string, string])} value={metric} onPick={setMetric} />;
 
   return (
     <section>
-      <p className="kicker">Players</p>
+      <PageHead num={items[0] && <HeroNum value={items[0].value.toLocaleString("en-GB")} label={items[0].player} />}>
       <h1>{title}</h1>
-      <p className="lede">{lede}</p>
+      <p className="lede head-row">{lede}<Info label="About these figures">{note}</Info></p>
+      </PageHead>
       {view === "adv" && adv && <DataCredit source={players.coverage.stats_source} />}
       <div className="controls">
         <Chips items={views} value={view} onPick={pickView} />
@@ -142,8 +144,11 @@ export function Players({ players }: { players: AppData["players"] }) {
         {view === "2026/27" && <><span className="sep" />{simpleChips(["goals", "assists", "ga"])}</>}
         {view === "all" && <><span className="sep" />{simpleChips(["goals", "assists", "ga"])}</>}
       </div>
-      <Bars items={items} metric={title.split(",")[0]} />
-      <p className="note">{note}</p>
+      <div className="swap" key={`${view}|${pos}|${metric}|${per90}|${advSeason}`}><Bars items={items} metric={title.split(",")[0]} /></div>
+      <p className="note">{view === "adv" ? `${players.coverage.stats_source}. Per 90 needs 270+ minutes.`
+        : view === "all" ? `Summed season leaderboards, 2026/27 to Matchday ${players.coverage.leaderboards.matchday}: totals are “at least”.`
+        : view === "2026/27" ? `ESPN, to Matchday ${players.coverage.leaderboards.matchday} (${fmtDate(players.coverage.leaderboards.date)}).`
+        : view === "2025/26" ? "ESPN season leaderboards." : "MyFootballFacts, the top 50 scorers."}</p>
     </section>
   );
 }

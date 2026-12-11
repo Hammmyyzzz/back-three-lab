@@ -1,7 +1,8 @@
 import type { CalibrationBin, LoggedPrediction, TrackRecord as TR } from "../types";
-import { fmtDate, lc, num, plural, teamHref } from "../data";
+import { fmtDate, lc, num } from "../data";
 import { Scroll } from "./Scroll";
 import { Figure, useWidth } from "./charts";
+import { Club, HeroNum, Info, PageHead, heat } from "./ui";
 
 const pc = (v: number) => `${Math.round(v * 100)}%`;
 const r3 = (v: number) => v.toFixed(3);
@@ -50,7 +51,7 @@ function Probs({ p, outcome }: { p: [number, number, number]; outcome: LoggedPre
     <>
       {p.map((v, i) => {
         const hit = outcome === "HDA"[i];
-        return <td key={i} className={hit ? "n strong ink" : "n"}>{pc(v)}</td>;
+        return <td key={i} {...heat(v, hit ? "n strong ink" : "n")}>{pc(v)}</td>;
       })}
     </>
   );
@@ -64,35 +65,35 @@ export function TrackRecord({ data }: { data: TR }) {
   const firstDates = data.rows.filter((r) => r.round === data.first_round).map((r) => r.date).sort();
   const firstWhen = firstDates.length ? ` (${fmtDate(firstDates[0])}${firstDates.at(-1) !== firstDates[0] ? ` to ${fmtDate(firstDates.at(-1)!)}` : ""})` : "";
   const title = s
-    ? `After ${plural(s.n, "logged match", "logged matches")}, the model's RPS is ${r3(s.rps)} against ${r3(s.base_rps)} for Elo alone`
-    : `The track record starts with ${data.first_round}`;
+    ? `Model ${r3(s.rps)} v Elo ${r3(s.base_rps)} after ${s.n}`
+    : `Scoring starts with ${data.first_round}`;
   const better = s ? (s.rps < s.base_rps ? "better" : s.rps > s.base_rps ? "worse" : "level") : null;
 
   return (
     <section>
-      <p className="kicker">Track record</p>
+      <PageHead num={<HeroNum value={num(data.logged)} label={`Logged · ${data.scored} played, ${pending} to come`} />}>
       <h1>{title}</h1>
-      <p className="lede">
+      <p className="lede head-row">Every forecast saved before kick-off, never edited, scored against the result.
+        <Info label="How the log works">
         Every forecast here was saved before kickoff by the scheduled workflow and is never edited afterwards: one row per
         fixture, the first time it was seen, only if the match was still to come. The log started on {started}, so its first
         matchday is {data.first_round}{firstWhen}. Nothing earlier is backfilled. Each forecast is scored against the result,
         next to the Elo-only baseline logged at the same moment.
+        </Info>
       </p>
+      </PageHead>
 
       <div className="figs">
-        <div className="fig"><b className="accent">{num(data.logged)}</b><span>forecasts logged; {plural(data.scored, "match", "matches")} played, {pending} still to come</span></div>
-        {s && <div className="fig"><b>{pc(s.accuracy)}</b><span>picked the right result; Elo alone {pc(s.base_accuracy)}</span></div>}
-        {s && <div className="fig"><b>{r3(s.rps)}</b><span>ranked probability score, lower is better; Elo alone {r3(s.base_rps)} ({better})</span></div>}
+                {s && <div className="fig"><b>{pc(s.accuracy)}</b><span>Right result · Elo {pc(s.base_accuracy)}</span></div>}
+        {s && <div className="fig"><b>{r3(s.rps)}</b><span>RPS · Elo {r3(s.base_rps)} ({better})<Info label="About RPS" end>Ranked probability score: lower is better.</Info></span></div>}
       </div>
 
       {!played.length ? (
         // Before the first logged match is played there is nothing to score: say when that starts, not empty charts.
         <>
-          <h2 className="section-rule">Scoring starts {firstDates.length ? fmtDate(firstDates[0]) : `with ${data.first_round}`}</h2>
-          <p>
-            Once the first logged matches are played, this page adds the running accuracy and ranked probability score against
-            Elo alone, and a calibration chart: whether things the model gave 30% happened about 30% of the time.
-          </p>
+          <h2 className="section-rule head-row">First kick-off {firstDates.length ? fmtDate(firstDates[0]) : data.first_round}
+            <Info label="What comes next">Once the first logged matches are played, this page adds the running accuracy and ranked probability score against
+              Elo alone, and a calibration chart: whether things the model gave 30% happened about 30% of the time.</Info></h2>
         </>
       ) : (
         <>
@@ -112,10 +113,10 @@ export function TrackRecord({ data }: { data: TR }) {
           </Scroll>
 
           <h2 className="section-rule">Calibration</h2>
-          <Figure caption={<>
+          <Figure caption={<>Dots: model. Rings: Elo alone. On the dashed line = well calibrated.<Info label="About calibration">
             Each match gives three forecasts (home win, draw, away win), grouped in 10% bins by predicted probability. A well-calibrated
             model sits on the dashed line: things it gave 30% happen about 30% of the time. Solid dots: the model, labelled with the
-            number of forecasts in the bin. Rings: Elo alone. Dot size grows with the count; bins with few forecasts are noisy.</>}>
+            number of forecasts in the bin. Rings: Elo alone. Dot size grows with the count; bins with few forecasts are noisy.</Info></>}>
             <Calibration model={data.calibration.model} baseline={data.calibration.baseline} empty={false} />
           </Figure>
           <Scroll>
@@ -151,7 +152,7 @@ export function TrackRecord({ data }: { data: TR }) {
             <tbody>
               {data.rows.map((r) => (
                 <tr key={`${r.round}|${r.home}|${r.away}`}>
-                  <td className="pin team"><a href={teamHref(r.home)}>{r.home}</a> v <a href={teamHref(r.away)}>{r.away}</a>
+                  <td className="pin team"><Club team={r.home} /> v <Club team={r.away} />
                     <small className="muted block">{fmtDate(r.date)} · {r.round}</small></td>
                   <Probs p={[r.p_home, r.p_draw, r.p_away]} outcome={r.outcome} />
                   <td className="n">{r.xg_home.toFixed(1)}–{r.xg_away.toFixed(1)}</td>
@@ -166,13 +167,16 @@ export function TrackRecord({ data }: { data: TR }) {
         </Scroll>
       ) : <p className="muted">The first forecasts are logged by the next scheduled run, for {data.first_round}.</p>}
 
-      <p className="note">
+      <p className="note head-row">
+        <span>Bold: the chance given to what happened. The log is append-only; a test fails if any row changes.</span>
+        <Info label="About the columns">
         Model: {data.model}, the goals model chosen by walk-forward testing (see <a href="#methods">Methods</a>). Baseline:
         the {lc(data.baseline)} model, the same Poisson maths with only the Elo gap and home advantage. RPS (ranked
         probability score) measures the whole home/draw/away forecast, 0 being perfect; accuracy counts how often the most likely
         result happened. Bold figures are the probability given to what actually happened. Each row keeps the time it was logged,
         the code version and the date of the latest result the model had seen (hover the logged date). The log is
         data/predictions_log.csv; a test fails if any row already in it changes.
+        </Info>
       </p>
     </section>
   );

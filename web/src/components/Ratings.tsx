@@ -5,13 +5,14 @@ import { Scroll } from "./Scroll";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { CREATIVE_NOTE, GROUP_PLURAL, byJobs, cap, compareHref, fmtStat, groupList, noOverall, pctOrd, population, scoreLabel, sideScores, toGroup } from "./ratingUtil";
 import { DataCredit } from "./DataCredit";
+import { Club, HeroNum, Info, PageHead, Rk } from "./ui";
 
 interface Row { p: RatedPlayer; rating: number | null; second: boolean }
 
 export function Ratings({ data, args }: { data: PlayerRatings; args: string[] }) {
   const GROUPS = groupList(data);
   const [group, setGroup] = useState<PosGroup>(() => toGroup(data, args[0]) ?? (data.roles ? "CM" : "MF"));
-  // Players whose main position this is; "Include second-role players" adds, marked, those listed here as a second one.
+  // Players whose main position this is; "Second roles" adds, marked, those listed here as a second one.
   const [withSecond, setWithSecond] = useState(false);
   useEffect(() => { history.replaceState(null, "", `#ratings/${group}`); }, [group]);
   const groupChips = GROUPS.map((g) => <button key={g} className="chip" aria-pressed={g === group} onClick={() => setGroup(g)}>{cap(GROUP_PLURAL[g])}</button>);
@@ -56,14 +57,17 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
 
   return (
     <section>
-      <p className="kicker">Statistical rating by position</p>
+      <PageHead num={top && lead(top) != null && <HeroNum value={pctOrd(lead(top)!)} label={none ? `${top.p.player}, percentile` : `${top.p.player}, rating percentile`} />}>
       <h1>{none
         ? (top ? `${topName} leads ${GROUP_PLURAL[group]} on ${data.scores![group]![scoreKeys[0]].label.toLowerCase()}` : cap(GROUP_PLURAL[group]))
-        : top ? `${topName} has the highest statistical rating among ${GROUP_PLURAL[group]}` : `Statistical rating: ${GROUP_PLURAL[group]}`}</h1>
-      {none && <p className="freshness behind"><b>{none}.</b> {cap(GROUP_PLURAL[group])} get two separate scores instead,
+        : top ? `${topName} rates highest among ${GROUP_PLURAL[group]}` : `Statistical rating: ${GROUP_PLURAL[group]}`}</h1>
+      </PageHead>
+      {none && <p className="freshness behind"><span><b>{none}.</b> Separate scores instead.</span>
+        <Info label="About the separate scores">{cap(GROUP_PLURAL[group])} get two separate scores instead,
         {" "}{scoreKeys.map((s) => scoreLabel(data, group, s)).join(" and ")}, with assists per 90 beside them, each a percentile
-        {" "}among the {nMain} {GROUP_PLURAL[group]}. {CREATIVE_NOTE}</p>}
-      <p className="lede">
+        {" "}among the {nMain} {GROUP_PLURAL[group]}. {CREATIVE_NOTE}</Info></p>}
+      <p className="lede head-row">{nMain} {GROUP_PLURAL[group]}, opponent-adjusted. A statistical rating, not a verdict.
+        <Info label="About the rating">
         A score from {data.source} numbers alone, for the {nMain} {GROUP_PLURAL[group]} with {data.min_minutes}+ minutes in the
         new format{withSecond && nSecond ? `, plus ${nSecond} listed here as a second role (marked)` : ""}, adjusted for how strong their club's opponents were. It is a statistical rating, not a verdict on who is
         best: {data.source === "Sportmonks"
@@ -77,12 +81,13 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
         {sideScores(data, group).map((s) => <span key={s}>{" "}The {data.scores![group]![s].label.toLowerCase()} weighs all {data.scores![group]![s].stats.length} rated
           {" "}stats equally instead, so no single stat dominates (in the trained weights goals count most). It credits players whose
           {" "}game is spread across passing, creating and defending; it is not tested against UEFA's picks, which it predicts less well.</span>)}
+        </Info>
       </p>
       <DataCredit source={data.source} />
       <div className="controls">
         {groupChips}
         <span className="sep" />
-        <button className="chip" aria-pressed={withSecond} onClick={() => setWithSecond(!withSecond)}>Include second-role players</button>
+        <button className="chip" aria-pressed={withSecond} onClick={() => setWithSecond(!withSecond)}>Second roles</button>
       </div>
       <Scroll>
         <table>
@@ -92,12 +97,12 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
               <tr key={r.p.id}>
                 <td className="n">{i + 1}</td>
                 <td className="team pin"><a href={playerHref(r.p.id)}>{r.p.player}</a>{r.second && <small className="muted"> second role</small>}</td>
-                <td>{r.p.clubs.map(clubName).join(", ")}</td>
+                <td>{r.p.clubs.map((c, k) => <span key={c}>{k > 0 && " "}<Club team={clubName(c)} link={false} /></span>)}</td>
                 <td className="n">{r.p.minutes.toLocaleString()}</td>
                 {scoreKeys.length
-                  ? pctCols.map((s) => <td key={s} className="n strong">{ord(score(r, s))}</td>)
-                  : <><td className="n strong">{ord(r.rating)}</td>
-                    {sideScores(data, group).map((s) => <td key={s} className="n">{ord(score(r, s))}</td>)}</>}
+                  ? pctCols.map((s) => <td key={s} className="n strong"><Rk v={score(r, s)}>{ord(score(r, s))}</Rk></td>)
+                  : <><td className="n strong"><Rk v={r.rating}>{ord(r.rating)}</Rk></td>
+                    {sideScores(data, group).map((s) => <td key={s} className="n"><Rk v={score(r, s)}>{ord(score(r, s))}</Rk></td>)}</>}
                 {feats.map((k) => <td key={k} className="n">{fmtStat(k, r.p.per90[k])}</td>)}
                 <td className="n">{leader && leader.id !== r.p.id && <a className="small" href={compareHref(leader.id, r.p.id)}>Compare</a>}</td>
               </tr>
@@ -105,7 +110,9 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
           </tbody>
         </table>
       </Scroll>
-      <p className="note">
+      <p className="note head-row">
+        <span>Percentiles within the position (0–100). A dash: no figure in {data.source}.</span>
+        <Info label="Column notes">
         {none
           ? <>{scoreKeys.map((s) => scoreLabel(data, group, s)).join(" and ")}: the average of those stats' opponent-adjusted
             percentiles, equally weighted, shown as a percentile among {GROUP_PLURAL[group]}; Assists is the assists-per-90
@@ -113,11 +120,12 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
           : jobs ? <>Rating: the role's jobs, weighted as on the <a href="#methods">Methods</a> page, shown as a percentile among
             {" "}{GROUP_PLURAL[group]} (0 to 100); each job is the average of its stats' percentiles among the role. A dash means
             {" "}{data.source} has no figure. Roles come from the line-ups: each player's is the one he started the most minutes in;
-            &ldquo;Include second-role players&rdquo; adds those with a quarter of their starting minutes in this role, rated against the same players.</>
+            &ldquo;Second roles&rdquo; adds those with a quarter of their starting minutes in this role, rated against the same players.</>
           : <>Rating: the player's weighted stat percentiles ({data.features[group].map((k) => data.stats[k].label.toLowerCase()).join(", ")}), shown as a percentile among {GROUP_PLURAL[group]}. Stat columns</>}
         {!jobs && <>{" "}are raw per-90 figures{group === "GK" ? " (save % per shot on target)" : ""}{feats.includes("pass_pct") ? " (pass accuracy: share of passes completed)" : ""}; a dash means {data.source} has no figure.
-        Positions are each player's main {data.source} position in his busiest season; "Include second-role players" adds those {data.source}
+        Positions are each player's main {data.source} position in his busiest season; "Second roles" adds those {data.source}
         {" "}also lists as {GROUP_PLURAL[group]}, rated against the same group and marked. Weights and test results are on the <a href="#methods">Methods</a> page.</>}
+        </Info>
       </p>
     </section>
   );

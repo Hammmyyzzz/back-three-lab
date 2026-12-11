@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
-import type { AppData, Match, PlayerAdvanced, Stage, TeamSeason } from "../types";
+import type { AppData, PlayerAdvanced, Stage, TeamSeason } from "../types";
 import type { CoreData } from "../data";
-import { NAT, clubName, fmtDate, fmtPos, num, oddsLine, ordinal, pct, playerHref, plural, safeUrl, stagePhrase, teamHref, upsetText } from "../data";
+import { NAT, clubName, fmtDate, fmtPos, num, ordinal, pct, playerHref, plural, stagePhrase } from "../data";
+import { FixtureRow, ResultRow } from "./MatchRow";
+import { Info, Kit } from "./ui";
 import { EloChart, Figure } from "./charts";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
@@ -36,24 +38,6 @@ const SQUAD_COLUMNS: Column<PlayerAdvanced>[] = [
   { key: "shots", label: "Shots", value: (p) => p.shots ?? 0, numeric: true },
   { key: "tackles_won", label: "Tackles won", value: (p) => p.tackles_won ?? 0, numeric: true },
 ];
-
-function MatchRow({ m, team }: { m: Match; team: string }) {
-  const p = m.pre ? Math.round(m.pre.p_home * 100) : null;
-  const up = upsetText(m);
-  const other = (t: string) => (t === team ? <span>{t}</span> : <a href={teamHref(t)}>{t}</a>);
-  return (
-    <div className="mr">
-      <div className="meta">{fmtDate(m.date)}<br />{m.stage === "League phase" ? m.round : m.stage}</div>
-      <div className="h">{other(m.home)}</div>
-      <div className="sc">{m.hg}–{m.ag}</div>
-      <div className="a">{other(m.away)}</div>
-      <div className="pc"><div className="pb"><i style={{ width: `${p ?? 0}%` }} /></div>
-        <div className="pt">{m.pre ? oddsLine(m.home, m.away, m.pre.p_home, m.pre.p_draw, m.pre.p_away) : "No forecast"}{m.decided.startsWith("PEN") ? ` · pens ${m.decided.split(" ")[1]}` : m.decided === "AET" ? " · after extra time" : ""}</div>
-        {up && <div className="up-tag">{up}</div>}</div>
-      <div className="lk"><a href={safeUrl(m.highlights)} target="_blank" rel="noopener noreferrer">Highlights ↗</a></div>
-    </div>
-  );
-}
 
 /** `players` arrives a moment after the rest of the data; until then the squad section waits. */
 export function TeamPage({ data, players, team }: { data: CoreData; players?: AppData["players"]; team: string }) {
@@ -106,37 +90,29 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
       <div className="report-head">
         <div>
           <p className="crumb"><a href="#teams">Teams</a> / {country}</p>
-          <p className="kicker">Scouting report</p>
-          <h1>{team}</h1>
+          <h1><Kit team={team} />{team}</h1>
         </div>
         <div className="headline-stat">
           <b>{num(club.elo_now)}</b>
-          <span>Elo rating now, {ordinal(eloRank)} of the {data.all_teams.length} clubs that have played in the new format</span>
+          <span>Elo now · {ordinal(eloRank)} of {data.all_teams.length}
+            <Info label="About Elo" end>Elo rating now, {ordinal(eloRank)} of the {data.all_teams.length} clubs that have played in the new format. Starts at 1500; wins against stronger sides and bigger margins move it more.</Info></span>
         </div>
       </div>
 
       <div className="summary">
         <p>
-          {team} have played {plural(club.played, "Champions League match", "Champions League matches")} in the new format over {plural(club.seasons, "season")}:
-          {" "}{club.won} won, {club.drawn} drawn, {club.lost} lost, scoring {club.gf} and conceding {club.ga}. That is {club.ppg.toFixed(2)} points per match.
-        </p>
-        {atk && def && (
-          <p>
-            Their {club.gf_pg.toFixed(2)} goals per match ranks {ordinal(atk)} of the {pool.length} clubs with eight or more matches;
-            conceding {club.ga_pg.toFixed(2)} per match ranks {ordinal(def)}.
-          </p>
-        )}
-        <p>
+          {plural(club.seasons, "season")} in the new format.{" "}
           {club.titles > 0
-            ? `They have won the title ${club.titles === 1 ? "once" : `${club.titles} times`}.`
-            : club.best === "In progress" ? "2026/27 is their first season in the new format."
-            : `Their best run so far ended in the ${stagePhrase(club.best)}.`}
+            ? `Won the title ${club.titles === 1 ? "once" : `${club.titles} times`}.`
+            : club.best === "In progress" ? "2026/27 is their first."
+            : `Best run: ${stagePhrase(club.best)}.`}
+          {atk && def && <> Attack {ordinal(atk)}, defence {ordinal(def)} of {pool.length}.
+            <Info label="About the ranks">Goals per match ({club.gf_pg.toFixed(2)} scored, {club.ga_pg.toFixed(2)} conceded) ranked among the {pool.length} clubs with eight or more matches.</Info></>}
         </p>
         {live && live.rank_now != null && (
-          <p>
-            In 2026/27 they are {ordinal(live.rank_now)} with {plural(live.pts_now ?? 0, "point")} from {plural(live.played ?? 0, "match", "matches")}.
-            {" "}In 10,000 simulations of the remaining fixtures they finish in the top eight {pct(live.p_top8)} of the time,
-            reach the play-offs {pct(live.p_playoff)} and go out {pct(live.p_out)}.
+          <p className="head-row">
+            <span>2026/27: <b>{ordinal(live.rank_now)}</b>, {plural(live.pts_now ?? 0, "pt")} from {live.played ?? 0} · play-off {pct(live.p_playoff)} · out {pct(live.p_out)}</span>
+            <Info label="About the odds">Share of 10,000 simulations of the remaining fixtures: top eight {pct(live.p_top8)}, play-offs {pct(live.p_playoff)}, out {pct(live.p_out)}.</Info>
           </p>
         )}
       </div>
@@ -145,24 +121,25 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
 
       <section>
         <div className="figs">
-          <div className="fig"><b>{club.played}</b><span>matches: {club.won} won, {club.drawn} drawn, {club.lost} lost</span></div>
-          <div className="fig"><b>{club.ppg.toFixed(2)}</b><span>points per match</span></div>
-          <div className="fig"><b>{club.gf_pg.toFixed(2)}–{club.ga_pg.toFixed(2)}</b><span>goals for and against per match</span></div>
+          <div className="fig"><b>{club.played}</b><span>Matches · {club.won}-{club.drawn}-{club.lost}, goals {club.gf}–{club.ga}</span></div>
+          <div className="fig"><b>{club.ppg.toFixed(2)}</b><span>Points a game</span></div>
+          <div className="fig"><b>{club.gf_pg.toFixed(2)}–{club.ga_pg.toFixed(2)}</b><span>Goals for–against a game</span></div>
           {live
-            ? <div className="fig"><b className="accent">{pct(live.p_top8)}</b><span>chance of a 2026/27 top-eight finish, projected {live.mean_pts} points</span></div>
-            : <div className="fig"><b>{club.best}</b><span>best finish in the new format</span></div>}
+            ? <div className="fig"><b className="accent">{pct(live.p_top8)}</b><span>Top-8 chance · proj. {live.mean_pts} pts</span></div>
+            : <div className="fig"><b>{club.best}</b><span>Best finish</span></div>}
         </div>
       </section>
 
       <section>
-        <h2 className="section-rule">Rating through the new format</h2>
-        <Figure caption={`${team} highlighted against every other club. Elo rating after each match, starting from 1500; wins against stronger sides and bigger margins move it more.`}>
+        <h2 className="section-rule">Elo rating</h2>
+        <Figure caption={`${team} in yellow, every other club in grey. Elo after each match, from 1500.`}>
           <EloChart history={data.elo_history} team={team} seasonStarts={data.season_starts} total={data.match_dates.length} />
         </Figure>
       </section>
 
       <section>
-        <h2 className="section-rule">Season by season</h2>
+        <h2 className="section-rule head-row">Season by season
+          <Info label="About the columns">League pos. is the league-phase position (so far, for 2026/27). Index is the 0–100 performance index; SoS is the average end-of-season Elo of the league-phase opponents.</Info></h2>
         <Scroll>
           <table>
             <thead><tr><SortHeaders columns={SEASON_COLUMNS} {...seasonSort} /></tr></thead>
@@ -180,31 +157,20 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
             </tbody>
           </table>
         </Scroll>
-        <p className="note">League pos. is the league-phase position (so far, for 2026/27). Index is the 0–100 performance index; SoS is the average end-of-season Elo of the league-phase opponents.</p>
       </section>
 
       {fixtures.length > 0 && (
         <section>
-          <h2 className="section-rule">Fixtures to come</h2>
-          {fixtures.map((u) => (
-            <div className="mr" key={u.date + u.home}>
-              <div className="meta">{fmtDate(u.date)}<br />{u.round}</div>
-              <div className="h">{u.home === team ? u.home : <a href={teamHref(u.home)}>{u.home}</a>}</div>
-              <div className="sc mute-sc" title="The model's most likely score, not a result"><small>likely</small>{u.likely.replace("-", "–")}</div>
-              <div className="a">{u.away === team ? u.away : <a href={teamHref(u.away)}>{u.away}</a>}</div>
-              <div className="pc"><div className="pb"><i style={{ width: pct(u.p_home) }} /></div>
-                <div className="pt">{oddsLine(u.home, u.away, u.p_home, u.p_draw, u.p_away)}</div></div>
-              <div className="lk pt" title="Goals the model expects each side to score; not shot-based xG">Expected goals {u.xg_home.toFixed(1)}–{u.xg_away.toFixed(1)}</div>
-            </div>
-          ))}
-          <p className="note">Forecasts, not results: the model's most likely score (in grey), each club's chance of winning and the
-            chance of a draw, and the goals it expects each side to score (from the goals model, not shot-based xG).</p>
+          <h2 className="section-rule head-row">Fixtures
+            <Info label="About forecasts">Forecasts, not results: the model's most likely score (dashed), each club's chance of winning and the
+              chance of a draw, and the goals it expects each side to score (from the goals model, not shot-based xG).</Info></h2>
+          {fixtures.map((u) => <FixtureRow key={u.date + u.home} u={u} self={team} />)}
         </section>
       )}
 
       {squad.length > 0 && (
         <section>
-          <h2 className="section-rule">Squad in 2026/27</h2>
+          <h2 className="section-rule">Squad 2026/27</h2>
           <Scroll>
             <table>
               <thead><tr><SortHeaders columns={SQUAD_COLUMNS} {...squadSort} /></tr></thead>
@@ -220,15 +186,16 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
               </tbody>
             </table>
           </Scroll>
-          <p className="note">Champions League only, from {players!.coverage.stats_source}
-            {through ? `, through Matchday ${through.matchday} (${fmtDate(through.date)}); later matches are not in these figures yet` : ""}.
-            {" "}Positions are {players!.coverage.stats_source}'s, in FBref's codes (FW forward, MF midfielder, DF defender, GK goalkeeper).</p>
+          <p className="note head-row"><span>{players!.coverage.stats_source}{through ? `, to Matchday ${through.matchday} (${fmtDate(through.date)})` : ""}. Later matches not in yet.</span>
+            <Info label="About the squad figures">Champions League only, from {players!.coverage.stats_source}
+              {through ? `, through Matchday ${through.matchday} (${fmtDate(through.date)}); later matches are not in these figures yet` : ""}.
+              {" "}Positions are {players!.coverage.stats_source}'s, in FBref's codes (FW forward, MF midfielder, DF defender, GK goalkeeper).</Info></p>
         </section>
       )}
 
       <section>
         <h2 className="section-rule">Results</h2>
-        {(allResults ? results : results.slice(0, 10)).map((m) => <MatchRow key={m.date + m.home + m.away} m={m} team={team} />)}
+        {(allResults ? results : results.slice(0, 10)).map((m) => <ResultRow key={m.date + m.home + m.away} m={m} self={team} />)}
         {results.length > 10 && (
           <button className="chip more" onClick={() => setAllResults(!allResults)}>
             {allResults ? "Show the latest 10" : `Show all ${results.length} results`}

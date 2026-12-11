@@ -1,20 +1,28 @@
 import type { CoreData } from "../data";
 import { fmtDate, fullName, pct } from "../data";
 import { Dumbbell, Figure } from "./charts";
+import { HeroNum, Info, PageHead } from "./ui";
 
-const SECTIONS: [string, string, string][] = [
-  ["teams", "Teams", "Every club's season, ranked by a performance index, with expected points and schedule strength."],
-  ["players", "Players", "Scorers and assisters across three seasons, plus minutes, shots, tackles and saves."],
-  ["compare", "Compare", "Any two players side by side, per 90 and in big games, with 90% ranges."],
-  ["ratings", "By position", "A statistical rating for every player, ranked within his position."],
-  ["benefit", "Who benefits", "The old 32-team format against the new one, club by club and country by country."],
-  ["simulator", "Simulator", "Each league phase replayed 10,000 times, and live odds for 2026/27."],
-  ["bracket", "Bracket", "Every club's odds through the knockouts, the most likely bracket, and your own picks."],
-  ["predictor", "Predictor", "Any two clubs: win, draw and loss chances, expected goals and likely scores."],
-  ["record", "Track record", "The model's logged forecasts for 2026/27, scored against the results."],
-  ["matches", "Matches", "Every result with the model's pre-match odds, and forecasts for the fixtures left."],
-  ["methods", "Methods", "How the ratings, the goals model and the simulations work, and how well they test."],
+const NOW: [string, string, string][] = [
+  ["bracket", "Bracket", "Knockout odds, your picks"],
+  ["predictor", "Predictor", "Any two clubs"],
+  ["matches", "Matches", "Results and fixtures"],
+  ["record", "Track record", "Logged forecasts, scored"],
+  ["simulator", "Simulator", "10,000 league-phase runs"],
+  ["teams", "Teams", "Season leaderboard"],
 ];
+const DEEP: [string, string, string][] = [
+  ["compare", "Compare", "Any two players, 90% ranges"],
+  ["ratings", "By position", "Ratings by role"],
+  ["benefit", "Who benefits", "32-team v 36-team format"],
+  ["players", "Players", "Scorers and stats"],
+  ["methods", "Methods", "How it works"],
+];
+const List = ({ items }: { items: [string, string, string][] }) => (
+  <ul className="index">
+    {items.map(([href, title, blurb]) => <li key={href}><a href={`#${href}`}><b>{title}</b><span>{blurb}</span></a></li>)}
+  </ul>
+);
 
 export function Home({ data }: { data: CoreData }) {
   const F = data.format_effect, o = F.old_group, nw = F.new_league;
@@ -31,21 +39,23 @@ export function Home({ data }: { data: CoreData }) {
   // score, which grades the whole forecast, set against the Elo-only baseline, with both hit rates beside it.
   const sameHits = Math.round(H.accuracy_1x2 * n) === Math.round(E.accuracy_1x2 * n);
   const first = data.match_dates[0], last = data.seasons["2026/27"].last_date;
-  // Wording follows the data, so it stays true after future updates.
-  const dir = (a: number, b: number) => (b > a ? "up from" : b < a ? "down from" : "the same as");
 
   return (
     <>
       <section className="hero">
-        <p className="kicker">The new format, three seasons in</p>
-        <h1>{top.team} gained most from the new format, rising from {top.old_ppg.toFixed(2)} to {top.new_ppg.toFixed(2)} points per match</h1>
-        <p className="standfirst">
-          Comparing the last three old-format seasons (2021/22 to 2023/24) with the 36-team format since,
-          {" "}{fullName(top.team)} improved by {top.d.toFixed(2)} points per match, more than any other club with at
-          least 12 matches in each format. {fullName(bot.team)} fell furthest, from {bot.old_ppg.toFixed(2)} to {bot.new_ppg.toFixed(2)}.
+        <PageHead num={<HeroNum value={`+${top.d.toFixed(2)}`} label={`${top.team}, points a game`} />}>
+        <h1>{top.team} gained most from the new format</h1>
+        <p className="lede head-row">
+          Points per match, old format v new. {fullName(bot.team)} fell furthest.
+          <Info label="About this chart">
+            The last three old-format seasons (2021/22 to 2023/24) against the 36-team format since. {fullName(top.team)} went
+            from {top.old_ppg.toFixed(2)} to {top.new_ppg.toFixed(2)} (+{top.d.toFixed(2)}), {fullName(bot.team)} from {bot.old_ppg.toFixed(2)} to {bot.new_ppg.toFixed(2)}.
+            Clubs with at least 12 matches in each format; the eight biggest risers and five biggest fallers.
+          </Info>
         </p>
+        </PageHead>
         <div className="hero-chart">
-          <Figure caption="Points per Champions League match. Clubs with at least 12 matches in each format.">
+          <Figure caption="Points per Champions League match. Clubs with 12+ matches in each format.">
             <Dumbbell
               rows={ends.map((c) => ({ key: c.team, label: c.team, a: c.old_ppg, b: c.new_ppg, link: true }))}
               fmt={(v) => v.toFixed(2)} changeFmt={(d) => `${d >= 0 ? "+" : ""}${d.toFixed(2)}`}
@@ -59,23 +69,24 @@ export function Home({ data }: { data: CoreData }) {
 
       <section>
         <div className="figs">
-          <div className="fig"><b>{data.matches.length}</b><span>matches in the new format, {fmtDate(first)} to {fmtDate(last)}</span></div>
-          <div className="fig"><b>{nw.goals_pg.toFixed(2)}</b><span>goals per match in the league phase, {dir(o.goals_pg, nw.goals_pg)} {o.goals_pg.toFixed(2)} in the old group stage</span></div>
-          <div className="fig"><b>{nw.draw_pct}%</b><span>of league-phase matches drawn, {dir(o.draw_pct, nw.draw_pct)} {o.draw_pct}% in the old group stage</span></div>
-          <div className="fig"><b className="accent">{H.rps.toFixed(3)}</b><span>forecast error (ranked probability score, lower is better) on {n} 2026/27 matches the
-            model never saw, against {E.rps.toFixed(3)} for Elo alone. {sameHits
-              ? `Both called ${pct(H.accuracy_1x2, 1)} of results.`
-              : `It called ${pct(H.accuracy_1x2, 1)} of results, Elo alone ${pct(E.accuracy_1x2, 1)}.`} <a href="#methods">How it was tested</a></span></div>
+          <div className="fig"><b>{data.matches.length}</b><span>Matches
+            <Info label="About matches">New format, {fmtDate(first)} to {fmtDate(last)}.</Info></span></div>
+          <div className="fig"><b>{nw.goals_pg.toFixed(2)}</b><span>Goals a game · was {o.goals_pg.toFixed(2)}
+            <Info label="About goals">League phase against the old group stage.</Info></span></div>
+          <div className="fig"><b>{nw.draw_pct}%</b><span>Draws · was {o.draw_pct}%
+            <Info label="About draws">League-phase matches drawn, against the old group stage.</Info></span></div>
+          <div className="fig"><b className="accent">{H.rps.toFixed(3)}</b><span>Forecast error · Elo {E.rps.toFixed(3)}
+            <Info label="About forecast error" end>
+              Ranked probability score (lower is better) on {n} 2026/27 matches the model never saw, against Elo alone. {sameHits
+                ? `Both called ${pct(H.accuracy_1x2, 1)} of results.`
+                : `It called ${pct(H.accuracy_1x2, 1)} of results, Elo alone ${pct(E.accuracy_1x2, 1)}.`} <a href="#methods">How it was tested</a>
+            </Info></span></div>
         </div>
       </section>
 
-      <section>
-        <h2 className="section-rule">In this edition</h2>
-        <ul className="index">
-          {SECTIONS.map(([href, title, blurb]) => (
-            <li key={href}><a href={`#${href}`}><b>{title}</b><span>{blurb}</span></a></li>
-          ))}
-        </ul>
+      <section className="halves">
+        <div className="half now"><div className="half-head"><h2>This season</h2><span>2026/27, live</span></div><List items={NOW} /></div>
+        <div className="half"><div className="half-head"><h2>Deep dive</h2><span>Players and the format</span></div><List items={DEEP} /></div>
       </section>
     </>
   );

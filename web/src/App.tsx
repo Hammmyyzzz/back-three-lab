@@ -3,6 +3,7 @@ import type { AppData } from "./types";
 import { TEAM_ALIASES, fmtDate, fromSlug, loadData, playerLabel, requestPlayers, resolvePlayer, type CoreData } from "./data";
 import { Home } from "./components/Home";
 import { TeamTable } from "./components/TeamTable";
+import { Skeleton, ThemeToggle, kitSlug, kitVars } from "./components/ui";
 
 // Every page but Home and Teams is its own chunk, fetched when first opened, so the first view loads less code.
 const Predictor = lazy(() => import("./components/Predictor").then((m) => ({ default: m.Predictor })));
@@ -18,11 +19,13 @@ const Compare = lazy(() => import("./components/Compare").then((m) => ({ default
 const Ratings = lazy(() => import("./components/Ratings").then((m) => ({ default: m.Ratings })));
 const TrackRecord = lazy(() => import("./components/TrackRecord").then((m) => ({ default: m.TrackRecord })));
 
+// Two halves: what is happening this season, and the deep dives into players and the format.
 const TABS = [
-  ["teams", "Teams"], ["players", "Players"], ["compare", "Compare"], ["ratings", "By position"],
-  ["benefit", "Who benefits"], ["simulator", "Simulator"], ["bracket", "Bracket"],
-  ["predictor", "Predictor"], ["record", "Track record"], ["matches", "Matches"], ["methods", "Methods"],
+  ["bracket", "Bracket"], ["predictor", "Predictor"], ["matches", "Matches"], ["record", "Track record"],
+  ["simulator", "Simulator"], ["teams", "Teams"],
+  ["compare", "Compare"], ["ratings", "By position"], ["benefit", "Who benefits"], ["players", "Players"], ["methods", "Methods"],
 ] as const;
+const DEEP_FROM = "compare";
 type View = (typeof TABS)[number][0];
 
 /** The route lives in the URL hash: "#players", "#team/Bayern-Munich", "#player/harry-kane"; empty is home. */
@@ -100,33 +103,48 @@ export default function App() {
   const needsPlayers = PLAYER_PAGES.includes(route.page);
   useEffect(() => { if (needsPlayers) requestPlayers(); }, [needsPlayers]);
   const current = route.page === "team" ? "teams" : route.page === "player" ? "players" : route.page;
+  // Easter egg: the stripe over the masthead takes a random club's kit colours on each visit.
+  const [stripe, setStripe] = useState<string | null>(null);
+  useEffect(() => {
+    if (!data || stripe) return;
+    const css = getComputedStyle(document.documentElement);
+    const kitted = data.all_teams.map((t) => t.team).filter((t) => css.getPropertyValue(`--kit-${kitSlug(t)}`).trim());
+    if (kitted.length) setStripe(kitted[Math.floor(Math.random() * kitted.length)]);
+  }, [data, stripe]);
 
   return (
     <>
+      <div className={`kit-stripe${stripe ? " on" : ""}`} style={stripe ? kitVars(stripe) : undefined} title={stripe ? `Today's colours: ${stripe}` : undefined} aria-hidden="true"><i /><i /></div>
       <header className="masthead">
         <div className="wrap">
           <a className="brand" href="#">Back Three <span>Lab</span></a>
-          <span className="tagline">Champions League data desk · the 36-team format, 2024/25 onward</span>
+          <span className="tagline">Champions League data · 36-team format, 2024/25 on</span>
+          <ThemeToggle />
         </div>
       </header>
       <nav className="sections" aria-label="Sections">
         <div className={`wrap${fade.left ? " fade-l" : ""}${fade.right ? " fade-r" : ""}`} ref={bar}>
+          <span className="nav-group">This season</span>
           {TABS.map(([t, label]) => (
-            <a key={t} href={`#${t}`} className="tab" aria-current={t === current ? "page" : undefined}>{label}</a>
+            <span key={t} className="tab-wrap">
+              {t === DEEP_FROM && <span className="nav-group deep">Deep dive</span>}
+              <a href={`#${t}`} className="tab" aria-current={t === current ? "page" : undefined}>{label}</a>
+            </span>
           ))}
         </div>
       </nav>
       <main className="wrap">
-        {error && <p className="lede">The match data could not be loaded ({error}). Reload the page to try again.</p>}
-        {!error && !data && <p className="lede">Loading match data…</p>}
+        {error && <p className="lede">The match data could not be loaded ({error}). Reload to try again.</p>}
+        {!error && !data && <Skeleton />}
         {full?.player_ratings.preview && (
           <p className="preview-banner" role="status">
             <b>Preview, not published.</b> Player ratings and comparisons here use Sportmonks figures, loaded from a local
             file in development only. The live site still uses FBref until Sportmonks' terms are confirmed.
           </p>
         )}
-        {data && needsPlayers && !full && !error && <p className="lede">Loading player stats…</p>}
-        <Suspense fallback={<p className="lede">Loading…</p>}>
+        {data && needsPlayers && !full && !error && <Skeleton rows={8} />}
+        <div className="page" key={`${route.page}|${"name" in route ? route.name : ""}`}>
+        <Suspense fallback={<Skeleton />}>
         {data && (
           <>
             {route.page === "home" && <Home data={data} />}
@@ -150,6 +168,7 @@ export default function App() {
           </>
         )}
         </Suspense>
+        </div>
       </main>
       <footer className="site">
         <div className="wrap">
