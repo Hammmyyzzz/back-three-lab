@@ -48,33 +48,49 @@ is parsed only as a baseline for the "Who benefits" comparison.
   change and the gap is the absences only. `tests/test_absences.py`
 - `pipeline/player_source.py` the player-stats source in one place: `season_totals(src)` and `match_rows(src)` give
   FBref's columns from either FBref (committed `players_advanced.csv`, `players_matches.csv`) or Sportmonks
-  (`data/sportmonks/player_matches.csv`, local). **Sportmonks consent is still pending: `SPORTMONKS_PUBLISHED = False`.**
-  It was switched on 10 Dec 2026 in error (the written consent on file is from Sports Reference, for FBref, not from
-  Sportmonks) and switched off the same day; the live site's player stats are FBref's. Never set it to True, commit or
-  deploy anything derived from Sportmonks without the user confirming Sportmonks' own written consent. While off, nothing
-  from Sportmonks is committed: `data/players_sportmonks.csv` (season totals, `TOTALS_COLUMNS`) and
-  `data/player_ratings.json` (ratings.py's Sportmonks output) are gitignored and local, like the raw and per-match files.
-  Locally `ratings.py --preview` writes the Sportmonks figures to `web/preview/` (gitignored), which only the dev server
-  reads (banner "Preview, not published"); `npm run build` never includes it. If consent arrives: set the flag, un-ignore
-  the two derived files and commit them (then CI reads the totals and ratings.py keeps player_ratings.json).
-  `tests/test_sportmonks_gate.py` enforces both states (off: no derived file tracked, no Sportmonks field, stat or ID in
-  any app_data.json).
+  (`data/sportmonks/player_matches.csv`, local). **Sportmonks consent: written, 11 Dec 2026 (the user has the email);
+  `SPORTMONKS_PUBLISHED = True`.** Its conditions, which every change must keep:
+  1. We may store Champions League player match stats locally.
+  2. We may publish only numbers we DERIVE (per-90s, percentiles, ratings, roles from line-ups), on the site and in the
+     public repo; they may stay up after the subscription ends.
+  3. Their underlying data (raw totals or match-by-match values) needs an active subscription to show: never display a
+     raw Sportmonks count. Minutes and sample sizes shown come from FBref, not Sportmonks.
+  4. The repo never contains raw Sportmonks data or the API token.
+  5. Pages using it credit "Data: Sportmonks" with a link (`DataCredit`).
+  So two sources: `source()` (every raw count the site shows: leaderboards, season tables, squads, advanced lists,
+  availability) is always FBref; `ratings_source()` (ratings.py) is Sportmonks. ratings.py's `published_view` gives
+  each rated player his FBref id (`published_ids`: season, club and FBref name; `FBREF_SPELLING` for three names the
+  extractor missed; a name slug if FBref has no row, never a Sportmonks ID) and FBref minutes and match counts
+  (`samples` in player_ratings). `data/player_ratings.json` (derived only) is the one Sportmonks file committed; CI has no
+  raw files, so ratings.py keeps it and build_db skips the two rating SQL checks. `data/raw/sportmonks/`,
+  `data/sportmonks/` and `data/players_sportmonks.csv` (season totals: raw) are gitignored and never committed.
+  `tests/test_sportmonks_gate.py` enforces it (raw files untracked and ignored, the token in no tracked file, published
+  players carry only derived fields with FBref minutes and match counts, the advanced lists FBref columns only).
+  History (11 Dec audit, not rewritten; the user decides): the four commits of 10 Dec 2026 made before consent
+  (21b1382, 6c4963e, e2c1c06, f9cc316; switched off in 5ee582b) hold raw Sportmonks season totals: `data/players_sportmonks.csv`
+  (2,567 rows) and, in all three app_data.json copies, `players.advanced` plus Sportmonks minutes in `player_ratings`. No
+  per-match file, raw response or token was ever committed. `ratings.py --preview` is a no-op now (it deletes any old `web/preview/` file).
   analyze, availability and ratings read player stats only through it. Players are keyed by `pid`, never by name:
   the Sportmonks player ID, or on FBref (no IDs) the name's slug, split by hand in `data/player_identities.csv` where two
   people share a name. `player` is the display label (club added where names clash, accents ignored), `name` the plain
   name; app_data carries `id` on every player entry and web links use it (`#player/<id>`; old name links still resolve).
   `pipeline/player_identity.py` lists shared names; `tests/test_player_identity.py` fails if an id's clubs overlap in a
   season (two people merged), a published id is two Sportmonks players, or two ids would look alike on the page
-- `pipeline/ratings.py` → adds `player_ratings`. On Sportmonks (local preview until consent): players are rated within their line-up role
-  (`player_source.ROLES`: GK, CB, FB, CM, AW attacking midfielder or winger, ST; `line_roles` reads each starter's
-  `formation_field`; a player's role is where he started most minutes, a second one at 25%+). Each role is rated on its
-  jobs (`COMPONENTS`: a job is the mean of its stats' percentiles in the role; the rating is the jobs' weighted mean,
-  `MAIN_JOBS` counting double; CM all equal). Defensive and passing-volume counts are possession-adjusted (`_padj`
+- `pipeline/ratings.py` → adds `player_ratings` (and writes `data/player_ratings.json`). On Sportmonks (live since 11 Dec 2026): players are rated within their line-up role
+  (`player_source.ROLES`: GK, CB, FB, CM central or defensive midfielder, AM attacking midfielder, FW striker or winger;
+  `line_roles` reads each starter's `formation_field`; a player's role is where he started most minutes, a second one at 25%+). Each role is rated on its
+  jobs (`COMPONENTS`: a job is the mean of its stats' percentiles in the role, over the stats he has a figure for; the
+  rating is the jobs' weighted sum (`job_score`, mirrored in `sql/50_ratings.sql` via `rating_jobs`), `MAIN_JOBS`
+  counting double; CM all equal). CM and AM creating include chances created and big chances created
+  (`player_source.SEASONAL`: recorded from 2025/26, so per 90 of the minutes in matches that record them, 450+ needed;
+  `recorded_from` in stats). CB and FB have a passing job. Defensive and passing-volume counts are possession-adjusted (`_padj`
   columns: each club's pass share stands in for possession, clipped 25-75%); goals, assists, shots and keeper goals against are
   opponent-adjusted. Duel and aerial win % and dribbled past add quality to volume. Nothing is fitted to UEFA's Team of
   the Season (`data/uefa_team_of_season.csv`): it is a check only (`validation`, AUC by season and role). The jobs are
   the sub-scores (`SUBSCORES`), shown on Compare, By position and player pages. On FBref (legacy) the old position
-  ratings remain: weights from a logistic regression on the TOTS picks (equal, non-negative or free, the simplest that
+  ratings remain, with groups from FBref's first-listed position except where `data/position_overrides.csv` gives the
+  player's own club's position (official club site only, URL and date checked; `player_source.apply_overrides`: the club's
+  group first, FBref's other listed one second; unconfirmed rows carry no group; `tests/test_position_overrides.py`): weights from a logistic regression on the TOTS picks (equal, non-negative or free, the simplest that
   tests best), no overall midfielder rating (`NO_OVERALL`). Every stat not rated still has percentiles and shows on
   Compare under "Not in the rating"; big chances created, chances created and through balls are `extra_stats` (`EXTRA`),
   shown from the seasons that record them. Run after availability.
@@ -108,10 +124,10 @@ is parsed only as a baseline for the "Who benefits" comparison.
   scores not whole numbers 0-15; `tests/test_update_validation.py`), stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
 - FBref is no longer fetched (the fetch scripts were removed once Sportmonks matched it). `data/players_advanced.csv`,
   `data/players_matches.csv` and `players_matches_fetched.json` stay committed as the published source (FBref's own
-  consent from Sports Reference) until Sportmonks is
-  published, so the live player stats stay as they are (2026/27 through Matchday 5-6) until then
+  consent from Sports Reference): every raw count and the minutes on the site are FBref's (2026/27 through Matchday
+  5-6), the ratings Sportmonks-derived
 - `update_local.ps1` the post-matchday refresh in one command: pull, fetch new Sportmonks matches and extract,
-  update_live.py (results + pipeline + copies), build, commit, push. It commits nothing from Sportmonks (consent pending)
+  update_live.py (results + pipeline + copies), build, commit, push. From Sportmonks it commits only `data/player_ratings.json` (derived)
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)
 - `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`. The build splits `public/app_data.json` into
   `core.json` (first paint) and `players.json` (`players`, `player_ratings`; fetched on player pages or 2 s after load) in
@@ -134,10 +150,12 @@ is parsed only as a baseline for the "Who benefits" comparison.
 
 ## Rules
 - Only real, sourced data. Never invent stats; if a source is missing, leave the field empty and say so.
-- Sportmonks raw responses (`data/raw/sportmonks/`) and the per-match file (`data/sportmonks/`) are never committed or
-  deployed (the repo is public): only the derived season totals and ratings, and the site gets only app_data.json.
-  Every page using Sportmonks figures shows "Data: Sportmonks" linked (`DataCredit`): Compare, By position, player pages,
-  squads, the advanced player lists, the availability box and Methods; cards say "Data: Sportmonks".
+- Sportmonks raw responses (`data/raw/sportmonks/`), the per-match file (`data/sportmonks/`) and the season totals
+  (`data/players_sportmonks.csv`) are never committed or deployed (the repo is public), nor the token: only derived
+  numbers (`data/player_ratings.json`), and the site gets only app_data.json.
+  Every page using Sportmonks figures shows "Data: Sportmonks" linked (`DataCredit`, which adds FBref for totals,
+  minutes and matches): Compare, By position, player pages and Methods; cards say "Data: Sportmonks". Never show a raw
+  Sportmonks count (totals, match-by-match values, its minutes): only per-90s, percentiles, ratings, ranges and roles.
 - Only seasons from 2024/25 onward.
 - Keep the goals-model maths identical in `predictor.py`, `simulate.py`, `app/index.html` and `web/src/data.ts`.
 - A new model feature only goes in if it improves the walk-forward test in `predictor.py`.

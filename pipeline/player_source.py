@@ -6,14 +6,25 @@ Two sources give the same tables (FBref's column names; Sportmonks adds passing 
 
 FBref: data/players_advanced.csv and data/players_matches.csv (committed; club names in FBref's spelling).
 Sportmonks: data/sportmonks/player_matches.csv from sportmonks_extract.py (local and gitignored; club names as
-matches.csv has them). NOT published: SPORTMONKS_PUBLISHED is False because Sportmonks' consent to publish is
-still pending (it was switched on 10 Dec 2026 in error, the consent then on file being Sports Reference's for
-FBref, and switched off the same day). Until Sportmonks agrees in writing, nothing derived from it is committed or
-deployed: the raw responses, the per-match file, the season totals (data/players_sportmonks.csv, written by
-sportmonks_extract.py) and the built ratings (data/player_ratings.json) all stay local and gitignored. The site is
-built from FBref; `ratings.py --preview` writes the Sportmonks figures to web/preview/ (gitignored), which only the
-local dev server reads. If consent arrives: set the flag, un-ignore the two derived files, and the published path
-(season totals in CI, ratings kept from player_ratings.json) works as before.
+matches.csv has them).
+
+Sportmonks gave written consent on 11 Dec 2026 (the email is saved by the user). Its terms:
+  - we may store Champions League player match stats locally;
+  - we may publish only numbers we DERIVE from them (per-90s, percentiles, ratings, line-up roles), on the site and
+    in the public repo, and they may stay up after the subscription ends;
+  - their underlying data (raw totals or match-by-match values) may be shown only with an active subscription, so
+    the site never shows a raw Sportmonks count;
+  - the repo never holds raw Sportmonks data or the API token;
+  - pages using it credit "Data: Sportmonks" with a link.
+So two sources, kept apart:
+  source()          the raw counts the site shows (leaderboards, season tables, squads, minutes, match counts):
+                    always FBref (Sports Reference's consent)
+  ratings_source()  what ratings.py rates from: Sportmonks once SPORTMONKS_PUBLISHED, else FBref. Its output
+                    (data/player_ratings.json) holds derived numbers only, with FBref ids, minutes and match counts
+                    (published_ids, ratings.py), and is the one Sportmonks-derived file committed; CI keeps it
+                    because the raw files below never leave this machine.
+Never committed: data/raw/sportmonks/ (API responses), data/sportmonks/ (per match) and data/players_sportmonks.csv
+(season totals, sportmonks_extract.py): all gitignored. tests/test_sportmonks_gate.py enforces it.
 
 Every row carries pid, the player's identity, and every consumer keys players by it, never by name:
   Sportmonks  its player ID (one per person, across clubs and seasons)
@@ -32,12 +43,12 @@ import unicodedata
 import numpy as np
 import pandas as pd
 
-SPORTMONKS_PUBLISHED = False   # consent pending: see the docstring. Never True without Sportmonks' written consent
+SPORTMONKS_PUBLISHED = True   # Sportmonks' written consent, 11 Dec 2026: derived numbers only (see the docstring)
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 SM_FILE = DATA / "sportmonks" / "player_matches.csv"
-TOTALS_FILE = DATA / "players_sportmonks.csv"   # derived season totals, local and gitignored while unpublished
+TOTALS_FILE = DATA / "players_sportmonks.csv"   # Sportmonks season totals: raw counts, local and gitignored, never committed
 IDENTITIES = DATA / "player_identities.csv"
 # FBref club spellings -> the names used in matches.csv (same list as the web app's FBREF_TEAM).
 FBREF_CLUB = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
@@ -66,19 +77,19 @@ KEEPER_ONLY = {"saves", "goals_against", "pens_saved"}
 # Roles, from where each starter stands in his club's line-up drawing (Sportmonks' formation_field, "row:column",
 # row 1 the keeper, the last row the attack). Sportmonks' own four positions put holding midfielders with wingers and
 # centre-backs with full-backs; the line-up says what the manager asked him to do that match.
-ROLES = ["GK", "CB", "FB", "CM", "AW", "ST"]
-ROLE_LABEL = {"GK": "goalkeeper", "CB": "centre-back", "FB": "full-back or wing-back", "CM": "central midfielder",
-              "AW": "attacking midfielder or winger", "ST": "striker"}
+ROLES = ["GK", "CB", "FB", "CM", "AM", "FW"]
+ROLE_LABEL = {"GK": "goalkeeper", "CB": "centre-back", "FB": "full-back or wing-back", "CM": "central or defensive midfielder",
+              "AM": "attacking midfielder", "FW": "forward or winger"}
 
 
 def line_roles(xi: list[tuple[int, int, int]]) -> dict[int, str]:
     """One club's starting XI as (row, column, player_id) -> player_id: role.
     Back line: the two outside players of a back four or five are full-backs (wing-backs), the rest centre-backs.
-    Front line: the outside two of a front three are wingers (AW), the others strikers. Between them: with three at
-    the back, the outside two of the first midfield line of four or more are wing-backs; the outside two of any other
-    line of four or more are wide midfielders (AW); in the line just behind the attack, when there is more than one
-    midfield line, a line of three is two wide players and a number 10 and a line of one or two are number 10s (AW);
-    everyone else in midfield is a central midfielder."""
+    Front line: strikers and wingers alike are forwards (FW). Between them: with three at the back, the outside two of
+    the first midfield line of four or more are wing-backs; the outside two of any other line of four or more are wide
+    midfielders, counted as wingers (FW); in the line just behind the attack, when there is more than one midfield line,
+    a line of three is two wingers (FW) and a number 10 (AM) and a line of one or two are number 10s (AM); everyone else
+    in midfield is a central or defensive midfielder (CM)."""
     rows: dict[int, list[tuple[int, int]]] = {}
     for r, c, p in xi:
         rows.setdefault(r, []).append((c, p))
@@ -91,15 +102,17 @@ def line_roles(xi: list[tuple[int, int, int]]) -> dict[int, str]:
     for i, (_, p) in enumerate(back):
         out[p] = "FB" if len(back) >= 4 and i in (0, len(back) - 1) else "CB"
     for i, (_, p) in enumerate(front):
-        out[p] = "AW" if len(front) == 3 and i in (0, 2) else "ST"
+        out[p] = "FW"
     for j, line in enumerate(mids):
         n, top = len(line), j == len(mids) - 1 and len(mids) > 1
         for i, (_, p) in enumerate(line):
             edge = i in (0, n - 1)
             if n >= 4 and edge:
-                out[p] = "FB" if len(back) <= 3 and j == 0 else "AW"
-            elif top and n <= 3:
-                out[p] = "AW"
+                out[p] = "FB" if len(back) <= 3 and j == 0 else "FW"
+            elif top and n == 3:
+                out[p] = "FW" if edge else "AM"
+            elif top and n <= 2:
+                out[p] = "AM"
             else:
                 out[p] = "CM"
     return out
@@ -108,13 +121,25 @@ def line_roles(xi: list[tuple[int, int, int]]) -> dict[int, str]:
 # Possession: each club's share of the passes in a match (Sportmonks gives no possession figure here; the pass share
 # is the usual stand-in), kept within 25-75%. Defensive actions are scaled by how much of the ball the opponent had,
 # passing volume by how much his own club had, both to an even 50-50 match.
+# Stats Sportmonks records only in later seasons (big chances created and chances created: 2025/26 on, 2024/25 in
+# 60-71% of matches). Counted only in seasons where 85%+ of matches record them, and there only in matches that do;
+# each gets a minutes column (k + "_min": minutes in those matches) for its per-90, and a per-90 needs
+# SEASONAL_MIN_MINUTES of them.
+SEASONAL = ["chances_created", "big_chances_created"]
+SEASONAL_SHARE, SEASONAL_MIN_MINUTES = 0.85, 450
+
 POSS_CLIP = (0.25, 0.75)
 POSS_DEF = ["tackles_won", "interceptions", "recoveries", "clearances", "blocks", "dribbled_past"]
 POSS_VOL = ["passes", "accurate_passes", "final_third_passes", "long_balls_won", "touches"]
 
 
-def source(preview: bool = False) -> str:
-    """The source to build from: Sportmonks once published (or for the local preview), else FBref."""
+def source() -> str:
+    """The source of every raw count the site shows: FBref. Sportmonks' terms allow only derived numbers."""
+    return "fbref"
+
+
+def ratings_source(preview: bool = False) -> str:
+    """The source ratings.py rates from: Sportmonks once published (or for the local preview), else FBref."""
     return "sportmonks" if SPORTMONKS_PUBLISHED or preview else "fbref"
 
 
@@ -217,6 +242,13 @@ def match_rows(src: str) -> pd.DataFrame | None:
             recorded = v.notna().groupby(sm.fixture_id).transform("any")
             v = v.fillna(0).where(recorded)
         out[col] = v
+    # Later-season stats (SEASONAL): blank in seasons that mostly lack them, with the minutes of the matches that have them.
+    for k in SEASONAL:
+        rec = out[k].notna().groupby(sm.fixture_id).transform("any")
+        share = rec.groupby(sm.fixture_id).first().groupby(sm.groupby("fixture_id").season.first()).mean()
+        keep = sm.season.map(share).fillna(0) >= SEASONAL_SHARE
+        out[k] = out[k].where(keep)
+        out[k + "_min"] = sm.minutes_played.where(out[k].notna(), 0).astype(float)
     # Goals against, as FBref counts them (own goals included): with one keeper in the match, what his club conceded
     # by the result; when two shared it, Sportmonks' split between them (which leaves out own goals).
     n_keepers = keeper.groupby([sm.fixture_id, sm.team]).transform("sum")
@@ -257,9 +289,44 @@ def match_rows(src: str) -> pd.DataFrame | None:
     return out
 
 
+# FBref lists one broad position per player-season, its first one deciding his group, which puts many wingers with
+# the midfielders. data/position_overrides.csv records, for players checked by hand, the position his own club's
+# official site gives (with the page and the date checked). It decides the main group; FBref's other listed position,
+# if it differs, stays as the second one. Not used for Sportmonks, whose roles come from the line-ups.
+OVERRIDES_FILE = DATA / "position_overrides.csv"
+GROUP_CODES = {"GK", "DF", "MF", "FW"}
+
+
+def position_overrides() -> dict[str, str]:
+    """pid -> the club's broad position (GK, DF, MF, FW), from rows with one."""
+    if not OVERRIDES_FILE.exists():
+        return {}
+    o = pd.read_csv(OVERRIDES_FILE, dtype=str).fillna("")
+    o = o[o.group.isin(GROUP_CODES)]
+    return dict(zip(o.pid, o.group))
+
+
+def apply_overrides(df: pd.DataFrame) -> pd.DataFrame:
+    """FBref position codes with the club's position first: for a club forward "MFFW" becomes "FWMF" (FBref's other
+    listed position stays second) and a single "MF" becomes "FW"."""
+    ov = position_overrides()
+    if not ov:
+        return df
+    def fix(pid: str, pos) -> str:
+        g = ov.get(pid)
+        if g is None:
+            return pos
+        listed = [pos[i:i + 2] for i in range(0, len(pos), 2)] if isinstance(pos, str) else []
+        other = [c for c in listed if c != g]
+        return g + (other[0] if len(listed) > 1 and other else "")
+    df = df.copy()
+    df["position"] = [fix(p, x) for p, x in zip(df.pid, df.position)]
+    return df
+
+
 def season_totals(src: str) -> pd.DataFrame:
     if src == "fbref":
-        return _with_fbref_ids(pd.read_csv(DATA / "players_advanced.csv"))
+        return apply_overrides(_with_fbref_ids(pd.read_csv(DATA / "players_advanced.csv")))
     pm = match_rows(src)
     if pm is None:
         return pd.read_csv(TOTALS_FILE, dtype={"pid": str})
@@ -297,6 +364,40 @@ def season_totals(src: str) -> pd.DataFrame:
     return tot
 
 
+# Sportmonks players the extractor found no FBref name for (spelt differently), checked by hand on both sites'
+# season lists by club: Sportmonks name -> FBref name.
+FBREF_SPELLING = {"Savinho": "Sávio", "Georgiy Sudakov": "Heorhiy Sudakov", "Mykola Matvienko": "Mykola Matviyenko"}
+
+
+def published_ids(sm: pd.DataFrame) -> dict[str, str]:
+    """Sportmonks pid -> the id the site uses for him: the FBref id of the same player (season, club and FBref name),
+    so his links, leaderboard rows and season table find him; with no FBref row, his name's slug. No Sportmonks ID is
+    published. sm: Sportmonks season totals (season, team, pid, name, fbref_name)."""
+    fb = season_totals("fbref")
+    key = {(s, FBREF_CLUB.get(t, t), n): p for s, t, n, p in zip(fb.season, fb.team, fb.fbref_name, fb.pid)}
+    found: dict[str, set] = {}
+    for s, t, p, f, n in zip(sm.season, sm.team, sm.pid, sm.fbref_name, sm.name):
+        f = f if isinstance(f, str) else FBREF_SPELLING.get(n)
+        fp = key.get((s, t, f))
+        found.setdefault(p, set())
+        if fp is not None:
+            found[p].add(fp)
+    two = {p: v for p, v in found.items() if len(v) > 1}
+    assert not two, f"Sportmonks players matching more than one FBref id: {two}"
+    out = {p: next(iter(v)) for p, v in found.items() if v}
+    name = sm.groupby("pid").name.first()
+    club = sm.sort_values("season", kind="stable").groupby("pid").team.last()
+    taken = set(fb.pid) | set(out.values())
+    for p in sorted(set(found) - set(out)):
+        # his name's slug, or with his latest club when an FBref player already has it (another Pepe)
+        out[p] = slug(name[p]) if slug(name[p]) not in taken else slug(f"{name[p]} {club[p]}")
+        assert out[p] not in taken, f"{name[p]}: no FBref row, and the slug {out[p]} is another FBref player's id"
+        taken.add(out[p])
+    dup = pd.Series(out).duplicated(keep=False)
+    assert not dup.any(), f"two Sportmonks players would share an id: {sorted(pd.Series(out)[dup].items())[:5]}"
+    return out
+
+
 # What data/players_sportmonks.csv keeps: identity, the published columns and the counts the ratings use.
 # Sportmonks' own match rating and the stats nothing here uses are left out.
 TOTALS_COLUMNS = ["season", "team", "pid", "player", "name", "fbref_name", "position", "club_games",
@@ -307,11 +408,11 @@ TOTALS_COLUMNS = ["season", "team", "pid", "player", "name", "fbref_name", "posi
                   "aerials_won", "clearances", "recoveries", "touches", "long_balls", "long_balls_won", "blocks",
                   "dispossessed", "duels_lost", "accurate_crosses", "aerials_lost", "dribbled_past", "duels_contested",
                   "aerials_contested"] \
-    + ["min_" + r for r in ROLES] + [k + "_padj" for k in POSS_DEF + POSS_VOL]
+    + ["min_" + r for r in ROLES] + [k + "_padj" for k in POSS_DEF + POSS_VOL] + SEASONAL + [k + "_min" for k in SEASONAL]
 
 
 def write_totals() -> pd.DataFrame:
-    """Season totals from the local per-match file to data/players_sportmonks.csv (the committed, derived copy)."""
+    """Season totals from the local per-match file to data/players_sportmonks.csv (raw counts: local, never committed)."""
     tot = season_totals("sportmonks") if SM_FILE.exists() else None
     assert tot is not None, "no local Sportmonks per-match file"
     out = tot[TOTALS_COLUMNS]

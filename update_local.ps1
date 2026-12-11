@@ -9,15 +9,16 @@
     2. Sportmonks player stats for newly finished matches (fetch_sportmonks.py, one request a
        second; raw responses in data/raw/sportmonks/, gitignored), then sportmonks_extract.py
     3. new results from football-data.org, then the whole pipeline (update_live.py), which writes
-       data/app_data.json, copies it to app/ and web/public/, and rebuilds the local Sportmonks
-       preview (web/preview/, gitignored)
+       data/app_data.json (ratings from Sportmonks) and data/player_ratings.json, and copies app_data.json
+       to app/ and web/public/
     4. npm run build (type-check and bundle)
     5. commit the changed data files and push; the push starts the Pages deploy
 
-  Sportmonks is NOT published: its consent to publish derived numbers is still pending, so the site and
-  every committed file use FBref. Everything from Sportmonks (raw responses, the per-match file, the season
-  totals data/players_sportmonks.csv and the ratings data/player_ratings.json) stays on this machine,
-  gitignored; it feeds only the local preview. Stops at the first failure and commits nothing.
+  Sportmonks' written consent (11 Dec 2026) covers derived numbers only. So the one Sportmonks-derived file
+  committed is data/player_ratings.json (per-90s, percentiles, ratings, roles, with FBref minutes and match
+  counts), which CI keeps. Raw Sportmonks data (responses, the per-match file, the season totals
+  data/players_sportmonks.csv) stays on this machine, gitignored, and is never staged. Stops at the first
+  failure and commits nothing.
 
 .PARAMETER SkipResults
   Do not ask football-data.org for results (no FOOTBALL_DATA_KEY, or the workflow
@@ -75,8 +76,8 @@ try {
 $files = @(
     "data/raw/cl_2026-27_uefa.csv", "data/raw/cl_2026-27_knockout.csv", "data/knockout_2026-27.csv", "data/matches.csv", "data/fixtures.csv", "data/matches_old_format.csv",
     "data/app_data.json", "data/predictor.json", "app/app_data.json", "web/public/app_data.json", "README.md",
-    "web/public/og.png"    # the link preview, redrawn by og_image.py on every run
-    # Nothing from Sportmonks: consent to publish is pending, so its files stay local (gitignored).
+    "web/public/og.png",   # the link preview, redrawn by og_image.py on every run
+    "data/player_ratings.json"   # Sportmonks-derived numbers only (its terms); never the raw files
 ) | Where-Object { Test-Path $_ }
 Invoke-Step "Stage data files" { git add -- $files }
 git diff --cached --quiet

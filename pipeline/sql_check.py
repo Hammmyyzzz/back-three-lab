@@ -91,6 +91,15 @@ def position_ratings(con, app):
                     "main": r["main"], "alt": order[1] if len(order) > 1 else None,
                     "opp_elo": round(r["opp_elo"]), "per90": {k: per90[(p, k)] for k in stats}, "groups": groups})
     keys = ["id", "player", "clubs", "seasons", "minutes", "main", "alt", "opp_elo", "per90", "groups"]
+    if pr.get("samples"):
+        # Sportmonks (derived numbers only): pandas publishes FBref ids and FBref minutes, SQL works in Sportmonks
+        # IDs and minutes; map the ids as ratings.py does and leave minutes out (they are not the rated sample).
+        import player_source
+        ids = player_source.published_ids(player_source.season_totals(player_source.ratings_source()))
+        for r in got:
+            r["id"] = ids[r["id"]]
+            del r["minutes"]
+        keys.remove("minutes")
     # pandas gives a percentile for every stat; SQL for the rated ones (the rating's inputs): compare those.
     want = [{k: p[k] for k in keys} for p in pr["players"]]
     for p in want:
@@ -128,14 +137,18 @@ def first_difference(a, b, path="") -> str | None:
     return None if a == b else f"{path}: SQL {a!r}, pandas {b!r}"
 
 
-# Ratings rebuilt from the per-match file; without it (CI) the committed ratings are kept, built with the Elo of the
-# last local build, so those two checks run only where the per-match file is.
+# Ratings rebuilt from the ratings source's per-match file (Sportmonks: on the machine that fetched it); without it
+# (CI) the committed ratings are kept, built with the Elo of the last local build, so those two checks run only
+# where that file is.
 NEEDS_MATCH_ROWS = {"position_ratings", "rating_opponent"}
 
 
 def runnable(con, name: str) -> bool:
+    import player_source
     has = con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'player_matches'").fetchone()[0]
-    return name not in NEEDS_MATCH_ROWS or bool(has)
+    src = player_source.ratings_source()
+    here = player_source.SM_FILE.exists() if src == "sportmonks" else (player_source.DATA / "players_matches.csv").exists()
+    return name not in NEEDS_MATCH_ROWS or (bool(has) and here)
 
 
 def compare(con, name: str, app: dict | None = None) -> str | None:

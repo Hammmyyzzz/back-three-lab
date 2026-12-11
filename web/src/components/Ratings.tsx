@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { PlayerRatings, PosGroup, RatedPlayer } from "../types";
-import { clubName, playerHref } from "../data";
+import { clubName, numOr, playerHref } from "../data";
 import { Scroll } from "./Scroll";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { CREATIVE_NOTE, GROUP_PLURAL, byJobs, cap, compareHref, fmtStat, groupList, noOverall, pctOrd, population, scoreLabel, sideScores, toGroup } from "./ratingUtil";
@@ -35,7 +35,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
   const columns = useMemo<Column<Row>[]>(() => [
     { key: "player", label: "Player", value: (r) => r.p.player, className: "pin" },
     { key: "club", label: "Club", value: (r) => r.p.clubs.map(clubName).join(", ") },
-    { key: "minutes", label: "Minutes", value: (r) => r.p.minutes, numeric: true },
+    { key: "minutes", label: "Minutes", value: (r) => r.p.minutes ?? -1, numeric: true },
     ...(scoreKeys.length
       ? pctCols.map((s, i): Column<Row> => ({ key: i === 0 ? "rating" : `score_${s}`, label: pctLabel(s), numeric: true, value: (r) => score(r, s) ?? -1 }))
       : [{ key: "rating", label: "Rating", value: (r: Row) => r.rating ?? -1, numeric: true },
@@ -83,7 +83,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
           {" "}game is spread across passing, creating and defending; it is not tested against UEFA's picks, which it predicts less well.</span>)}
         </Info>
       </p>
-      <DataCredit source={data.source} />
+      <DataCredit source={data.source} minutes={data.samples?.minutes} />
       <div className="controls">
         {groupChips}
         <span className="sep" />
@@ -98,7 +98,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
                 <td className="n">{i + 1}</td>
                 <td className="team pin"><a href={playerHref(r.p.id)}>{r.p.player}</a>{r.second && <small className="muted"> second role</small>}</td>
                 <td>{r.p.clubs.map((c, k) => <span key={c}>{k > 0 && " "}<Club team={clubName(c)} link={false} /></span>)}</td>
-                <td className="n">{r.p.minutes.toLocaleString()}</td>
+                <td className="n">{numOr(r.p.minutes)}</td>
                 {scoreKeys.length
                   ? pctCols.map((s) => <td key={s} className="n strong"><Rk v={score(r, s)}>{ord(score(r, s))}</Rk></td>)
                   : <><td className="n strong"><Rk v={r.rating}>{ord(r.rating)}</Rk></td>

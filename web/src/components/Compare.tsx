@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
-import { clubName, fmtDate, fromSlug, num, pctile, playerHref } from "../data";
+import { clubName, fmtDate, fromSlug, num, numOr, pctile, playerHref } from "../data";
 import { CREATIVE_NOTE, GROUP_ONE, GROUP_PLURAL, byJobs, jobLabel, toGroup, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, pctOrd, population, scoreItems as scoreList, scoreVerdict, statUnit, verdict, cardSource, cardVerdict } from "./ratingUtil";
 import { Scores } from "./Scores";
 import type { CardSpec } from "./card";
@@ -46,9 +46,9 @@ function Side({ p, group, setGroup, tone, data, sharedNone }: {
       <Scores data={data} p={p} group={group} note={false} />
       {byJobs(data, group) && <Jobs data={data} p={p} group={group} />}
       <dl className="cmp-mins">
-        <div><dt>All matches</dt><dd>{num(p.minutes)} min</dd></div>
+        <div><dt>All matches</dt><dd>{numOr(p.minutes)} min</dd></div>
         <div><dt>Vs top-{data.big_games?.top_n ?? 8} Elo</dt>
-          <dd>{p.big == null ? "–" : `${num(p.big.minutes)} min, ${p.big.matches} ${p.big.matches === 1 ? "match" : "matches"}`}</dd></div>
+          <dd>{p.big == null || p.big.minutes == null ? "–" : `${num(p.big.minutes)} min, ${p.big.matches} ${p.big.matches === 1 ? "match" : "matches"}`}</dd></div>
       </dl>
     </div>
   );
@@ -116,7 +116,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   const [a, setA] = useState(() => pick(args[0], "Vitinha"));
   const [b, setB] = useState(() => pick(args[1], "Declan Rice"));
   const A = byName.get(a)!, B = byName.get(b)!;
-  // A link names the two roles ("#compare/A/B/CM/AW"); without them the two are compared in a role they
+  // A link names the two roles ("#compare/A/B/CM/AM"); without them the two are compared in a role they
   // share (the first player's main one, else the second's), and only where they share none each in his own.
   const [ga0, gb0] = defaultRoles(A, B);
   const role = (p: RatedPlayer, g: string | undefined, fallback: PosGroup) => {
@@ -141,7 +141,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   const areas = statAreas(data, keys, ga, gb);
   const ra = A.groups[ga]?.rating, rb = B.groups[gb]?.rating;
   const same = ga === gb;
-  const mins = (x: number, y: number) => `${x.toLocaleString()} v ${y.toLocaleString()} min`;
+  const mins = (x: number | null, y: number | null) => `${numOr(x)} v ${numOr(y)} min`;
   const rv = verdict({ name: a, range: A.ci?.rating[ga] }, { name: b, range: B.ci?.rating[gb] }, false,
     `${A.ci?.matches ?? "–"} v ${B.ci?.matches ?? "–"} matches`);
   // No overall rating where our sources miss the core of the role (midfielders: no passing data).
@@ -209,7 +209,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
           label: `${data.stats[k].label} ${statUnit(k)}: ${cardVerdict(v, gap)}`,
         })),
       ],
-      sample: `${a} ${A.minutes.toLocaleString()} min in ${A.ci?.matches ?? "–"} matches, ${b} ${B.minutes.toLocaleString()} in ${B.ci?.matches ?? "–"}, ${[...new Set([...A.seasons, ...B.seasons])].sort()[0]} on`,
+      sample: `${a} ${numOr(A.minutes)} min in ${A.ci?.matches ?? "–"} matches, ${b} ${numOr(B.minutes)} in ${B.ci?.matches ?? "–"}, ${[...new Set([...A.seasons, ...B.seasons])].sort()[0]} on`,
       date: `data to ${fmtDate(generated)}${cardSource(data).date}`,
       file: same ? `${a} v ${b} as ${GROUP_PLURAL[ga]}` : `${a} (${GROUP_ONE[ga]}) v ${b} (${GROUP_ONE[gb]})`,
     };
@@ -234,7 +234,8 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       const cell = (p: RatedPlayer, g: PosGroup, tone: "a" | "b") => {
         const off = rated && !data.features[g].includes(k);
         const big = p.big;
-        const short = big != null && big.minutes < minBig;
+        // Under the big-game minimum: no percentile among the role (decided on the rated source's minutes)
+        const short = big != null && big.minutes !== 0 && !big.pct[g];
         return (
           <div className={`cmp-side ${tone}`} role="cell">
             {line("All", p.per90[k], p.groups[g]?.pct[k], off, p.ci?.pct[g]?.[k], p.ci?.per90[k], tone)}
@@ -284,7 +285,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
       return (
         <div className={`cmp-side ${tone}`} role="cell">
           <div className="cmp-line" title={x?.ci ? `90% range ${x.ci[0].toFixed(2)}–${x.ci[1].toFixed(2)} per 90` : undefined}>
-            <span className="k">{x ? `${num(x.minutes)}′` : ""}</span>
+            <span className="k">{x && x.minutes != null ? `${num(x.minutes)}′` : ""}</span>
             <span className="v">{fmtStat(k, x?.per90 ?? null)}</span>
             <span className="track">{pc != null && <i style={{ width: `${pc}%` }} />}</span>
             <span className="p">{x == null ? `under ${e.min_minutes} min` : pc == null ? "–" : <Rk v={pc}>{pctile(pc)}</Rk>}</span>
@@ -321,7 +322,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
         </Info>
       </p>
       </PageHead>
-      <DataCredit source={data.source} />
+      <DataCredit source={data.source} minutes={data.samples?.minutes} />
       <Share card={card} />
       <div className="controls">
         <Picker label="First player" value={a} names={names} onPick={setA} tone="a" />

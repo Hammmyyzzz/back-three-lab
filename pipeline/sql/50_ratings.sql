@@ -40,6 +40,8 @@ wanted AS (   -- per-90 stats, plus the numerators and denominators of the rate 
           WHERE ratio_num IS NOT NULL AND ratio_num NOT IN (SELECT stat FROM rating_stats WHERE ratio_num IS NULL)
     UNION SELECT ratio_den, 1, FALSE, FALSE FROM rating_stats
           WHERE ratio_den IS NOT NULL AND ratio_den NOT IN (SELECT stat FROM rating_stats WHERE ratio_num IS NULL)
+    -- later-season stats' minutes columns (Sportmonks: minutes in the matches that record them)
+    UNION SELECT CAST(minutes_col AS VARCHAR), 1, FALSE, FALSE FROM rating_stats WHERE minutes_col IS NOT NULL
 )
 -- Possession-adjusted stats (Sportmonks) are rated on their _padj column, summed from each match scaled to an even
 -- share of the ball (player_source.py).
@@ -96,16 +98,22 @@ WITH t AS (
     SELECT c.pid, c.stat, kahan_sum(c.value) AS total, kahan_sum(c.adj_value) AS adj_total, count(c.value) > 0 AS present
     FROM rating_counts c JOIN rating_players USING (pid) GROUP BY ALL
 )
+-- A later-season stat is per 90 of its own minutes, and only with seasonal_min of them.
 SELECT p.pid, s.stat, s.direction,
        CASE WHEN s.ratio_num IS NOT NULL THEN CASE WHEN d.total > 0 THEN 100 * n.total / d.total END
+            WHEN s.minutes_col IS NOT NULL THEN CASE WHEN t.present AND mc.total >= (SELECT seasonal_min FROM params)
+                                                     THEN t.total / (mc.total / 90) END
             WHEN t.present THEN t.total / (p.minutes / 90) END AS raw,
        CASE WHEN s.ratio_num IS NOT NULL THEN CASE WHEN d.total > 0 THEN 100 * n.total / d.total END
+            WHEN s.minutes_col IS NOT NULL THEN CASE WHEN t.present AND mc.total >= (SELECT seasonal_min FROM params)
+                                                     THEN t.adj_total / (mc.total / 90) END
             WHEN t.present THEN t.adj_total / (p.minutes / 90) END AS rated
 FROM rating_players p
 CROSS JOIN rating_stats s
 LEFT JOIN t ON t.pid = p.pid AND t.stat = s.stat
 LEFT JOIN t n ON n.pid = p.pid AND n.stat = s.ratio_num
-LEFT JOIN t d ON d.pid = p.pid AND d.stat = s.ratio_den;
+LEFT JOIN t d ON d.pid = p.pid AND d.stat = s.ratio_den
+LEFT JOIN t mc ON mc.pid = p.pid AND mc.stat = CAST(s.minutes_col AS VARCHAR);
 
 -- Positions a player is compared in: his main one, and a second one listed after it.
 CREATE OR REPLACE TABLE rating_groups AS
@@ -135,12 +143,28 @@ CROSS JOIN LATERAL (
     FROM pop WHERE pop.grp = g.grp AND pop.stat = f.stat
 ) x;
 
--- Weighted score: sum of weight x adjusted percentile / 100, term by term in feature order; null if any is missing.
+-- Weighted score. FBref: sum of weight x adjusted percentile / 100, term by term in feature order; null if any is
+-- missing. Line-up roles (rating_jobs): each job's mean of the percentiles / 100 it has a figure for, then the jobs'
+-- weighted sum in order; null if a job has none (ratings.py job_score).
 CREATE OR REPLACE TABLE rating_scores_raw AS
+WITH jobs AS (
+    SELECT p.pid, p.grp, j.score, j.ord, j.weight,
+           list_reduce(list(p.pct_rated / 100 ORDER BY p.ord) FILTER (WHERE p.pct_rated IS NOT NULL), lambda a, b: a + b, 0.0)
+               / count(p.pct_rated) AS mean,
+           count(p.pct_rated) AS n
+    FROM rating_percentiles p
+    JOIN rating_scores sc ON sc.grp = p.grp AND sc.stat = p.stat
+    JOIN rating_jobs j ON j.grp = sc.grp AND j.score = sc.score
+    GROUP BY ALL
+)
 SELECT pid, grp,
        CASE WHEN count(pct_rated) = count(*)
             THEN list_reduce(list(weight * pct_rated / 100 ORDER BY ord), lambda a, b: a + b, 0.0) END AS score
-FROM rating_percentiles GROUP BY ALL;
+FROM rating_percentiles WHERE (SELECT count(*) FROM rating_jobs) = 0 GROUP BY ALL
+UNION ALL
+SELECT pid, grp,
+       CASE WHEN bool_and(n > 0) THEN list_reduce(list(weight * mean ORDER BY ord), lambda a, b: a + b, 0.0) END AS score
+FROM jobs GROUP BY ALL;
 
 CREATE OR REPLACE TABLE rating_overall AS
 SELECT s.pid, s.grp,
@@ -165,8 +189,12 @@ WITH parts AS (
 ),
 s AS (
     SELECT pid, grp, score,
+           -- his own: every stat on FBref; at least one for a line-up role's job (chances created start in 2025/26)
            CASE WHEN count(pct_rated) = count(*)
-                THEN list_reduce(list(pct_rated / 100 ORDER BY ord), lambda a, b: a + b, 0.0) / count(*) END AS own,
+                THEN list_reduce(list(pct_rated / 100 ORDER BY ord), lambda a, b: a + b, 0.0) / count(*)
+                WHEN (SELECT count(*) FROM rating_jobs) > 0 AND count(pct_rated) > 0
+                THEN list_reduce(list(pct_rated / 100 ORDER BY ord) FILTER (WHERE pct_rated IS NOT NULL), lambda a, b: a + b, 0.0)
+                     / count(pct_rated) END AS own,
            list_reduce(list(pct_rated / 100 ORDER BY ord) FILTER (WHERE pct_rated IS NOT NULL), lambda a, b: a + b, 0.0)
                / count(pct_rated) AS pop
     FROM parts GROUP BY ALL

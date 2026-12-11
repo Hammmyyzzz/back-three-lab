@@ -43,14 +43,14 @@ def test_every_table_loaded(con):
         assert con.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == len(lines) - 1, table
     assert con.execute("SELECT count(*) FROM leaderboards").fetchone()[0] > 0
     import player_source
-    if player_source.match_rows(player_source.source()) is not None:
+    if player_source.match_rows(build_db.rating_source()) is not None:
         assert con.execute("SELECT count(*) FROM player_matches").fetchone()[0] > 0
 
 
 def test_player_stats_are_the_published_source(con):
     import player_source
     n = con.execute("SELECT count(*) FROM player_seasons").fetchone()[0]
-    assert n == len(player_source.season_totals(player_source.source()))
+    assert n == len(player_source.season_totals(build_db.rating_source()))
 
 
 def test_a_mismatch_is_caught():

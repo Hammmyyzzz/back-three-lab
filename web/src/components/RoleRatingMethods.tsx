@@ -1,5 +1,5 @@
 import type { AppData, PosGroup } from "../types";
-import { num, safeUrl } from "../data";
+import { fmtDate, num, safeUrl } from "../data";
 import { Scroll } from "./Scroll";
 import { GROUP_PLURAL, cap, groupList, population } from "./ratingUtil";
 
@@ -30,22 +30,30 @@ export function RoleRatingText({ data }: { data: AppData }) {
         each player in each match. Three things make the comparison fair: players are compared only with others in the same
         role, each role is rated on its own jobs, and the numbers are adjusted for possession and for how strong the opponents
         were. Every player in a role is rated the same way.
+        {PR.samples && <>{" "}Sportmonks allows us to publish only numbers we work out from its statistics (per-90s,
+        percentiles, ratings and roles), not its counts, so the minutes and match counts shown beside them are
+        {" "}<a href="https://fbref.com">FBref</a>'s (through {Object.entries(PR.samples.through).map(([s, d]) => `${fmtDate(d!)} for ${s}`).join(", ")}).
+        Sportmonks' own minutes decide who is rated and are what each per-90 is worked out from, so the two can differ a
+        little, most in 2026/27.{PR.samples.no_fbref.length > 0 && ` FBref has no row for ${list(PR.samples.no_fbref)}, shown without minutes.`}</>}
       </p>
       <p>
         <b>Roles, from the line-up.</b> Sportmonks' four positions put holding midfielders with wingers and centre-backs with
         full-backs, so the role comes from where the manager put the player in each match he started (Sportmonks' line-up
         drawing). The outside two of a back four or five are full-backs or wing-backs and the rest centre-backs. In midfield,
         with three at the back, the outside two of a midfield line of four or five are wing-backs. The outside two of any other
-        line of four or more are wide players. In the line just behind the attack, a line of three is two wide players and a
-        number 10, and a line of one or two are number 10s. The outside two of a front three are wingers and the others
-        strikers. Everyone else in midfield is a central midfielder. Number 10s and wide players share one role (attacking
-        midfielders and wingers): there are too few number 10s to rate on their own. A player's role is the one he started the
+        line of four or more are wide players, rated with the forwards. In the line just behind the attack, a line of three is
+        two wingers and a number 10, and a line of one or two are number 10s (attacking midfielders). Strikers and wingers
+        share one role, forwards. Everyone else in midfield is a central or defensive midfielder. A player's role is the one he started the
         most minutes in. A second role with a quarter of those minutes is shown too, rated against that role's players.
         Substitute appearances count towards his stats but not his role. Rated now: {list(G.map((g) => `${population(PR, g).length} ${GROUP_PLURAL[g]}`))}.
       </p>
       <p>
         <b>Each role is rated on its jobs.</b> A job is a few stats (the table below). Its score is the average of those
-        stats' percentiles among the role, every stat counting the same. The rating is the average of the role's jobs, its main
+        stats' percentiles among the role, every stat counting the same.
+        {Object.entries(PR.stats).some(([, v]) => v.recorded_from) && <>{" "}{cap(list(Object.entries(PR.stats).filter(([, v]) => v.recorded_from).map(([k]) => lower(k))))}{" "}
+        are recorded only from {Object.values(PR.stats).find((v) => v.recorded_from)!.recorded_from} on, so they are per 90 of the minutes in
+        matches that record them (450 or more), and a job leaves out a stat a player has no figure for.</>}
+        {" "}The rating is the average of the role's jobs, its main
         jobs counting double: {list(G.filter((g) => main(g).length).map((g) => `${list(main(g))} for ${GROUP_PLURAL[g]}`))}.
         {G.filter((g) => !main(g).length).map((g) => ` Every job counts the same for ${GROUP_PLURAL[g]}, the all-round role.`)}
         {" "}The rating and each job are then shown as a percentile among the role: 80 means better than 80% of them.
@@ -87,9 +95,8 @@ export function RoleRatingText({ data }: { data: AppData }) {
       </p>
       <p>
         <b>Shown, not rated.</b> Compare also lists every other stat, with its percentile in the role, under &ldquo;Not in the
-        rating&rdquo;. {PR.extra_stats && Object.keys(PR.extra_stats).length > 0 && <>{cap(list(Object.values(PR.extra_stats).map((e) => e.label.toLowerCase())))} are
-        shown separately: Sportmonks does not record the first two in enough 2024/25 matches, and lists a through ball only when
-        one happens.</>} Errors leading to a shot are logged the same way, so they are left out. Sportmonks has no expected goals
+        rating&rdquo;. {PR.extra_stats && Object.keys(PR.extra_stats).length > 0 && <>{cap(list(Object.values(PR.extra_stats).map((e) => e.label.toLowerCase())))}{" "}
+        {Object.keys(PR.extra_stats).length > 1 ? "are" : "is"} shown separately: Sportmonks lists a through ball only when one happens.</>} Errors leading to a shot are logged the same way, so they are left out. Sportmonks has no expected goals
         (xG) on this plan.
       </p>
       <p>
