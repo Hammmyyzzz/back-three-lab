@@ -497,3 +497,11 @@ tr.group th:first-child { text-align: left; }
 .cmp-verdicts p { margin: 0; }
 .cmp-verdicts b.a { color: var(--accent); } .cmp-verdicts b.b { color: var(--support); }
 .block { display: block; }
+
+/* Known absences beside the tested model (Simulator, Bracket) */
+.absence-table { width: 100%; border-collapse: collapse; margin: var(--sp-2) 0; font-size: var(--fs-sm); }
+.absence-table th, .absence-table td { padding: var(--sp-1) var(--sp-2); border-bottom: var(--bw) solid var(--rule); text-align: left; vertical-align: bottom; }
+.absence-table .n { text-align: right; white-space: nowrap; }
+.absence-table thead th { font-weight: var(--w-bold); }
+.absence-table thead .n { white-space: normal; }
+.absence-table thead .muted { font-weight: var(--w-regular); display: block; }

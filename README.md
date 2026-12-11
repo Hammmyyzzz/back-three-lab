@@ -190,7 +190,9 @@ To pull new results yourself, put `FOOTBALL_DATA_KEY=...` in a `.env` file and r
   scoring rate (too few shoot-outs and extra times in the data to test either), and every draw outcome counts as equally
   likely. The bracket rules are checked against the real 2024/25 and 2025/26 knockouts (`tests/test_bracket_rules.py`).
 - **Injuries are a manual adjustment.** Absences come from a hand-kept file
-  ([format](data/availability_README.md)). The Predictor shows their effect separately, labelled as an
+  ([format](data/availability_README.md)); a row can carry an "expected out until" date and cover every match to
+  then. The Predictor shows their effect separately, and the Simulator and Bracket show "With known absences" figures
+  beside the tested ones (the same runs, coupled, so the gap is the absences and not noise). Both are labelled as an
   adjustment; it isn't part of the tested model, because there is no injury history to test it on.
 - **No xG model.** Predictions use goals, not expected goals: the player data has no xG column.
 - **No passing stats yet.** The site's player data (FBref) has no passing, so midfielders have no overall rating.

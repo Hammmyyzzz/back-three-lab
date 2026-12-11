@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { Simulation } from "../types";
+import type { Simulation, WithAbsences } from "../types";
 import { fmtDate, ordinal, pct, teamHref } from "../data";
+import { Absences, absenceClubs, type AbsenceRow } from "./Absences";
 
 const VIEWS = [
   ["2026/27|live", "2026/27 live odds"],
@@ -37,7 +38,18 @@ function words(sim: Simulation) {
   };
 }
 
-export function Simulator({ sims }: { sims: Record<string, Simulation> }) {
+/** Top-eight chance (and, for the clubs with an absence, projected points) in the tested model and with known absences. */
+function absenceRows(sim: Simulation, wa: WithAbsences): AbsenceRow[] {
+  const by = Object.fromEntries(sim.teams.map((t) => [t.team, t]));
+  const own = new Set(wa.players.filter((p) => p.counted).map((p) => p.team));
+  const clubs = absenceClubs(wa, (c) => wa.live[c].p_top8 - by[c].p_top8, 0.01, sim.teams.map((t) => t.team));
+  return clubs.flatMap((c) => [
+    { key: `${c}|top8`, what: `${c} in the top eight`, tested: pct(by[c].p_top8, 1), adjusted: pct(wa.live[c].p_top8, 1) },
+    ...(own.has(c) ? [{ key: `${c}|pts`, what: `${c} projected points`, tested: by[c].mean_pts.toFixed(1), adjusted: wa.live[c].mean_pts.toFixed(1) }] : []),
+  ]);
+}
+
+export function Simulator({ sims, absences }: { sims: Record<string, Simulation>; absences?: WithAbsences }) {
   const [key, setKey] = useState<string>(VIEWS[0][0]);
   const sim = sims[key];
   const live = sim.mode === "live";
@@ -76,6 +88,10 @@ export function Simulator({ sims }: { sims: Record<string, Simulation> }) {
         </div>
       ))}
       <p className="note">{w.note} Each bar splits the simulated finishes into the three outcomes. <a href="#methods">Methods</a> explains the model.</p>
+      {live && absences && (
+        <Absences w={absences} rows={absenceRows(sim, absences)} runs={`${sim.sims.toLocaleString()} league phases`}
+          minNote="The bars above are the tested model. Clubs without an absence are listed here when their top-eight chance moves by a percentage point or more: they play an affected club, or are close to it in the table." />
+      )}
     </section>
   );
 }

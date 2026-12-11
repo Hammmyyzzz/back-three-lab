@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import availability
 import bracket
 import bracket_rules
 import league_table
@@ -147,7 +148,23 @@ la = np.array([lam(r.away, r.home, 0) for r in fixtures.itertuples()])
 gh, ga = rng.poisson(lh, (N_SIMS, len(fixtures))), rng.poisson(la, (N_SIMS, len(fixtures)))
 base = league_table.base_arrays(played, clubs)
 hi_ = np.array([ix[x] for x in fixtures.home]); ai_ = np.array([ix[x] for x in fixtures.away])
-rank, pts = league_table.rank_sims(hi_, ai_, gh, ga, len(clubs), rng.random((N_SIMS, len(clubs))), base=base)
+tiebreak = rng.random((N_SIMS, len(clubs)))
+rank, pts = league_table.rank_sims(hi_, ai_, gh, ga, len(clubs), tiebreak, base=base)
+
+# ---------- the same runs with known absences (availability.py): an adjustment, not the tested model ----------
+# Every remaining match inside a listed absence gets the Predictor's factors: the club's expected goals x its
+# attack factor, the opponent's x its defence factor. Goal counts are coupled to the tested run's
+# (bracket.coupled) and the tiebreak draws are shared, so the two differ only by the absences. A separate
+# generator, so the tested numbers above and below are exactly what they would be without this.
+absences = availability.load_entries(set(PR["teams"]))
+rng_abs = np.random.default_rng(20261210)
+fx_md = fixtures["round"].str.extract(r"(\d+)$")[0].astype(int)
+fa = [(availability.factors(absences, r.home, r.date, m), availability.factors(absences, r.away, r.date, m))
+      for r, m in zip(fixtures.itertuples(), fx_md)]
+lh2 = np.array([lh_ * h[0] * a[1] for lh_, (h, a) in zip(lh, fa)])
+la2 = np.array([la_ * a[0] * h[1] for la_, (h, a) in zip(la, fa)])
+gh2, ga2 = bracket.coupled(gh, lh, lh2, rng_abs), bracket.coupled(ga, la, la2, rng_abs)
+rank2, pts2 = league_table.rank_sims(hi_, ai_, gh2, ga2, len(clubs), tiebreak, base=base)
 cur_rank = league_table.ranks(played)
 played_n = {c: int(((played.home == c) | (played.away == c)).sum()) for c in clubs}
 live = []
@@ -187,7 +204,20 @@ for l in legs:
         l[k] = None if pd.isna(l[k]) else int(l[k])
 league_done = len(played) == 144
 fixed_table = league_table.ranks(played, strict=True) if league_done else None
-ko = bracket.simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27", fixed_table=fixed_table)
+_ko_cache = {}
+
+
+def ko_factor(rnd, leg):
+    """Absence factors by club for a knockout leg, dated by the last day of its window (bracket_rules)."""
+    if (rnd, leg) not in _ko_cache:
+        day = bracket_rules.KO_CALENDAR["2026/27"][rnd][leg - 1]
+        f = [availability.factors(absences, c, day) for c in clubs]
+        _ko_cache[(rnd, leg)] = (np.array([x[0] for x in f]), np.array([x[1] for x in f]))
+    return _ko_cache[(rnd, leg)]
+
+
+ko = bracket.simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27", fixed_table=fixed_table,
+                               adjusted={"rank": rank2, "factor": ko_factor, "rng": rng_abs})
 base_table = fixed_table or bracket.likely_table(clubs, rank)
 draws = ko.pop("draw_outcomes")
 # The most likely bracket: the knockouts again from the single most likely final table (the real one once the
@@ -209,6 +239,28 @@ app["bracket"] = {
     "ties": bracket.tie_matrices(clubs, lam, "2026/27"),
 }
 print("bracket: win", [(t["team"], t["win"]) for t in app["bracket"]["teams"][:5]], "| draws possible:", len(draws))
+
+# Side by side: the tested model and the same runs with known absences.
+ko_adj = ko.pop("adjusted")
+live_by = {t["team"]: t for t in live}
+app["with_absences"] = {
+    "label": "With known absences (adjustment, not part of the tested model)",
+    "method": availability.METHOD,
+    "stats_source": f"{availability.player_source.LABEL[availability.player_source.source()]} (2026/27 Champions League)",
+    "players": [{"team": e["team"], **availability.player_entry(e)} for e in absences],
+    "ko_dates": {r: list(d) for r, d in bracket_rules.KO_CALENDAR["2026/27"].items()},
+    "matches_adjusted": int(sum((h != (1.0, 1.0)) or (a != (1.0, 1.0)) for h, a in fa)),
+    "live": {c: {"p_top8": round(float((rank2[:, i] <= 8).mean()), 4),
+                 "p_playoff": round(float(((rank2[:, i] > 8) & (rank2[:, i] <= 24)).mean()), 4),
+                 "p_out": round(float((rank2[:, i] > 24).mean()), 4),
+                 "p_first": round(float((rank2[:, i] == 1).mean()), 4),
+                 "mean_pts": round(float(pts2[:, i].mean()), 1)} for c, i in ix.items()},
+    "bracket": ko_adj,
+}
+for c in ("PSG",):
+    if c in ix:
+        print(f"{c} with absences: top 8 {live_by[c]['p_top8']} -> {app['with_absences']['live'][c]['p_top8']}, "
+              f"win {ko['reach'][c]['win']} -> {ko_adj[c]['win']}")
 app["predictor"] = {k: PR[k] for k in ("model", "features", "alpha", "half_life_days", "rho", "intercept", "coef", "teams", "h2h", "report")}
 
 # Each played match gets the model's pre-match forecast and the upset flag that follows from it (upsets.py).

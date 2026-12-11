@@ -1,13 +1,18 @@
-"""Player availability for upcoming 2026/27 fixtures, from a hand-kept file.
+"""Player availability for 2026/27, from a hand-kept file.
 
 Reads data/availability_2026-27.csv (one row per absent or doubtful player:
-matchday, team, player, status, source_url, date_checked) and adds an
+matchday, team, player, status, source_url, date_checked, out_until) and adds an
 "availability" block to data/app_data.json for the Predictor.
 
-For each club's next league-phase match:
-  * attack factor  = 1 - (injured/suspended players' goals + assists)
+A row without `out_until` covers one league-phase match: the club's match on that
+matchday. A row with `out_until` (YYYY-MM-DD, the expected return) covers every
+Champions League match of the club from that matchday on, knockouts included, dated
+on or before that day (knockout dates: bracket_rules.KO_CALENDAR).
+
+For a match, over the injured/suspended players a row covers:
+  * attack factor  = 1 - (their goals + assists)
                          / (the club's goals + assists), 2026/27 Champions League
-  * defence factor = 1 + (injured/suspended defenders' and goalkeepers' minutes)
+  * defence factor = 1 + (their minutes, defenders and goalkeepers only)
                          / (all the club's defenders' and goalkeepers' minutes)
 The club's expected goals are multiplied by its attack factor, and the
 opponent's expected goals by the club's defence factor. "doubtful" players
@@ -18,13 +23,14 @@ attack share uses goals + assists. A player's position is FBref's first listed
 one ("DFMF" counts as a defender, "MFDF" does not).
 
 This is an ADJUSTMENT on top of the walk-forward-tested goals model, not part of
-it: there is no historical injury data to test it on. The simulations and the
-fixture forecasts in app_data.json do not use it.
+it: there is no historical injury data to test it on. The tested simulations and
+fixture forecasts never use it; simulate.py runs the same simulations a second time
+with it (`with_absences` in app_data.json) so the two can be shown side by side.
 
 Any problem in the file (unknown club or player, bad status, matchday, link or
-date, a duplicate row) stops the pipeline with an error.
+date, a player listed twice for one match) stops the pipeline with an error.
 
-Run after simulate.py.
+Run after simulate.py (which imports `load_entries` and `factors` from here).
 """
 import csv
 import difflib
@@ -41,12 +47,15 @@ import player_source
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 AVAIL = DATA / "availability_2026-27.csv"
-FIELDS = ["matchday", "team", "player", "status", "source_url", "date_checked"]
+FIELDS = ["matchday", "team", "player", "status", "source_url", "date_checked", "out_until"]
 COUNTED = {"injured", "suspended"}
 STATUSES = COUNTED | {"doubtful"}
 # FBref club names -> the names used everywhere else in the app.
 FBREF_TEAM = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
               "Sabah FK": "Sabah", "Shakhtar D.": "Shakhtar Donetsk"}
+METHOD = ("Expected goals x (1 - missing players' share of the club's 2026/27 Champions League goals "
+          "+ assists); opponent's expected goals x (1 + missing defenders' and goalkeepers' share of "
+          "the club's defender and goalkeeper minutes). Doubtful players are shown but not counted.")
 
 
 def norm(s):
@@ -74,19 +83,40 @@ def read_rows():
                 if any((v or "").strip() for v in r.values())]
 
 
-def main():
-    app = json.loads((DATA / "app_data.json").read_text(encoding="utf-8"))
-    adv = load_players()
-    fixtures = pd.read_csv(DATA / "fixtures.csv")
-    fixtures["md"] = fixtures["round"].str.extract(r"(\d+)$").astype(int)
-    clubs = set(app["predictor"]["teams"])
-    # Each club's next league-phase match (the first unplayed one).
-    nxt = {}
-    for r in fixtures.sort_values(["md", "date"]).itertuples():
-        for team, opp in ((r.home, r.away), (r.away, r.home)):
-            nxt.setdefault(team, {"matchday": int(r.md), "date": r.date, "opponent": opp})
+def club_dates():
+    """{club: {matchday: date}} for every 2026/27 league-phase match, played or not."""
+    played = pd.read_csv(DATA / "matches.csv")
+    played = played[(played.season == "2026/27") & (played.phase == "League")]
+    fx = pd.read_csv(DATA / "fixtures.csv")
+    out = {}
+    for df in (played, fx):
+        for r in df.itertuples():
+            md = int(str(r.round).rsplit(" ", 1)[-1])
+            for t in (r.home, r.away):
+                out.setdefault(t, {})[md] = str(r.date)
+    return out
 
-    problems, seen, entries = [], set(), []
+
+def covers(e, team, day, md=None):
+    """Does entry e cover the club's match on `day` (YYYY-MM-DD)? md: its league matchday, None for a knockout."""
+    if e["team"] != team:
+        return False
+    if not e["out_until"]:
+        return md == e["md"]
+    return day <= e["out_until"] and (md is None or md >= e["md"])
+
+
+def factors(entries, team, day, md=None):
+    """(attack factor, defence factor) for the club's match on `day`, from the counted entries covering it."""
+    hit = [e for e in entries if e["counted"] and covers(e, team, day, md)]
+    return 1 - sum(e["attack_share"] for e in hit), 1 + sum(e["defence_share"] for e in hit)
+
+
+def load_entries(clubs, adv=None):
+    """Every row of the file, checked, with its player's shares. Stops the pipeline on any problem."""
+    adv = load_players() if adv is None else adv
+    dates = club_dates()
+    problems, entries = [], []
     for line, r in read_rows():
         where = f"line {line}"
         if not r["matchday"].isdigit() or not 1 <= int(r["matchday"]) <= 8:
@@ -112,47 +142,76 @@ def main():
             problems.append(f"{where}: status {r['status']!r} must be one of {', '.join(sorted(STATUSES))}")
         if not r["source_url"].startswith(("https://", "http://")):
             problems.append(f"{where}: source_url must be a web link starting with https://")
-        try:
-            date.fromisoformat(r["date_checked"])
-        except ValueError:
-            problems.append(f"{where}: date_checked {r['date_checked']!r} must be YYYY-MM-DD")
-        key = (md, r["team"], r["player"])
-        if key in seen:
-            problems.append(f"{where}: {r['player']} ({r['team']}) is listed twice for matchday {md}")
-        seen.add(key)
-        entries.append((md, r, match.iloc[0]))
+        for col in ("date_checked", "out_until"):
+            if col == "out_until" and not r[col]:
+                continue
+            try:
+                date.fromisoformat(r[col])
+            except ValueError:
+                problems.append(f"{where}: {col} {r[col]!r} must be YYYY-MM-DD")
+        day = dates.get(r["team"], {}).get(md)
+        if r["out_until"] and day and r["out_until"] < day:
+            problems.append(f"{where}: out_until {r['out_until']} is before the club's matchday {md} match ({day})")
+        p = match.iloc[0]
+        team_ga = float(squad.ga.sum())
+        team_def_min = float(squad[squad.defender].minutes.sum())
+        entries.append({"line": line, "md": md, "team": r["team"], "player": r["player"], "status": r["status"],
+                        "counted": r["status"] in COUNTED, "out_until": r["out_until"],
+                        "source_url": r["source_url"], "date_checked": r["date_checked"], "p": p,
+                        "attack_share": float(p.ga) / team_ga if team_ga else 0.0,
+                        "defence_share": float(p.minutes) / team_def_min if p.defender and team_def_min else 0.0,
+                        "team_ga": team_ga, "team_def_min": team_def_min})
+    # A player listed twice for one league match (two rows covering the same matchday).
+    for i, a in enumerate(entries):
+        for b in entries[i + 1:]:
+            if a["team"] != b["team"] or a["p"].pid != b["p"].pid:
+                continue
+            both = [m for m, d in sorted(dates.get(a["team"], {}).items())
+                    if covers(a, a["team"], d, m) and covers(b, b["team"], d, m)]
+            if both or (a["md"] == b["md"] and not a["out_until"] and not b["out_until"]):
+                problems.append(f"line {b['line']}: {b['player']} ({b['team']}) is already listed for matchday "
+                                f"{(both or [b['md']])[0]} on line {a['line']}")
     if problems:
         sys.exit("ERROR: " + AVAIL.name + " has problems; nothing was built:\n  " + "\n  ".join(problems))
+    return entries
+
+
+def player_entry(e):
+    p = e["p"]
+    return {"player": e["player"], "status": e["status"], "counted": e["counted"],
+            "position": p.position, "defender": bool(p.defender), "goals": int(p.goals),
+            "assists": int(p.assists), "minutes": int(p.minutes),
+            "attack_share": round(e["attack_share"], 4), "defence_share": round(e["defence_share"], 4),
+            "from_matchday": e["md"], "out_until": e["out_until"] or None,
+            "source_url": e["source_url"], "date_checked": e["date_checked"]}
+
+
+def main():
+    app = json.loads((DATA / "app_data.json").read_text(encoding="utf-8"))
+    adv = load_players()
+    entries = load_entries(set(app["predictor"]["teams"]), adv)
+    fixtures = pd.read_csv(DATA / "fixtures.csv")
+    fixtures["md"] = fixtures["round"].str.extract(r"(\d+)$").astype(int)
+    # Each club's next league-phase match (the first unplayed one).
+    nxt = {}
+    for r in fixtures.sort_values(["md", "date"]).itertuples():
+        for team, opp in ((r.home, r.away), (r.away, r.home)):
+            nxt.setdefault(team, {"matchday": int(r.md), "date": r.date, "opponent": opp})
 
     teams = {}
     for team, n in sorted(nxt.items()):
-        rows = [(r, p) for md, r, p in entries if r["team"] == team and md == n["matchday"]]
+        rows = [e for e in entries if covers(e, team, n["date"], n["matchday"])]
         if not rows:
             continue
-        squad = adv[adv.team == team]
-        team_ga, team_def_min = float(squad.ga.sum()), float(squad[squad.defender].minutes.sum())
-        players, att_share, def_share = [], 0.0, 0.0
-        for r, p in rows:
-            a = float(p.ga) / team_ga if team_ga else 0.0
-            d = float(p.minutes) / team_def_min if p.defender and team_def_min else 0.0
-            counted = r["status"] in COUNTED
-            if counted:
-                att_share += a
-                def_share += d
-            players.append({"player": r["player"], "status": r["status"], "counted": counted,
-                            "position": p.position, "defender": bool(p.defender), "goals": int(p.goals),
-                            "assists": int(p.assists), "minutes": int(p.minutes),
-                            "attack_share": round(a, 4), "defence_share": round(d, 4),
-                            "source_url": r["source_url"], "date_checked": r["date_checked"]})
-        teams[team] = {**n, "attack_factor": round(1 - att_share, 4), "defence_factor": round(1 + def_share, 4),
-                       "team_goals_assists": int(team_ga), "team_defender_minutes": int(team_def_min),
-                       "players": players}
+        att, dfn = factors(entries, team, n["date"], n["matchday"])
+        teams[team] = {**n, "attack_factor": round(att, 4), "defence_factor": round(dfn, 4),
+                       "team_goals_assists": int(rows[0]["team_ga"]),
+                       "team_defender_minutes": int(rows[0]["team_def_min"]),
+                       "players": [player_entry(e) for e in rows]}
 
     app["availability"] = {
         "label": "Adjustment for missing players, not part of the tested model",
-        "method": "Expected goals x (1 - missing players' share of the club's 2026/27 Champions League goals "
-                  "+ assists); opponent's expected goals x (1 + missing defenders' and goalkeepers' share of "
-                  "the club's defender and goalkeeper minutes). Doubtful players are shown but not counted.",
+        "method": METHOD,
         "stats_source": f"{player_source.LABEL[player_source.source()]} (2026/27 Champions League)",
         "teams": teams,
     }

@@ -1,1 +1,3 @@
-matchday,team,player,status,source_url,date_checked
+matchday,team,player,status,source_url,date_checked,out_until
+4,PSG,Khvicha Kvaratskhelia,injured,https://www.footballtransfers.com/us/transfer-news/fr-ligue-1/2026/10/huge-blow-for-psg-as-kvaratskhelia-suffers-season-ending-acl-injury,2026-12-10,2027-06-05
+5,PSG,Désiré Doué,injured,https://www.soccernews.com/doue-to-undergo-surgery-after-acl-injury/408749/,2026-12-10,2027-05-21

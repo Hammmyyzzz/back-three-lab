@@ -164,10 +164,25 @@ def _tie_fits(occ, table_pos, rnd, a, b):
 
 
 # ---------- the simulation ----------
-def simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27", fixed_table=None):
+def coupled(g, L, L2, rng2):
+    """A Poisson(L2) draw tied to the Poisson(L) draw g: one uniform, chosen at random inside the slice of the
+    Poisson(L) CDF that gives g, pushed through the Poisson(L2) CDF. The result has exactly the Poisson(L2)
+    distribution, equals g wherever L2 == L, and moves only as far as the change in rate moves it, so the two
+    runs differ by the change and not by fresh noise."""
+    lo, hi = poisson.cdf(g - 1, L), poisson.cdf(g, L)
+    u = lo + rng2.random(np.shape(g)) * (hi - lo)
+    return np.where(L2 == L, g, np.maximum(poisson.ppf(u, L2), 0).astype(int))
+
+
+def simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27", fixed_table=None, adjusted=None):
     """clubs: club names (index order of `rank`); rank: sims x clubs league positions;
     legs: real knockout legs, dicts with round, leg, home, away, home_goals, away_goals, decided, status;
-    fixed_table: club -> position when the league phase is complete (then `rank` is ignored)."""
+    fixed_table: club -> position when the league phase is complete (then `rank` is ignored).
+
+    adjusted: optional second run with known absences (availability.py), not part of the tested model:
+    {"rank": its league positions, "factor": f(round, leg) -> (attack, defence) arrays by club, "rng": a
+    separate generator}. It shares the draw outcomes and coin flips and ties every goal count to the tested
+    run's (`coupled`); the tested run's own random numbers are untouched. Its reach odds go in "adjusted"."""
     n, nc = rank.shape
     ix = {c: i for i, c in enumerate(clubs)}
     Lh = np.array([[lam(a, b, 1) if a != b else 0 for b in clubs] for a in clubs])
@@ -178,6 +193,11 @@ def simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27", fixed_table
         rank = np.tile(np.array([fixed_table[c] for c in clubs]), (n, 1))
     pos_club = np.zeros((n, 37), int)
     pos_club[np.arange(n)[:, None], rank] = np.arange(nc)[None, :]
+    if adjusted is not None:
+        rank2 = rank if fixed_table is not None else adjusted["rank"]
+        pos_club2 = np.zeros((n, 37), int)
+        pos_club2[np.arange(n)[:, None], rank2] = np.arange(nc)[None, :]
+        rng2, factor = adjusted["rng"], adjusted["factor"]
 
     played = [l for l in legs if l["status"] == "played"]
     ties_known = sorted({(l["round"], *sorted((l["home"], l["away"]))) for l in legs})
@@ -193,8 +213,8 @@ def simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27", fixed_table
     pick = rng.integers(0, len(draws), n)
     D = np.array([[draws[i][k] for k in PATHS] for i in range(len(draws))])[pick]   # n x 4 x 3
 
-    def club(pos_arr):
-        return pos_club[np.arange(n), pos_arr]
+    def club(pos_arr, table=None):
+        return (pos_club if table is None else table)[np.arange(n), pos_arr]
 
     # slot occupants
     def pair_pos(k, which, h):
@@ -208,12 +228,23 @@ def simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27", fixed_table
         leg_by[(l["round"], l["home"], l["away"])] = l
     win_by = {(r, f): w for (r, f), w in decided.items()}
 
-    def tie(x, y, rnd):
-        """x and y: club index arrays; y hosts the second leg. Returns the winner array."""
-        g1x = rng.poisson(Lh[x, y]); g1y = rng.poisson(La[y, x])
-        g2y = rng.poisson(Lh[y, x]); g2x = rng.poisson(La[x, y])
-        e_y = rng.poisson(Lh[y, x] * ET_SHARE); e_x = rng.poisson(La[x, y] * ET_SHARE)
-        coin = rng.random(n) < 0.5
+    def tie(x, y, rnd, base=None):
+        """x and y: club index arrays; y hosts the second leg. Returns the winner array and the draws behind it.
+        With `base` (the tested run's draws for the same slot) it is the adjusted run: rates scaled by each
+        leg's absence factors, goal counts coupled to the tested run's."""
+        if base is None:
+            L = [Lh[x, y], La[y, x], Lh[y, x], La[x, y], Lh[y, x] * ET_SHARE, La[x, y] * ET_SHARE]
+            g = [rng.poisson(l) for l in L]   # g1x, g1y, g2y, g2x, e_y, e_x
+            coin = rng.random(n) < 0.5
+        else:
+            Lb, gb, coin = base
+            a1, d1 = factor(rnd, 1)
+            a2, d2 = factor(rnd, 2)
+            L = [Lh[x, y] * a1[x] * d1[y], La[y, x] * a1[y] * d1[x], Lh[y, x] * a2[y] * d2[x],
+                 La[x, y] * a2[x] * d2[y], Lh[y, x] * ET_SHARE * a2[y] * d2[x], La[x, y] * ET_SHARE * a2[x] * d2[y]]
+            g = [coupled(gi, li, l2, rng2) for gi, li, l2 in zip(gb, Lb, L)]
+        draws = (L, [gi.copy() for gi in g], coin)
+        g1x, g1y, g2y, g2x, e_y, e_x = g
         for (r, h_, a_), l in leg_by.items():
             if r != rnd or l["leg"] != 1:
                 continue
@@ -228,50 +259,74 @@ def simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27", fixed_table
             a_, b_ = tuple(f)
             m = ((x == ix[a_]) & (y == ix[b_])) | ((x == ix[b_]) & (y == ix[a_]))
             w[m] = ix[win]
-        return w
+        return w, draws
 
-    def final(x, y):
+    def final(x, y, base=None):
         hx = (np.array(clubs)[x] == home_club).astype(int) if home_club else np.zeros(n, int)
         hy = (np.array(clubs)[y] == home_club).astype(int) if home_club else np.zeros(n, int)
         lx = np.where(hx == 1, Lh[x, y], La[x, y]); ly = np.where(hy == 1, Lh[y, x], La[y, x])
-        gx, gy = rng.poisson(lx), rng.poisson(ly)
-        ex, ey = rng.poisson(lx * ET_SHARE), rng.poisson(ly * ET_SHARE)
-        coin = rng.random(n) < 0.5
+        if base is None:
+            L = [lx, ly, lx * ET_SHARE, ly * ET_SHARE]
+            gx, gy = rng.poisson(lx), rng.poisson(ly)
+            ex, ey = rng.poisson(lx * ET_SHARE), rng.poisson(ly * ET_SHARE)
+            coin = rng.random(n) < 0.5
+        else:
+            Lb, gb, coin = base
+            a, d = factor("Final", 1)
+            lx, ly = lx * a[x] * d[y], ly * a[y] * d[x]
+            L = [lx, ly, lx * ET_SHARE, ly * ET_SHARE]
+            gx, gy, ex, ey = (coupled(gi, li, l2, rng2) for gi, li, l2 in zip(gb, Lb, L))
+        draws = (L, [gx, gy, ex, ey], coin)
         w = np.where(gx > gy, x, np.where(gy > gx, y, np.where(ex > ey, x, np.where(ey > ex, y, np.where(coin, x, y)))))
         for (r, f), win in win_by.items():
             if r == "Final":
                 a_, b_ = tuple(f)
                 m = ((x == ix[a_]) & (y == ix[b_])) | ((x == ix[b_]) & (y == ix[a_]))
                 w[m] = ix[win]
-        return w
+        return w, draws
 
     S = {}       # slot name -> club index array
+    S2 = {}      # the same for the adjusted run (only with `adjusted`)
+    adj = adjusted is not None
+
+    def play(name, fn, a, b, *rnd):
+        """The winner of slots a v b into slot `name`, in the tested run and (coupled) in the adjusted one."""
+        S[name], base = fn(S[a], S[b], *rnd)
+        if adj:
+            S2[name], _ = fn(S2[a], S2[b], *rnd, base=base)
+
     for h in (0, 1):
         for k in PATHS:
             T, Sd, U = (club(pair_pos(k, i, h)) for i in range(3))
             S[f"po{h}{k}s"], S[f"po{h}{k}u"], S[f"r16{h}{k}t"] = Sd, U, T
-            S[f"po{h}{k}w"] = tie(U, Sd, "Playoffs")              # seeded club hosts the second leg
-            S[f"r16{h}{k}w"] = tie(S[f"po{h}{k}w"], T, "Round of 16")   # top-8 club hosts the second leg
+            if adj:
+                T2, Sd2, U2 = (club(pair_pos(k, i, h), pos_club2) for i in range(3))
+                S2[f"po{h}{k}s"], S2[f"po{h}{k}u"], S2[f"r16{h}{k}t"] = Sd2, U2, T2
+            play(f"po{h}{k}w", tie, f"po{h}{k}u", f"po{h}{k}s", "Playoffs")          # seeded club hosts the second leg
+            play(f"r16{h}{k}w", tie, f"po{h}{k}w", f"r16{h}{k}t", "Round of 16")     # top-8 club hosts the second leg
         for j, (k1, k2) in enumerate(br.QF_PATHS):
             # the 1/2 (or 3/4) slot holds the better seeding position and hosts the second leg
-            S[f"qf{h}{j}w"] = tie(S[f"r16{h}{k2}w"], S[f"r16{h}{k1}w"], "Quarterfinals")
-        S[f"sf{h}w"] = tie(S[f"qf{h}1w"], S[f"qf{h}0w"], "Semifinals")   # the 1/2 path hosts the second leg
-    S["champion"] = final(S["sf0w"], S["sf1w"])
+            play(f"qf{h}{j}w", tie, f"r16{h}{k2}w", f"r16{h}{k1}w", "Quarterfinals")
+        play(f"sf{h}w", tie, f"qf{h}1w", f"qf{h}0w", "Semifinals")   # the 1/2 path hosts the second leg
+    play("champion", final, "sf0w", "sf1w")
 
     # ---- summaries
     def share(mask_counts):
         return np.bincount(mask_counts, minlength=nc) / n
 
-    reach = {
-        "ko": ((rank >= 1) & (rank <= 24)).mean(0),
-        "top8": (rank <= 8).mean(0),
-        "r16": share(np.concatenate([S[f"r16{h}{k}t"] for h in (0, 1) for k in PATHS] +
-                                    [S[f"po{h}{k}w"] for h in (0, 1) for k in PATHS])),
-        "qf": share(np.concatenate([S[f"r16{h}{k}w"] for h in (0, 1) for k in PATHS])),
-        "sf": share(np.concatenate([S[f"qf{h}{j}w"] for h in (0, 1) for j in (0, 1)])),
-        "final": share(np.concatenate([S["sf0w"], S["sf1w"]])),
-        "win": share(S["champion"]),
-    }
+    def reach_of(S, rank):
+        return {
+            "ko": ((rank >= 1) & (rank <= 24)).mean(0),
+            "top8": (rank <= 8).mean(0),
+            "r16": share(np.concatenate([S[f"r16{h}{k}t"] for h in (0, 1) for k in PATHS] +
+                                        [S[f"po{h}{k}w"] for h in (0, 1) for k in PATHS])),
+            "qf": share(np.concatenate([S[f"r16{h}{k}w"] for h in (0, 1) for k in PATHS])),
+            "sf": share(np.concatenate([S[f"qf{h}{j}w"] for h in (0, 1) for j in (0, 1)])),
+            "final": share(np.concatenate([S["sf0w"], S["sf1w"]])),
+            "win": share(S["champion"]),
+        }
+
+    reach = reach_of(S, rank)
 
     def top(arr, k=3):
         c = np.bincount(arr, minlength=nc) / n
@@ -300,9 +355,13 @@ def simulate_knockout(clubs, rank, lam, rng, legs, season="2026/27", fixed_table
             o = np.argsort(-cnt[i], kind="stable")[:3]
             opponents[c][rnd] = [[clubs[j], round(float(cnt[i, j] / tot), 3)] for j in o if cnt[i, j] > 0]
 
-    return {"reach": {c: {k: round(float(v[i]), 4) for k, v in reach.items()} for i, c in enumerate(clubs)},
-            "slots": slots, "opponents": opponents, "draws_possible": len(draws),
-            "draw_outcomes": draws}
+    out = {"reach": {c: {k: round(float(v[i]), 4) for k, v in reach.items()} for i, c in enumerate(clubs)},
+           "slots": slots, "opponents": opponents, "draws_possible": len(draws),
+           "draw_outcomes": draws}
+    if adj:
+        r2 = reach_of(S2, rank2)
+        out["adjusted"] = {c: {k: round(float(v[i]), 4) for k, v in r2.items()} for i, c in enumerate(clubs)}
+    return out
 
 
 def _decided(played):
