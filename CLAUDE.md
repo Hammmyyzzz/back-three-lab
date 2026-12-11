@@ -10,8 +10,15 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/parse_matches.py` → `data/matches.csv`, `data/fixtures.csv`, `data/matches_old_format.csv`
   (asserts 189 matches per complete season; 2026/27 checked against published tables)
 - `pipeline/analyze.py` → `data/app_data.json` (team tables, Elo, regressions, all-seasons, format effect)
-  and `players.coverage` (how far each player source runs in 2026/27). When `players_2026-27.csv` is refreshed,
-  update `LEADERBOARD_THROUGH` in analyze.py to the matchday the leaderboards cover; FBref's is worked out from minutes
+  and `players.coverage` (how far FBref runs in 2026/27, worked out from minutes; `scoring`: UEFA's matchday). Goals,
+  assists and matches (players' season lists and `all`) are UEFA's official figures for every player (11 Dec 2026, the
+  user: the published top-50 leaderboards left Raphinha and others short). `pipeline/fetch_uefa_stats.py` reads UEFA's
+  public stats feed (compstats.uefa.com, the one behind uefa.com's statistics pages; it sorts by the first stat asked
+  for) → `data/players_uefa.csv` (facts only, committed); update_live.py refreshes the current season before each
+  rebuild (a feed failure only warns). `player_source.season_scoring` ties each UEFA player to the site's id (name
+  words, then same club, then `UEFA_IDS` by hand). `tests/test_scoring.py` checks it against FBref (finished seasons'
+  goals equal player by player, known cases listed; assists differ by definition). `data/players_*.csv`
+  (MyFootballFacts, ESPN) are no longer used
 - `pipeline/predictor.py` → `data/predictor.json` (goals model chosen by walk-forward testing) and `prematch`: every played
   match's pre-kick-off home/draw/away chances (the chosen model fitted only on earlier matches, or the logged forecast)
 - `pipeline/league_table.py` league-phase ranking by UEFA's full tiebreak order (Article 18.01: GD, goals, away goals,
@@ -77,14 +84,20 @@ is parsed only as a baseline for the "Who benefits" comparison.
   `pipeline/player_identity.py` lists shared names; `tests/test_player_identity.py` fails if an id's clubs overlap in a
   season (two people merged), a published id is two Sportmonks players, or two ids would look alike on the page
 - `pipeline/ratings.py` → adds `player_ratings` (and writes `data/player_ratings.json`). On Sportmonks (live since 11 Dec 2026): players are rated within their line-up role
-  (`player_source.ROLES`: GK, CB, FB, CM central or defensive midfielder, AM attacking midfielder, FW striker or winger;
+  (`player_source.ROLES`: GK, CB, FB, CM central or defensive midfielder, AM attacking midfielder, ST striker, W winger (edges of a front line of 3+ and wide
+  midfielders are W);
   `line_roles` reads each starter's `formation_field`; a player's role is where he started most minutes, a second one at 25%+). Each role is rated on its
   jobs (`COMPONENTS`: a job is the mean of its stats' percentiles in the role, over the stats he has a figure for; the
-  rating is the jobs' weighted sum (`job_score`, mirrored in `sql/50_ratings.sql` via `rating_jobs`), `MAIN_JOBS`
-  counting double; CM all equal). CM and AM creating include chances created and big chances created
+  rating is the jobs' weighted sum (`job_score`, mirrored in `sql/50_ratings.sql` via `rating_jobs`), weights in
+  `JOB_WEIGHTS`; CB and FB have `team_defence` (club goals and shots on target conceded while on the pitch), AM, ST and W
+  `work_rate`). Ratings are built from match rows (`pm_played`): every count opponent-adjusted by a club-season factor,
+  top-8 matches weighted `BIG_WEIGHT` (1.5), figures pulled towards the role mean halfway at `K_FULL` (900) weighted
+  minutes, values rounded to 9 places so SQL ties match. `Scope` runs this for the full list, `provisional` (450-899
+  minutes, measured against the rated players, player pages only) and `season` (current season, 270+, halfway at 270).
+  `headline` is the better-rated of main and alt; `rank` gives each stat's place ("4 of 77" with `pop_size`). CM and AM creating include chances created and big chances created
   (`player_source.SEASONAL`: recorded from 2025/26, so per 90 of the minutes in matches that record them, 450+ needed;
   `recorded_from` in stats). CB and FB have a passing job. Defensive and passing-volume counts are possession-adjusted (`_padj`
-  columns: each club's pass share stands in for possession, clipped 25-75%); goals, assists, shots and keeper goals against are
+  columns: each club's pass share stands in for possession, clipped 25-75%); counts are also
   opponent-adjusted. Duel and aerial win % and dribbled past add quality to volume. Nothing is fitted to UEFA's Team of
   the Season (`data/uefa_team_of_season.csv`): it is a check only (`validation`, AUC by season and role). The jobs are
   the sub-scores (`SUBSCORES`), shown on Compare, By position and player pages. On FBref (legacy) the old position

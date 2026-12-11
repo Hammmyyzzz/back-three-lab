@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { teamHref } from "../data";
+import { fullName, teamHref } from "../data";
 
 /** A club's key in the kit tokens: "Atlético Madrid" -> "atletico-madrid" (--kit-atletico-madrid in styles.css). */
 export const kitSlug = (team: string) =>
@@ -19,7 +19,8 @@ export function Kit({ team }: { team: string }) {
 /** A club's name with its kit chip, linked to its report unless `link` is false. */
 export function Club({ team, link = true, label }: { team: string; link?: boolean; label?: ReactNode }) {
   return (
-    <span className="club"><Kit team={team} />{link ? <a href={teamHref(team)}>{label ?? team}</a> : (label ?? team)}</span>
+    <span className="club" title={fullName(team) !== team ? fullName(team) : undefined}>
+      <Kit team={team} />{link ? <a href={teamHref(team)}>{label ?? team}</a> : (label ?? team)}</span>
   );
 }
 

@@ -1,5 +1,5 @@
 import type { CalibrationBin, LoggedPrediction, TrackRecord as TR } from "../types";
-import { fmtDate, lc, num } from "../data";
+import { fmtDate, lc, num, pct } from "../data";
 import { Scroll } from "./Scroll";
 import { Figure, useWidth } from "./charts";
 import { Club, HeroNum, Info, PageHead, heat } from "./ui";
@@ -7,6 +7,13 @@ import { Club, HeroNum, Info, PageHead, heat } from "./ui";
 const pc = (v: number) => `${Math.round(v * 100)}%`;
 const r3 = (v: number) => v.toFixed(3);
 const OUT = { H: "Home win", D: "Draw", A: "Away win" } as const;
+/** No verdict on the model against Elo before this many scored forecasts, no calibration chart before CAL_MIN (spec round 5 D1, D3). */
+const VERDICT_MIN = 50, CAL_MIN = 100;
+/** The measure's name on the page; "RPS" (ranked probability score) on hover, the details on Methods (spec round 5 D2). */
+const ERR = "Forecast error";
+function ErrName({ short = false }: { short?: boolean }) {
+  return <abbr title="RPS: ranked probability score. Details on the Methods page.">{short ? "Error" : ERR}</abbr>;
+}
 
 /** Predicted probability (x) against how often it happened (y), one dot per 10% bin. */
 function Calibration({ model, baseline, empty }: { model: CalibrationBin[]; baseline: CalibrationBin[]; empty: boolean }) {
@@ -51,7 +58,7 @@ function Probs({ p, outcome }: { p: [number, number, number]; outcome: LoggedPre
     <>
       {p.map((v, i) => {
         const hit = outcome === "HDA"[i];
-        return <td key={i} {...heat(v, hit ? "n strong ink" : "n")}>{pc(v)}</td>;
+        return <td key={i} {...heat(v, hit ? "n strong ink" : "n")}>{pct(v)}</td>;
       })}
     </>
   );
@@ -64,10 +71,11 @@ export function TrackRecord({ data }: { data: TR }) {
   const started = data.first_logged_at ? fmtDate(data.first_logged_at.slice(0, 10)) : fmtDate(data.log_start);
   const firstDates = data.rows.filter((r) => r.round === data.first_round).map((r) => r.date).sort();
   const firstWhen = firstDates.length ? ` (${fmtDate(firstDates[0])}${firstDates.at(-1) !== firstDates[0] ? ` to ${fmtDate(firstDates.at(-1)!)}` : ""})` : "";
-  const title = s
-    ? `Model ${r3(s.rps)} v Elo ${r3(s.base_rps)} after ${s.n}`
-    : `Scoring starts with ${data.first_round}`;
-  const better = s ? (s.rps < s.base_rps ? "better" : s.rps > s.base_rps ? "worse" : "level") : null;
+  const judged = data.scored >= VERDICT_MIN;
+  const better = s && judged ? (s.rps < s.base_rps ? "better than" : s.rps > s.base_rps ? "worse than" : "level with") : null;
+  const title = s && better
+    ? `Model ${better} Elo after ${num(data.scored)} forecasts`
+    : `Too early to judge: ${num(data.scored)} of ${VERDICT_MIN} forecasts scored`;
 
   return (
     <section>
@@ -84,16 +92,20 @@ export function TrackRecord({ data }: { data: TR }) {
       </PageHead>
 
       <div className="figs">
-                {s && <div className="fig"><b>{pc(s.accuracy)}</b><span>Right result · Elo {pc(s.base_accuracy)}</span></div>}
-        {s && <div className="fig"><b>{r3(s.rps)}</b><span>RPS · Elo {r3(s.base_rps)} ({better})<Info label="About RPS" end>Ranked probability score: lower is better.</Info></span></div>}
+        {s && <div className="fig"><b>{pct(s.accuracy)}</b><span>Right result · Elo {pct(s.base_accuracy)}</span></div>}
+        {s && <div className="fig"><b>{r3(s.rps)}</b><span><ErrName /> (lower is better) · Elo {r3(s.base_rps)}
+          <Info label="About the forecast error" end>The ranked probability score (RPS) of the whole home/draw/away forecast: 0 is
+          perfect, lower is better. {judged ? "" : `No verdict until ${VERDICT_MIN} forecasts are scored: a few matchdays can flatter either model.`}
+          {" "}<a href="#methods">Methods</a> has the details.</Info></span></div>}
       </div>
 
       {!played.length ? (
         // Before the first logged match is played there is nothing to score: say when that starts, not empty charts.
         <>
           <h2 className="section-rule head-row">First kick-off {firstDates.length ? fmtDate(firstDates[0]) : data.first_round}
-            <Info label="What comes next">Once the first logged matches are played, this page adds the running accuracy and ranked probability score against
-              Elo alone, and a calibration chart: whether things the model gave 30% happened about 30% of the time.</Info></h2>
+            <Info label="What comes next">Once the first logged matches are played, this page adds the running accuracy and forecast error against
+              Elo alone. A verdict waits for {VERDICT_MIN} scored forecasts, and the calibration chart (whether things the model gave 30% happened
+              about 30% of the time) for {CAL_MIN}.</Info></h2>
         </>
       ) : (
         <>
@@ -101,11 +113,11 @@ export function TrackRecord({ data }: { data: TR }) {
           <Scroll>
             <table>
               <thead><tr><th>Match day</th><th>Round</th><th className="n">Matches</th><th className="n">So far</th>
-                <th className="n">Accuracy</th><th className="n">Elo only</th><th className="n">RPS</th><th className="n">Elo only</th></tr></thead>
+                <th className="n">Accuracy</th><th className="n">Elo only</th><th className="n"><ErrName /></th><th className="n">Elo only</th></tr></thead>
               <tbody>
                 {data.running.map((r) => (
                   <tr key={r.date}><td>{fmtDate(r.date)}</td><td>{r.round}</td><td className="n">{r.matches}</td><td className="n">{r.n}</td>
-                    <td className="n"><b>{pc(r.accuracy)}</b></td><td className="n">{pc(r.base_accuracy)}</td>
+                    <td className="n"><b>{pct(r.accuracy)}</b></td><td className="n">{pct(r.base_accuracy)}</td>
                     <td className="n"><b>{r3(r.rps)}</b></td><td className="n">{r3(r.base_rps)}</td></tr>
                 ))}
               </tbody>
@@ -113,6 +125,7 @@ export function TrackRecord({ data }: { data: TR }) {
           </Scroll>
 
           <h2 className="section-rule">Calibration</h2>
+          {data.scored < CAL_MIN ? <p className="muted">The calibration chart appears once {CAL_MIN} forecasts are scored ({num(data.scored)} so far).</p> : <>
           <Figure caption={<>Dots: model. Rings: Elo alone. On the dashed line = well calibrated.<Info label="About calibration">
             Each match gives three forecasts (home win, draw, away win), grouped in 10% bins by predicted probability. A well-calibrated
             model sits on the dashed line: things it gave 30% happen about 30% of the time. Solid dots: the model, labelled with the
@@ -135,6 +148,7 @@ export function TrackRecord({ data }: { data: TR }) {
               </tbody>
             </table>
           </Scroll>
+          </>}
         </>
       )}
 
@@ -147,7 +161,7 @@ export function TrackRecord({ data }: { data: TR }) {
               <tr><th className="pin">Match</th>
                 <th className="n">Home</th><th className="n">Draw</th><th className="n">Away</th><th className="n" title="Goals the model expects each side to score; not shot-based xG">Exp. goals</th>
                 <th className="n">Home</th><th className="n">Draw</th><th className="n">Away</th>
-                <th>Result</th><th className="n">RPS</th><th className="n">Elo only</th><th>Logged</th></tr>
+                <th>Result</th><th className="n"><ErrName short /></th><th className="n">Elo only</th><th>Logged</th></tr>
             </thead>
             <tbody>
               {data.rows.map((r) => (
@@ -171,8 +185,8 @@ export function TrackRecord({ data }: { data: TR }) {
         <span>Bold: the chance given to what happened. The log is append-only; a test fails if any row changes.</span>
         <Info label="About the columns">
         Model: {data.model}, the goals model chosen by walk-forward testing (see <a href="#methods">Methods</a>). Baseline:
-        the {lc(data.baseline)} model, the same Poisson maths with only the Elo gap and home advantage. RPS (ranked
-        probability score) measures the whole home/draw/away forecast, 0 being perfect; accuracy counts how often the most likely
+        the {lc(data.baseline)} model, the same Poisson maths with only the Elo gap and home advantage. Forecast error is the
+        ranked probability score (RPS) of the whole home/draw/away forecast, 0 being perfect; accuracy counts how often the most likely
         result happened. Bold figures are the probability given to what actually happened. Each row keeps the time it was logged,
         the code version and the date of the latest result the model had seen (hover the logged date). The log is
         data/predictions_log.csv; a test fails if any row already in it changes.

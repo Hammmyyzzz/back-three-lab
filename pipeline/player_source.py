@@ -77,19 +77,21 @@ KEEPER_ONLY = {"saves", "goals_against", "pens_saved"}
 # Roles, from where each starter stands in his club's line-up drawing (Sportmonks' formation_field, "row:column",
 # row 1 the keeper, the last row the attack). Sportmonks' own four positions put holding midfielders with wingers and
 # centre-backs with full-backs; the line-up says what the manager asked him to do that match.
-ROLES = ["GK", "CB", "FB", "CM", "AM", "FW"]
+# Strikers and wingers apart (11 Dec 2026, the user's decision, docs/PRESENTATION_SPEC.md round 2 B3).
+ROLES = ["GK", "CB", "FB", "CM", "AM", "ST", "W"]
 ROLE_LABEL = {"GK": "goalkeeper", "CB": "centre-back", "FB": "full-back or wing-back", "CM": "central or defensive midfielder",
-              "AM": "attacking midfielder", "FW": "forward or winger"}
+              "AM": "attacking midfielder", "ST": "striker", "W": "winger"}
 
 
 def line_roles(xi: list[tuple[int, int, int]]) -> dict[int, str]:
     """One club's starting XI as (row, column, player_id) -> player_id: role.
     Back line: the two outside players of a back four or five are full-backs (wing-backs), the rest centre-backs.
-    Front line: strikers and wingers alike are forwards (FW). Between them: with three at the back, the outside two of
-    the first midfield line of four or more are wing-backs; the outside two of any other line of four or more are wide
-    midfielders, counted as wingers (FW); in the line just behind the attack, when there is more than one midfield line,
-    a line of three is two wingers (FW) and a number 10 (AM) and a line of one or two are number 10s (AM); everyone else
-    in midfield is a central or defensive midfielder (CM)."""
+    Front line: in a front three or more, the outside two are wingers (W) and the rest strikers (ST); a front line of
+    one or two is strikers. Between them: with three at the back, the outside two of the first midfield line of four or
+    more are wing-backs; the outside two of any other line of four or more are wide midfielders, counted as wingers (W);
+    in the line just behind the attack, when there is more than one midfield line, a line of three is two wingers (W)
+    and a number 10 (AM) and a line of one or two are number 10s (AM); everyone else in midfield is a central or
+    defensive midfielder (CM)."""
     rows: dict[int, list[tuple[int, int]]] = {}
     for r, c, p in xi:
         rows.setdefault(r, []).append((c, p))
@@ -102,15 +104,15 @@ def line_roles(xi: list[tuple[int, int, int]]) -> dict[int, str]:
     for i, (_, p) in enumerate(back):
         out[p] = "FB" if len(back) >= 4 and i in (0, len(back) - 1) else "CB"
     for i, (_, p) in enumerate(front):
-        out[p] = "FW"
+        out[p] = "W" if len(front) >= 3 and i in (0, len(front) - 1) else "ST"
     for j, line in enumerate(mids):
         n, top = len(line), j == len(mids) - 1 and len(mids) > 1
         for i, (_, p) in enumerate(line):
             edge = i in (0, n - 1)
             if n >= 4 and edge:
-                out[p] = "FB" if len(back) <= 3 and j == 0 else "FW"
+                out[p] = "FB" if len(back) <= 3 and j == 0 else "W"
             elif top and n == 3:
-                out[p] = "FW" if edge else "AM"
+                out[p] = "W" if edge else "AM"
             elif top and n <= 2:
                 out[p] = "AM"
             else:
@@ -129,7 +131,7 @@ SEASONAL = ["chances_created", "big_chances_created"]
 SEASONAL_SHARE, SEASONAL_MIN_MINUTES = 0.85, 450
 
 POSS_CLIP = (0.25, 0.75)
-POSS_DEF = ["tackles_won", "interceptions", "recoveries", "clearances", "blocks", "dribbled_past"]
+POSS_DEF = ["tackles_won", "interceptions", "recoveries", "clearances", "blocks", "dribbled_past", "duels_won"]
 POSS_VOL = ["passes", "accurate_passes", "final_third_passes", "long_balls_won", "touches"]
 
 
@@ -271,6 +273,12 @@ def match_rows(src: str) -> pd.DataFrame | None:
     # Duels and aerial duels contested (won plus lost: Sportmonks' own totals do not always add up), for success rates.
     out["duels_contested"] = out.duels_won + out.duels_lost
     out["aerials_contested"] = out.aerials_won + out.aerials_lost
+    # Team defence (centre-backs and full-backs): what his club conceded while he was on the pitch, as a count that
+    # sums to a per 90 (the match's goals and shots on target against x his share of the 90 minutes).
+    team_ga = out.goals_against.groupby([sm.fixture_id, sm.team]).transform(lambda v: v.sum(min_count=1))
+    team_sot = out.shots_on_target_against.groupby([sm.fixture_id, sm.team]).transform(lambda v: v.sum(min_count=1))
+    out["team_ga_on"] = team_ga * sm.minutes_played / 90
+    out["team_sot_on"] = team_sot * sm.minutes_played / 90
     # Possession-adjusted copies (_padj) of the defensive and passing-volume counts.
     team_passes = out.passes.groupby([sm.fixture_id, sm.team]).transform("sum")
     all_passes = out.passes.groupby(sm.fixture_id).transform("sum")
@@ -462,3 +470,107 @@ def club_coverage(adv: pd.DataFrame, m: pd.DataFrame, season: str, src: str, clu
         last = played.iloc[n - 1]
         out[club] = {"matches": n, "matchday": int(last["round"].split()[-1]), "date": last.date}
     return out
+
+
+# FBref's match file spells nine clubs in full where its season totals abbreviate them.
+MATCH_TEAM = {"Eintracht Frankfurt": "Frankfurt", "Internazionale": "Inter", "Manchester United": "Manchester Utd",
+              "Newcastle United": "Newcastle", "PSV Eindhoven": "PSV", "Paris Saint-Germain": "Paris SG",
+              "Red Bull Salzburg": "RB Salzburg", "Shakhtar Donetsk": "Shakhtar D.", "Tottenham Hotspur": "Tottenham"}
+POSITION_WORD = {"FW": "Forward", "MF": "Midfielder", "DF": "Defender", "GK": "Goalkeeper"}
+
+
+UEFA_FILE = DATA / "players_uefa.csv"
+UEFA_IDS = {"250174822": "savio", "250131901": "gabriel-magalhaes", "250123952": "nicolas-gonzalez-man-city",
+            "250065006": "b-hlul-mustafazad", "250121287": "bruno-felipe", "250223119": "sulei-camara"}
+UEFA_POSITION = {"FORWARD": "Forward", "MIDFIELDER": "Midfielder", "DEFENDER": "Defender", "GOALKEEPER": "Goalkeeper"}
+
+
+def _tokens(name: str) -> frozenset:
+    """A name's words, accents and punctuation dropped: "Kim Min-jae" and "Minjae Kim" give the same set."""
+    plain = unicodedata.normalize("NFKD", str(name)).encode("ascii", "ignore").decode().lower()
+    return frozenset(re.sub(r"[^a-z ]", "", plain.replace("-", "")).split())
+
+
+def season_scoring() -> pd.DataFrame:
+    """Every player's official goals, assists and matches per season (UEFA, data/players_uefa.csv, from
+    fetch_uefa_stats.py), with the site's player id and club name.
+
+    One row per season and player id. Each UEFA player is matched to FBref's row for that season (whose id the
+    rest of the site uses): by the same words in the name, then by a shared surname at the same club, then by
+    the same name in another season; a player FBref doesn't have gets his name's slug. Penalties scored are
+    FBref's (the feed has none). A player who moved club in
+    the season has his clubs added up, shown under the one he played for last. Only players with a goal or an
+    assist. Replaces the published top-50 leaderboards, which left out anyone below each list's cut.
+    """
+    u = pd.read_csv(UEFA_FILE, dtype={"uefa_id": str, "uefa_team_id": str})
+    adv = season_totals("fbref")
+    adv = adv.assign(tok=[_tokens(n) for n in adv.player], tok2=[_tokens(n) for n in adv.fbref_name.fillna(adv.player)])
+    pm = pd.read_csv(DATA / "players_matches.csv", usecols=["season", "team", "player", "date"])
+    pm["team"] = pm.team.map(lambda t: MATCH_TEAM.get(t, t))
+    last = pm.groupby(["season", "team", "player"]).date.max()
+
+    by_tok = {}
+    for r in adv.itertuples():
+        for t in {r.tok, r.tok2}:
+            by_tok.setdefault((r.season, t), set()).add((r.pid, r.team, r.player))
+    any_season = {}
+    for r in adv.itertuples():
+        any_season.setdefault(r.tok, set()).add(r.pid)
+
+    # 0. By hand: the few UEFA spellings no rule below can tie to FBref's (UEFA player id -> site id).
+    # 1. Same words in the name, same season (one candidate only).
+    u["tok"] = [_tokens(n) for n in u.name]
+    match = {}
+    for r in u.itertuples():
+        pid = UEFA_IDS.get(r.uefa_id)
+        if pid is not None:
+            h = adv[(adv.pid == pid) & (adv.season == r.season)]
+            if len(h):
+                match[r.Index] = (pid, h.iloc[0].team, h.iloc[0].player)
+    for r in u.itertuples():
+        c = by_tok.get((r.season, r.tok), set())
+        if r.Index not in match and len({pid for pid, *_ in c}) == 1:
+            match[r.Index] = sorted(c)[0]   # the id is the same; the club is UEFA's (below)
+    # UEFA's club for each of its team ids: the FBref club most of its matched players are at.
+    votes = pd.DataFrame([(u.at[i, "uefa_team_id"], m[1]) for i, m in match.items()], columns=["tid", "team"])
+    team_of = votes.groupby("tid").team.agg(lambda x: x.value_counts().index[0]).to_dict()
+    # 2. At the same club, same season: one name's words inside the other's ("Yann Bisseck", "Yann Aurel
+    #    Bisseck"), else any shared word; each only if it picks out one player.
+    tests = [lambda a, b: a <= b or b <= a, lambda a, b: bool(a & b)]
+    for r in u.itertuples():
+        if r.Index in match or r.uefa_team_id not in team_of:
+            continue
+        cands = adv[(adv.season == r.season) & (adv.team == team_of[r.uefa_team_id])]
+        for test in tests:
+            hit = cands[[test(r.tok, t) or test(r.tok, t2) for t, t2 in zip(cands.tok, cands.tok2)]]
+            if hit.pid.nunique() == 1:
+                h = hit.iloc[0]
+                match[r.Index] = (h.pid, h.team, h.player)
+                break
+            if hit.pid.nunique() > 1:
+                break
+    rows = []
+    for r in u.itertuples():
+        if r.Index in match:
+            pid, team, label = match[r.Index]
+            team = team_of.get(r.uefa_team_id, team)   # UEFA's club for him (a mid-season mover: his latest)
+            club, when = FBREF_CLUB.get(team, team), last.get((r.season, team, label), "")
+        else:   # 3. the same name in another season, else his name's slug
+            ids = any_season.get(r.tok, set())
+            pid = next(iter(ids)) if len(ids) == 1 else slug(r.name)
+            team = team_of.get(r.uefa_team_id)
+            club, label, when = (FBREF_CLUB.get(team, team) if team else r.uefa_club), r.name, ""
+        rows.append({"season": r.season, "id": pid, "player": label, "club": club, "when": when,
+                     "position": UEFA_POSITION.get(r.position), "matches": int(r.matches), "goals": int(r.goals),
+                     "assists": int(r.assists)})
+    d = pd.DataFrame(rows)
+    out = []
+    for (season, pid), g in d.groupby(["season", "id"], sort=False):
+        lastclub = g.sort_values(["when", "matches"]).iloc[-1]
+        out.append({"season": season, "id": pid, "player": lastclub.player, "club": lastclub.club,
+                    "position": lastclub.position, "matches": int(g.matches.sum()), "goals": int(g.goals.sum()),
+                    "assists": int(g.assists.sum())})
+    out = pd.DataFrame(out)
+    pens = adv.groupby(["season", "pid"]).penalties.sum()
+    out["penalties"] = [int(pens.get((s_, i), 0)) for s_, i in zip(out.season, out.id)]
+    return out.sort_values(["season", "goals", "assists", "player"], ascending=[True, False, False, True]).reset_index(drop=True)

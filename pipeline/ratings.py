@@ -26,8 +26,10 @@ Missing figures stay missing (null), and a rating needs every stat of its positi
 
 On Sportmonks (the ratings source since its written consent of 11 Dec 2026) steps 1 and 3 work differently: players
 are grouped by line-up role (player_source.ROLES, from where each started), each role is rated on its jobs (COMPONENTS,
-main jobs double, see MAIN_JOBS; a job is the mean of the percentiles it has a figure for), defensive and
-passing-volume counts are possession-adjusted (the _padj columns), and nothing is fitted to the Team of the Season,
+weighted by JOB_WEIGHTS; a job is the mean of the percentiles it has a figure for), defensive and
+passing-volume counts are possession-adjusted (the _padj columns), every count is opponent-adjusted per club-season,
+top-8 matches count BIG_WEIGHT times, figures are pulled towards the role mean (halfway at K_FULL weighted minutes),
+450-899 minute players get a provisional rating and the current season is rated on its own (Scope), and nothing is fitted to the Team of the Season,
 which is kept as a check (validation). Sportmonks' terms allow derived numbers only, so the output carries per-90s,
 percentiles, ratings, ranges and roles, while each player's id, minutes and match counts come from FBref
 (published_view): no raw Sportmonks count is written.
@@ -124,8 +126,14 @@ if SRC == "sportmonks":
         "dribbled_past": ("Dribbled past", -1, False),
         # Recorded from 2025/26 only (player_source.SEASONAL): per 90 over the matches that record them.
         "chances_created": ("Chances created", 1, True), "big_chances_created": ("Big chances created", 1, True),
+        # Team defence (centre-backs and full-backs, 11 Dec 2026): what his club conceded while he was on the pitch.
+        "team_ga_on": ("Team goals conceded while on the pitch", -1, True),
+        "team_sot_on": ("Team shots on target conceded while on the pitch", -1, True),
     })
     RATIO.update({"duel_pct": ("duels_won", "duels_contested"), "aerial_pct": ("aerials_won", "aerials_contested")})
+    # Every count is opponent-adjusted (11 Dec 2026, the user: "all the stats"), the lower-is-better ones the other
+    # way; rates (a share of what happened) are left as they are.
+    STATS = {k: (lab, d, k not in RATIO) for k, (lab, d, _) in STATS.items()}
     # Role-based (10 Dec 2026): players are compared within the role they started in (player_source.line_roles), and
     # each role is rated on its jobs. A job (component) is the mean of its stats' percentiles; the rating is the mean
     # of the role's components, every component counting the same. Nothing is fitted to UEFA's Team of the Season:
@@ -136,11 +144,13 @@ if SRC == "sportmonks":
                "distribution": ("Distribution", ["pass_pct", "long_balls_won"])},
         "CB": {"defending": ("Defensive actions", ["tackles_won", "interceptions", "clearances", "blocks"]),
                "duels": ("Duels", ["duel_pct", "aerial_pct", "dribbled_past"]),
-               "passing": ("Passing", ["passes", "pass_pct", "long_balls_won"])},
+               "passing": ("Passing", ["passes", "pass_pct", "long_balls_won"]),
+               "team_defence": ("Team defence", ["team_ga_on", "team_sot_on"])},
         "FB": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct", "dribbled_past"]),
                "passing": ("Passing", ["passes", "pass_pct", "final_third_passes"]),
                "creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
-               "carrying": ("Carrying", ["dribbles", "dispossessed"])},
+               "carrying": ("Carrying", ["dribbles", "dispossessed"]),
+               "team_defence": ("Team defence", ["team_ga_on", "team_sot_on"])},
         "CM": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct"]),
                "passing": ("Passing", ["passes", "pass_pct", "final_third_passes", "long_balls_won"]),
                # Chances and big chances created (11 Dec 2026, the user's full midfielder rating): from 2025/26 on
@@ -150,17 +160,28 @@ if SRC == "sportmonks":
         "AM": {"creating": ("Creating", ["assists", "key_passes", "chances_created", "big_chances_created"]),
                "scoring": ("Scoring", ["np_goals", "shots_on_target"]),
                "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
-               "link": ("Link play", ["final_third_passes", "pass_pct"])},
-        # Strikers and wingers together (11 Dec 2026, from the user's six roles): jobs both do, no target-man job
-        "FW": {"scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
+               "link": ("Link play", ["final_third_passes", "pass_pct"]),
+               "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
+        "ST": {"scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
                "creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
-               "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"])},
+               "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
+               "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
+        "W": {"creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
+              "scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
+              "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
+              "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
     }
-    # A role's main jobs count double, the rest once (everything counts the same for central midfielders, the
-    # all-round role): a keeper is there to stop shots, a centre-back to defend, a full-back to defend, a number 10 to
-    # create, a forward or winger to score and create.
-    MAIN_JOBS = {"GK": ["shot_stopping"], "CB": ["defending", "duels"], "FB": ["defending"], "CM": [],
-                 "AM": ["creating"], "FW": ["scoring", "creating"]}
+    # How much each job counts (the user's decisions of 11 Dec 2026, docs/PRESENTATION_SPEC.md rounds 1-3): a
+    # centre-back's defending, duels and passing equal and team defence double; a full-back's five jobs equal; a
+    # central midfielder's passing and defending double; a number 10's creating double; a striker's scoring double;
+    # a winger's creating and scoring double; a keeper's shot stopping double.
+    JOB_WEIGHTS = {"GK": {"shot_stopping": 2, "distribution": 1},
+                   "CB": {"defending": 1, "duels": 1, "passing": 1, "team_defence": 2},
+                   "FB": {"defending": 1, "passing": 1, "creating": 1, "carrying": 1, "team_defence": 1},
+                   "CM": {"defending": 2, "passing": 2, "creating": 1, "carrying": 1, "scoring": 1},
+                   "AM": {"creating": 2, "scoring": 1, "carrying": 1, "link": 1, "work_rate": 1},
+                   "ST": {"scoring": 2, "creating": 1, "carrying": 1, "work_rate": 1},
+                   "W": {"creating": 2, "scoring": 2, "carrying": 1, "work_rate": 1}}
     FEATURES = {g: list(dict.fromkeys(k for _, ks in comps.values() for k in ks)) for g, comps in COMPONENTS.items()}
     SUBSCORES = COMPONENTS
     NO_OVERALL = {}
@@ -357,7 +378,7 @@ if ROLE_BASED:
     # Every component counts the same, and every stat the same within its component.
     for g, comps in COMPONENTS.items():
         w = {k: 0.0 for k in FEATURES[g]}
-        cw = {c: 2 if c in MAIN_JOBS[g] else 1 for c in comps}
+        cw = JOB_WEIGHTS[g]
         for c, (_, ks) in comps.items():
             for k in ks:
                 w[k] += cw[c] / sum(cw.values()) / len(ks)
@@ -408,66 +429,27 @@ if ROLE_BASED:
           + ", ".join(f"{s_} AUC {v['auc']} ({v['picks']} picks)" for s_, v in validation["seasons"].items())
           + "; by role " + ", ".join(f"{g} {v['auc']} ({v['picks']})" for g, v in validation["roles"].items()))
 
-# ---------- 4. ratings over all new-format seasons ----------
-counts = list(dict.fromkeys([k for k in STATS if k not in RATE] + PARTS + [k + "_padj" for k in sorted(POSS)]
-                            + list(SEASONAL.values())))
-adj = adv.copy()
-for k, (_, direction, a) in STATS.items():
-    if a and k not in RATE:
-        adj[k + "_adj"] = adj[k] * adj.factor if direction > 0 else adj[k] / adj.factor
-agg = {k: "sum" for k in counts + [k + "_adj" for k, v in STATS.items() if v[2] and k not in RATE]}
-agg.update({"minutes": "sum", **{c: "sum" for c in ROLE_COLS}})
-adj["opp_x_min"] = adj.opp_elo * adj.minutes
-agg["opp_x_min"] = "sum"
-# Every player is keyed by pid (player_source): his Sportmonks ID, or FBref's name split where two people share it.
-tot = adj.groupby("pid").agg(agg)
-label = adj.groupby("pid").player.first()
-# Position: the code listed in the player's busiest season (level on minutes: the later row). Stable sorts
-# keep the file's order among ties, so clubs within a season are listed as the source lists them.
-busiest = adj.sort_values("minutes", kind="stable").groupby("pid").tail(1).set_index("pid")
-tot["main"], tot["alt"] = busiest.main, busiest.alt
-if ROLE_BASED:
-    # Roles over all his new-format minutes started: the busiest (level: first in ROLES order), and a second role
-    # if it has a quarter of them.
-    def two_roles(r):
-        top = sorted(((-r["min_" + g], i, g) for i, g in enumerate(GROUPS) if r["min_" + g] > 0))
-        if not top:
-            return "", ""
-        alt = top[1][2] if len(top) > 1 and -top[1][0] >= 0.25 * sum(r[c] for c in ROLE_COLS) else ""
-        return top[0][2], alt
-    tot["main"], tot["alt"] = zip(*tot.apply(two_roles, axis=1))
-tot["clubs"] = adj.sort_values("season", kind="stable").groupby("pid").club.agg(lambda s: list(dict.fromkeys(s)))
-tot["seasons"] = adj.groupby("pid").season.agg(lambda s: sorted(set(s)))
-tot["opp_elo"] = tot.opp_x_min / tot.minutes
-tot = tot[(tot.minutes >= MIN_RATED) & tot.main.isin(GROUPS)]
-# A stat with no figure in any season (e.g. a keeper stat for an outfielder) stays missing.
-present = adj.groupby("pid")[counts].apply(lambda d: d.notna().any())
-raw = pd.DataFrame(index=tot.index)
-rated = pd.DataFrame(index=tot.index)
-for k, (_, direction, a) in STATS.items():
-    if k in RATE:
-        continue
-    has = present.loc[tot.index, k]
-    mins = tot[SEASONAL[k]] if k in SEASONAL else tot.minutes
-    if k in SEASONAL:
-        has = has & (mins >= SEASONAL_MIN)
-    raw[k] = (tot[k] / (mins / 90)).where(has)
-    rated[k] = ((tot[k + "_adj"] if a else tot[k + "_padj"] if k in POSS else tot[k]) / (mins / 90)).where(has)
-for k in RATE:
-    num, den = RATIO[k]
-    raw[k] = rated[k] = (100 * tot[num] / tot[den]).where(tot[den] > 0)
-
-# ---------- 5. big games: matches against each season's top 8 clubs by end-of-season Elo ----------
-# Elo starts every club at 1500 in 2024/25, so kick-off ratings early that season say little;
-# end-of-season Elo (Elo to date for the season in progress) is what strength of schedule uses too.
+# ---------- 4. the match rows: clubs, opponents, top-8 matches and their weight ----------
+# Big games: matches against each season's top 8 clubs by end-of-season Elo. Elo starts every club at 1500 in 2024/25,
+# so kick-off ratings early that season say little; end-of-season Elo (Elo to date for the season in progress) is what
+# strength of schedule uses too.
 TOP_N, MIN_BIG = 8, 270
+# The user's decisions of 11 Dec 2026 (docs/PRESENTATION_SPEC.md): every stat in a match against a top-8 club counts
+# 1.5 times (BIG_WEIGHT); fewer minutes pull a player's rated figures towards his role's average, trusted halfway at
+# K_FULL minutes; players with MIN_PROVISIONAL to MIN_RATED minutes get a provisional rating (player pages only),
+# measured against the rated players without joining them; the season in progress has its own view from SEASON_MIN
+# minutes, trusted halfway at SEASON_MIN.
+BIG_WEIGHT, K_FULL, MIN_PROVISIONAL, SEASON_MIN = 1.5, 900, 450, 270
+CURRENT = max(m.season)
 ranked = {}
 for t in app["teams"]:
     ranked.setdefault(t["season"], []).append((t["elo_end"], t["team"]))
 top = {s: [n for _, n in sorted(v, reverse=True)[:TOP_N]] for s, v in sorted(ranked.items())}
 fetched_file = DATA / "players_matches_fetched.json"
-big_rows = None
 pm = player_source.match_rows(SRC)
+assert pm is not None, f"no per-match {player_source.LABEL[SRC]} rows"
+
+
 def match_clubs(pm: pd.DataFrame) -> pd.DataFrame:
     """Match rows with clubs as matches.csv names them and each row's opponent (opp)."""
     pm = pm.copy()
@@ -497,57 +479,59 @@ def match_clubs(pm: pd.DataFrame) -> pd.DataFrame:
     return pm
 
 
-if pm is not None:
-    pm = match_clubs(pm)
-    pm["np_goals"] = pm.goals - pm.penalties
-    # FBref's clean sheet, as its season totals count it: every keeper who played in a match his club
-    # did not concede in, substitutes included (Neuer 57 min + Urbig 33 min v Leverkusen both get one).
-    team_ga = pm.groupby(["game_id", "team"]).goals_against.transform(lambda s: s.sum(min_count=1))
-    pm["clean_sheets"] = np.where(pm.goals_against.notna(), (team_ga == 0).astype(float), np.nan)
-    # Check the match reports add up to FBref's season totals (complete seasons must match exactly).
-    chk = ["minutes", "goals", "assists", "shots", "tackles_won", "interceptions", "fouls", "fouled", "crosses", "saves", "clean_sheets"]
-    msum = pm.groupby(["season", "pid"])[chk].sum(min_count=1)
-    ssum = adv.groupby(["season", "pid"])[chk].sum(min_count=1)
-    both = msum.join(ssum, lsuffix="_m", rsuffix="_s", how="inner")
-    for s in sorted(both.index.get_level_values(0).unique()):
-        b = both.loc[s]
-        off = {c: int(((b[c + "_m"].fillna(0) - b[c + "_s"].fillna(0)).abs() > 0).sum()) for c in chk}
-        off = {c: n for c, n in off.items() if n}
-        print(f"Match reports vs season totals {s}: {len(b)} players, "
-              + (f"differ on {off}" if off else "all agree"))
-    pm["big"] = [o in top[s] for s, o in zip(pm.season, pm.opp)]
-    big_rows = pm[pm.big & (pm.minutes > 0)]
-    big_tot = big_rows.groupby("pid").agg({**{k: "sum" for k in counts}, "minutes": "sum", "game_id": "nunique"})
-    big_has = big_rows.groupby("pid")[counts].apply(lambda d: d.notna().any())
-    big_raw = pd.DataFrame(index=big_tot.index)
-    for k in counts:
-        if k in SEASONAL:
-            big_raw[k] = (big_tot[k] / (big_tot[SEASONAL[k]] / 90)).where(big_has[k] & (big_tot[SEASONAL[k]] >= MIN_BIG))
-        elif k in STATS and k not in RATE:
-            big_raw[k] = (big_tot[k] / (big_tot.minutes / 90)).where(big_has[k])
-    for k in RATE:
-        num, den = RATIO[k]
-        big_raw[k] = (100 * big_tot[num] / big_tot[den]).where(big_tot[den] > 0)
-    big_ok = set(big_tot.index[big_tot.minutes >= MIN_BIG])
-else:
-    print(f"No per-match {player_source.LABEL[SRC]} rows: big-game split and ranges left empty")
-
-players = []
-pop = {g: tot.index[tot.main == g] for g in GROUPS}
-def weighted_score(pa, g: str) -> float:
-    """Sum of weight x adjusted percentile / 100 in feature order (NaN if any is missing). One formula for a
-    player and for the population he is ranked in, so float rounding never puts him above or below himself."""
-    return sum(weights[g]["used"][k] * pa[k] / 100 for k in FEATURES[g])
+pm = match_clubs(pm)
+pm["np_goals"] = pm.goals - pm.penalties
+# FBref's clean sheet, as its season totals count it: every keeper who played in a match his club
+# did not concede in, substitutes included (Neuer 57 min + Urbig 33 min v Leverkusen both get one).
+team_ga = pm.groupby(["game_id", "team"]).goals_against.transform(lambda s: s.sum(min_count=1))
+pm["clean_sheets"] = np.where(pm.goals_against.notna(), (team_ga == 0).astype(float), np.nan)
+pm["big"] = [o in top[s] for s, o in zip(pm.season, pm.opp)]
+pm_played = pm[pm.minutes > 0].copy()
+pm_played["factor"] = [math.exp(elo_coef * (club_opp[(s, c)] - mean_opp) / 100) for s, c in zip(pm_played.season, pm_played.team)]
+pm_played["w"] = np.where(pm_played.big, BIG_WEIGHT, 1.0)
+counts = list(dict.fromkeys([k for k in STATS if k not in RATE] + PARTS + [k + "_padj" for k in sorted(POSS)]
+                            + list(SEASONAL.values())))
+CNT = counts
+PER90 = [k for k in STATS if k not in RATE]
 
 
-score_of = job_score if ROLE_BASED else weighted_score
-score_pop = {}
-for g in GROUPS:   # composite scores of each position's own players, for the 0-100 scale
-    P = pd.DataFrame({k: pct_against(rated.loc[pop[g], k], rated.loc[pop[g], k], STATS[k][1]) for k in FEATURES[g]})
-    score_pop[g] = P.apply(lambda r: score_of(r, g), axis=1)
-# Sub-scores (midfielders): the mean of the named stats' percentiles, for the 0-100 scale. One formula, summed in
-# feature order, for a player and his population (and in SQL), so ties never depend on float noise.
+def rated_col(k: str) -> np.ndarray:
+    """A stat's rated count in every match row: possession-adjusted where it is, then opponent-adjusted (scaled up
+    against stronger opponents, a lower-is-better count down), then weighted (top-8 matches 1.5 times)."""
+    _, direction, a = STATS[k]
+    v = pm_played[k + "_padj"] if k in POSS else pm_played[k]
+    if a:
+        v = v * pm_played.factor if direction > 0 else v / pm_played.factor
+    return (v * pm_played.w).to_numpy(float)
+
+
+for k in PER90:
+    pm_played["r_" + k] = rated_col(k)
+for c in ["minutes"] + PARTS + list(SEASONAL.values()):
+    pm_played["w_" + c] = pm_played[c] * pm_played.w
+
+
+def shrink(x, m, mu, k):
+    """Fewer minutes pull a figure towards the role's average: trusted halfway at k (weighted) minutes."""
+    return (m * x + k * mu) / (m + k)
+
+
+def pct_sorted(values: np.ndarray, pop_sorted: np.ndarray, direction: int) -> np.ndarray:
+    """pct_against for an array, against a population already multiplied by direction and sorted."""
+    v = values * direction
+    if not len(pop_sorted):
+        return np.full(len(v), np.nan)
+    out = 100 * (np.searchsorted(pop_sorted, v, "left") + np.searchsorted(pop_sorted, v, "right")) / 2 / len(pop_sorted)
+    return np.where(np.isnan(values), np.nan, out)
+
+
+def sorted_pop(series: pd.Series, direction: int) -> np.ndarray:
+    return np.sort(series.dropna().to_numpy() * direction)
+
+
 def sub_mean(vals: list) -> float:
+    """A job's figure: the mean of its percentiles / 100 over the stats he has (summed in order, the same for a player
+    and his population, so ties never depend on float noise)."""
     vals = [v for v in vals if not math.isnan(v)]
     total = 0.0
     for v in vals:
@@ -555,61 +539,14 @@ def sub_mean(vals: list) -> float:
     return total / len(vals) if vals else float("nan")
 
 
-sub_pop = {}
-for g, subs in SUBSCORES.items():
-    P = pd.DataFrame({k: pct_against(rated.loc[pop[g], k], rated.loc[pop[g], k], STATS[k][1]) for k in FEATURES[g]})
-    for s, (_, ks) in subs.items():
-        sub_pop[(g, s)] = P[ks].apply(lambda r: sub_mean(r.tolist()), axis=1)
+def weighted_score(pa, g: str) -> float:
+    """FBref (legacy): sum of weight x adjusted percentile / 100 in feature order (NaN if any is missing)."""
+    return sum(weights[g]["used"][k] * pa[k] / 100 for k in FEATURES[g])
 
 
-def sub_scores(name: str, g: str) -> dict:
-    pa = {k: pct_against(pd.Series([rated.at[name, k]]), rated.loc[pop[g], k], STATS[k][1])[0] for k in FEATURES[g]}
-    out = {}
-    for s, (_, ks) in SUBSCORES[g].items():
-        vals = [pa[k] for k in ks]
-        # A role's job needs one figure (chances created start in 2025/26); FBref's scores need them all.
-        gap = all(math.isnan(v) for v in vals) if ROLE_BASED else any(math.isnan(v) for v in vals)
-        out[s] = None if gap else round(float(pct_against(pd.Series([sub_mean(vals)]), sub_pop[(g, s)], 1)[0]), 1)
-    return out
-
-
-def big_for(name: str):
-    """Raw per-90 against top-8 opponents, with percentiles among the same position's rated
-    players who have MIN_BIG+ such minutes. None without match reports; zeros if he never faced one."""
-    if big_rows is None:
-        return None
-    if name not in big_tot.index:
-        return {"minutes": 0, "matches": 0, "per90": {k: None for k in STATS}, "pct": {}}
-    r = tot.loc[name]
-    pct = {}
-    if name in big_ok:
-        for g in dict.fromkeys([r.main] + ([r.alt] if r.alt in GROUPS and r.alt != r.main else [])):
-            peers = [p for p in pop[g] if p in big_ok]
-            pct[g] = {k: (None if math.isnan(v := pct_against(pd.Series([big_raw.at[name, k]]), big_raw.loc[peers, k], STATS[k][1])[0])
-                          else round(float(v), 1)) for k in FEATURES[g]}
-    return {"minutes": int(big_tot.at[name, "minutes"]), "matches": int(big_tot.at[name, "game_id"]),
-            "per90": {k: None if pd.isna(big_raw.at[name, k]) else round(float(big_raw.at[name, k]), 3) for k in STATS},
-            "pct": pct}
-
-
-# ---------- 6. confidence: every per-90 bootstrapped by match ----------
-# Resample a player's own matches with replacement (as many as he played), recompute each per-90
-# from the resampled totals, 2,000 times with a fixed seed; the 5th-95th percentiles are the 90%
-# range. Percentile ranges place those per-90 bounds against the same position's point figures;
-# the rating range redoes the whole weighted rating for each resample. Needs the match reports.
+score_of = job_score if ROLE_BASED else weighted_score
 BOOT_N, BOOT_SEED, BOOT_CI = 2000, 20261210, (5, 95)
-CNT = counts
-
-
-def pct_sorted(values: np.ndarray, pop_sorted: np.ndarray, direction: int) -> np.ndarray:
-    """pct_against for an array, against a population already multiplied by direction and sorted."""
-    v = values * direction
-    out = 100 * (np.searchsorted(pop_sorted, v, "left") + np.searchsorted(pop_sorted, v, "right")) / 2 / len(pop_sorted)
-    return np.where(np.isnan(values), np.nan, out)
-
-
-def sorted_pop(series: pd.Series, direction: int) -> np.ndarray:
-    return np.sort(series.dropna().to_numpy() * direction)
+boot_rng = np.random.default_rng(BOOT_SEED)
 
 
 def rng_range(x: np.ndarray):
@@ -620,103 +557,247 @@ def rng_range(x: np.ndarray):
     return [round(float(lo), 3), round(float(hi), 3)]
 
 
-boot_rng = np.random.default_rng(BOOT_SEED)
-pop_raw = {(g, k): sorted_pop(raw.loc[pop[g], k], STATS[k][1]) for g in GROUPS for k in STATS}
-pop_rated = {(g, k): sorted_pop(rated.loc[pop[g], k], STATS[k][1]) for g in GROUPS for k in FEATURES[g]}
-pop_score = {g: np.sort(score_pop[g].dropna().to_numpy()) for g in GROUPS}
-pop_sub = {key: np.sort(v.dropna().to_numpy()) for key, v in sub_pop.items()}
-if big_rows is not None:
-    pm_played = pm[pm.minutes > 0].copy()
-    pm_played["factor"] = [math.exp(elo_coef * (club_opp[(s, c)] - mean_opp) / 100) for s, c in zip(pm_played.season, pm_played.team)]
-    by_player = dict(tuple(pm_played.groupby("pid")))
-    by_player_big = dict(tuple(pm_played[pm_played.big].groupby("pid")))
+def roles_of(rows: pd.DataFrame) -> pd.DataFrame:
+    """Each player's role (where he started most minutes; level: the first in ROLES order) and a second role if it has
+    a quarter of his minutes started."""
+    started = rows[rows.role.notna()].groupby(["pid", "role"]).minutes.sum().unstack(fill_value=0)
+    out = {}
+    for pid_, r in started.iterrows():
+        top_ = sorted((-r.get(g, 0), i, g) for i, g in enumerate(GROUPS) if r.get(g, 0) > 0)
+        if not top_:
+            continue
+        alt = top_[1][2] if len(top_) > 1 and -top_[1][0] >= 0.25 * r.sum() else ""
+        out[pid_] = (top_[0][2], alt)
+    return pd.DataFrame.from_dict(out, orient="index", columns=["main", "alt"])
 
 
-def boot(rows: pd.DataFrame, groups_of: list[str], present: pd.Series, peers=None, rating=True):
-    """90% ranges for one player's per-90s (and percentiles, rating) from his match rows."""
-    M = len(rows)
-    W = boot_rng.multinomial(M, np.full(M, 1 / M), size=BOOT_N).astype(float)   # B x M match weights
-    mins = W @ rows.minutes.to_numpy(float)
-    C = rows[CNT].to_numpy(float)
-    C = np.nan_to_num(C)
-    tot_b = W @ C
-    with np.errstate(divide="ignore", invalid="ignore"):
-        p90 = tot_b / mins[:, None] * 90
-        ratio = {k: np.where(tot_b[:, CNT.index(RATIO[k][1])] > 0,
-                             100 * tot_b[:, CNT.index(RATIO[k][0])] / tot_b[:, CNT.index(RATIO[k][1])], np.nan) for k in RATE}
-        seas_min = {k: tot_b[:, CNT.index(m_)] for k, m_ in SEASONAL.items()}
-        for k, sm_ in seas_min.items():   # per 90 of the minutes in matches that record it
-            ratio[k] = np.where(sm_ > 0, tot_b[:, CNT.index(k)] / sm_ * 90, np.nan)
-    sample = {k: (ratio[k] if k in RATE or k in SEASONAL else p90[:, CNT.index(k)]) for k in STATS}
-    sample = {k: (v if present.get(k, False) else np.full(BOOT_N, np.nan)) for k, v in sample.items()}
-    out = {"matches": int(M), "per90": {k: rng_range(v) for k, v in sample.items()}, "pct": {}, "rating": {}}
-    for g in groups_of:
-        out["pct"][g] = {}
-        for k in FEATURES[g]:
-            r = out["per90"][k]
-            ref = peers[(g, k)] if peers is not None else pop_raw[(g, k)]
-            if r is None or not len(ref):
-                out["pct"][g][k] = None
-                continue
-            a, b = pct_sorted(np.array(r), ref, STATS[k][1])
-            out["pct"][g][k] = [round(float(min(a, b)), 1), round(float(max(a, b)), 1)]
+class Scope:
+    """One set of ratings: the match rows it uses, who is rated (min_minutes+), how strongly small samples are pulled
+    to the average (k), and everyone else measured against those players without joining them (provisional)."""
+
+    def __init__(self, rows: pd.DataFrame, min_minutes: int, k: float, min_measured: int | None = None):
+        self.rows, self.k = rows, k
+        g = rows.groupby("pid")
+        self.minutes = g.minutes.sum()
+        self.matches = g.game_id.nunique()
+        roles = roles_of(rows)
+        self.main = roles.main.reindex(self.minutes.index).fillna("")
+        self.alt = roles.alt.reindex(self.minutes.index).fillna("")
+        sums = g[counts + ["w_minutes"] + ["r_" + k_ for k_ in PER90] + ["w_" + c for c in PARTS + list(SEASONAL.values())]].sum(min_count=1)
+        present = g[counts].apply(lambda d: d.notna().any())
+        self.raw, self.rated, self.wmin = pd.DataFrame(index=sums.index), pd.DataFrame(index=sums.index), pd.DataFrame(index=sums.index)
+        for k_ in PER90:
+            has = present[k_]
+            mins, wmins = (sums[SEASONAL[k_]], sums["w_" + SEASONAL[k_]]) if k_ in SEASONAL else (self.minutes, sums.w_minutes)
+            if k_ in SEASONAL:
+                has = has & (mins >= SEASONAL_MIN)
+            self.raw[k_] = (sums[k_] / (mins / 90)).where(has)
+            self.rated[k_] = (sums["r_" + k_] / (wmins / 90)).where(has)
+            self.wmin[k_] = wmins
+        for k_ in RATE:
+            num, den = RATIO[k_]
+            self.raw[k_] = (100 * sums[num] / sums[den]).where(sums[den] > 0)
+            self.rated[k_] = (100 * sums["w_" + num] / sums["w_" + den]).where(sums["w_" + den] > 0)
+            self.wmin[k_] = sums.w_minutes
+        # Rounded to 9 places so that equal figures (teammates' team defence) stay equal whatever the summing order.
+        self.raw, self.rated = self.raw.round(9), self.rated.round(9)
+        self.present = present
+        ok = self.minutes >= min_minutes
+        self.ids = self.minutes.index[ok & self.main.isin(GROUPS)]
+        self.measured = self.minutes.index[(self.minutes >= (min_measured or min_minutes)) & ~ok & self.main.isin(GROUPS)]
+        self.pop = {g_: self.ids[self.main[self.ids] == g_] for g_ in GROUPS}
+        # Each role's figures pulled towards that role's average (of its rated players), for everyone in the scope.
+        self.mu = {g_: {k_: float(self.rated.loc[self.pop[g_], k_].mean()) for k_ in FEATURES[g_]} for g_ in GROUPS}
+        self.adj = {g_: pd.DataFrame({k_: shrink(self.rated[k_], self.wmin[k_], self.mu[g_][k_], k) for k_ in FEATURES[g_]}).round(9)
+                    for g_ in GROUPS}
+        self.pop_raw = {(g_, k_): sorted_pop(self.raw.loc[self.pop[g_], k_], STATS[k_][1]) for g_ in GROUPS for k_ in STATS}
+        self.pop_adj = {(g_, k_): sorted_pop(self.adj[g_].loc[self.pop[g_], k_], STATS[k_][1]) for g_ in GROUPS for k_ in FEATURES[g_]}
+        self.score_pop, self.sub_pop = {}, {}
+        for g_ in GROUPS:
+            P = pd.DataFrame({k_: pct_against(self.adj[g_].loc[self.pop[g_], k_], self.adj[g_].loc[self.pop[g_], k_], STATS[k_][1])
+                              for k_ in FEATURES[g_]})
+            self.score_pop[g_] = P.apply(lambda r: score_of(r, g_), axis=1)
+            for s_, (_, ks) in SUBSCORES.get(g_, {}).items():
+                self.sub_pop[(g_, s_)] = P[ks].apply(lambda r: sub_mean(r.tolist()), axis=1)
+        self.pop_score = {g_: np.sort(self.score_pop[g_].dropna().to_numpy()) for g_ in GROUPS}
+        self.pop_sub = {key: np.sort(v.dropna().to_numpy()) for key, v in self.sub_pop.items()}
+        self.by_player = dict(tuple(rows.groupby("pid")))
+
+    def groups_of(self, p: str) -> list[str]:
+        return list(dict.fromkeys([self.main[p]] + ([self.alt[p]] if self.alt[p] in GROUPS and self.alt[p] != self.main[p] else [])))
+
+    def group(self, p: str, g: str) -> dict:
+        """His figures in role g: every stat's percentile and place among the role's rated players (raw per 90s),
+        the rating, and the job scores."""
+        pr, rank = {}, {}
+        for k_ in FEATURES[g] + [x for x in STATS if x not in FEATURES[g]]:
+            v = self.raw.at[p, k_]
+            pr[k_] = pct_against(pd.Series([v]), self.raw.loc[self.pop[g], k_], STATS[k_][1])[0]
+            pop_ = self.raw.loc[self.pop[g], k_].dropna() * STATS[k_][1]
+            rank[k_] = None if pd.isna(v) else int((pop_ > v * STATS[k_][1]).sum() + 1)
+        pa = {k_: pct_against(pd.Series([self.adj[g].at[p, k_]]), self.adj[g].loc[self.pop[g], k_], STATS[k_][1])[0]
+              for k_ in FEATURES[g]}
+        rating = None
+        if g not in NO_OVERALL and (ROLE_BASED or all(not math.isnan(v) for v in pa.values())):
+            sc = score_of(pa, g)
+            if not math.isnan(sc):
+                rating = round(float(pct_against(pd.Series([sc]), self.score_pop[g], 1)[0]), 1)
+        out = {"pct": {k_: None if math.isnan(v) else round(float(v), 1) for k_, v in pr.items()},
+               "rank": rank, "rating": rating}
+        if g in SUBSCORES:
+            out["scores"] = {}
+            for s_, (_, ks) in SUBSCORES[g].items():
+                vals = [pa[k_] for k_ in ks]
+                gap = all(math.isnan(v) for v in vals) if ROLE_BASED else any(math.isnan(v) for v in vals)
+                out["scores"][s_] = None if gap else round(float(pct_against(pd.Series([sub_mean(vals)]), self.sub_pop[(g, s_)], 1)[0]), 1)
+        return out
+
+    def boot(self, p: str, groups_of: list[str], rows: pd.DataFrame | None = None, present=None, peers=None, rating=True):
+        """90% ranges from resampling his matches with replacement (as many as he played), 2,000 times: every per 90
+        (unweighted, as shown), its percentile, and the rating and job scores recomputed in full for each resample
+        (weighted, adjusted and pulled to the average as the rating is)."""
+        rows = self.by_player[p] if rows is None else rows
+        present = self.raw.loc[p].notna() if present is None else present
+        M = len(rows)
+        W = boot_rng.multinomial(M, np.full(M, 1 / M), size=BOOT_N).astype(float)   # B x M match weights
+        mins = W @ rows.minutes.to_numpy(float)
+        C = np.nan_to_num(rows[CNT].to_numpy(float))
+        tot_b = W @ C
+        with np.errstate(divide="ignore", invalid="ignore"):
+            p90 = tot_b / mins[:, None] * 90
+            sample = {k_: p90[:, CNT.index(k_)] for k_ in PER90}
+            for k_ in RATE:
+                sample[k_] = np.where(tot_b[:, CNT.index(RATIO[k_][1])] > 0,
+                                      100 * tot_b[:, CNT.index(RATIO[k_][0])] / tot_b[:, CNT.index(RATIO[k_][1])], np.nan)
+            for k_, m_ in SEASONAL.items():   # per 90 of the minutes in matches that record it
+                sm_ = tot_b[:, CNT.index(m_)]
+                sample[k_] = np.where(sm_ > 0, tot_b[:, CNT.index(k_)] / sm_ * 90, np.nan)
+        sample = {k_: (v if present.get(k_, False) else np.full(BOOT_N, np.nan)) for k_, v in sample.items()}
+        out = {"matches": int(M), "per90": {k_: rng_range(v) for k_, v in sample.items()}, "pct": {}, "rating": {}}
         if rating:
-            f = rows.factor.to_numpy(float)
+            wm = W @ rows.w_minutes.to_numpy(float)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                adj_b = {}
+                for k_ in PER90:
+                    den = (W @ rows["w_" + SEASONAL[k_]].to_numpy(float)) if k_ in SEASONAL else wm
+                    adj_b[k_] = ((W @ np.nan_to_num(rows["r_" + k_].to_numpy(float))) / den * 90, den)
+                for k_ in RATE:
+                    num, den = RATIO[k_]
+                    d = W @ np.nan_to_num(rows["w_" + den].to_numpy(float))
+                    adj_b[k_] = (np.where(d > 0, 100 * (W @ np.nan_to_num(rows["w_" + num].to_numpy(float))) / d, np.nan), wm)
+        for g in groups_of:
+            out["pct"][g] = {}
+            for k_ in FEATURES[g]:
+                r = out["per90"][k_]
+                ref = peers[(g, k_)] if peers is not None else self.pop_raw[(g, k_)]
+                if r is None or not len(ref):
+                    out["pct"][g][k_] = None
+                    continue
+                a, b = pct_sorted(np.array(r), ref, STATS[k_][1])
+                out["pct"][g][k_] = [round(float(min(a, b)), 1), round(float(max(a, b)), 1)]
+            if not rating:
+                continue
             P = []
-            for k in FEATURES[g]:
-                _, direction, adj = STATS[k]
-                if k in RATE:
-                    v = sample[k]
-                elif k in POSS:
-                    with np.errstate(divide="ignore", invalid="ignore"):
-                        v = (W @ C[:, CNT.index(k + "_padj")]) / mins * 90
-                    v = v if present.get(k, False) else np.full(BOOT_N, np.nan)
-                elif adj:
-                    col = C[:, CNT.index(k)] * (f if direction > 0 else 1 / f)
-                    with np.errstate(divide="ignore", invalid="ignore"):
-                        v = (W @ col) / (seas_min[k] if k in SEASONAL else mins) * 90
-                    v = v if present.get(k, False) else np.full(BOOT_N, np.nan)
-                else:
-                    v = sample[k]
-                P.append(pct_sorted(v, pop_rated[(g, k)], direction))
+            for k_ in FEATURES[g]:
+                v, den = adj_b[k_]
+                v = shrink(v, den, self.mu[g][k_], self.k) if present.get(k_, False) else np.full(BOOT_N, np.nan)
+                if k_ in SEASONAL:
+                    v = np.where(W @ rows[SEASONAL[k_]].to_numpy(float) >= SEASONAL_MIN, v, np.nan) if present.get(k_, False) else v
+                P.append(pct_sorted(v, self.pop_adj[(g, k_)], STATS[k_][1]))
             P = np.vstack(P).T
             if ROLE_BASED:   # job_score for every resample: a job's mean over the figures it has
                 score = np.zeros(BOOT_N)
                 with np.errstate(invalid="ignore"), warnings.catch_warnings():
                     warnings.simplefilter("ignore", RuntimeWarning)
                     for c, (_, ks) in COMPONENTS[g].items():
-                        score += weights[g]["components"][c] * np.nanmean(P[:, [FEATURES[g].index(k) for k in ks]] / 100, axis=1)
+                        score += weights[g]["components"][c] * np.nanmean(P[:, [FEATURES[g].index(k_) for k_ in ks]] / 100, axis=1)
             else:
-                w = np.array([weights[g]["used"][k] for k in FEATURES[g]])
+                w = np.array([weights[g]["used"][k_] for k_ in FEATURES[g]])
                 score = (P / 100) @ w
-            out["rating"][g] = None if g in NO_OVERALL else rng_range(pct_sorted(score, pop_score[g], 1))
+            out["rating"][g] = None if g in NO_OVERALL else rng_range(pct_sorted(score, self.pop_score[g], 1))
             if g in SUBSCORES:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore", RuntimeWarning)
                     out.setdefault("scores", {})[g] = {
-                        s: rng_range(pct_sorted(np.nanmean(P[:, [FEATURES[g].index(k) for k in ks]] / 100, axis=1)
-                                                if ROLE_BASED else (P[:, [FEATURES[g].index(k) for k in ks]] / 100).mean(axis=1),
-                                                pop_sub[(g, s)], 1))
-                        for s, (_, ks) in SUBSCORES[g].items()}
-    return out
+                        s_: rng_range(pct_sorted(np.nanmean(P[:, [FEATURES[g].index(k_) for k_ in ks]] / 100, axis=1)
+                                                 if ROLE_BASED else (P[:, [FEATURES[g].index(k_) for k_ in ks]] / 100).mean(axis=1),
+                                                 self.pop_sub[(g, s_)], 1))
+                        for s_, (_, ks) in SUBSCORES[g].items()}
+        return out
+
+    def headline(self, groups: dict) -> str:
+        """The role he rates best in (each role he has a quarter of his minutes started in); level: his main role."""
+        best = max(groups, key=lambda g: (groups[g]["rating"] if groups[g]["rating"] is not None else -1, g == list(groups)[0]))
+        return best
 
 
-def ci_for(name: str, r) -> tuple:
-    if big_rows is None:
-        return None, None
-    gs = list(dict.fromkeys([r.main] + ([r.alt] if r.alt in GROUPS and r.alt != r.main else [])))
-    rows = by_player[name]
-    assert abs(rows.minutes.sum() - r.minutes) < 1, f"{name}: match reports and season totals disagree on minutes"
-    present = raw.loc[name].notna()
-    ci = boot(rows, gs, present)
+full = Scope(pm_played, MIN_RATED, K_FULL, MIN_PROVISIONAL)
+season_scope = Scope(pm_played[pm_played.season == CURRENT], SEASON_MIN, SEASON_MIN)
+pop = full.pop
+tot = pd.DataFrame({"minutes": full.minutes, "main": full.main, "alt": full.alt}).loc[full.ids]
+raw = full.raw.loc[full.ids]
+label = adv.groupby("pid").player.first()
+clubs_of = adv.sort_values("season", kind="stable").groupby("pid").club.agg(lambda s: list(dict.fromkeys(s)))
+seasons_of = adv.groupby("pid").season.agg(lambda s: sorted(set(s)))
+opp_of = (adv.opp_elo * adv.minutes).groupby(adv.pid).sum() / adv.groupby("pid").minutes.sum()
+mins_adv = adv.groupby("pid").minutes.sum()
+off = [p_ for p_ in full.minutes.index if abs(full.minutes[p_] - mins_adv.get(p_, 0)) >= 1]
+assert not off, f"match rows and season totals disagree on minutes for {len(off)} players, e.g. {off[:3]}"
+
+# Check the match reports add up to the season totals (complete seasons must match exactly).
+chk = [c for c in ["minutes", "goals", "assists", "shots", "tackles_won", "interceptions", "fouls", "fouled", "crosses", "saves", "clean_sheets"] if c in pm and c in adv]
+msum = pm.groupby(["season", "pid"])[chk].sum(min_count=1)
+ssum = adv.groupby(["season", "pid"])[chk].sum(min_count=1)
+both = msum.join(ssum, lsuffix="_m", rsuffix="_s", how="inner")
+for s in sorted(both.index.get_level_values(0).unique()):
+    b = both.loc[s]
+    diff = {c: int(((b[c + "_m"].fillna(0) - b[c + "_s"].fillna(0)).abs() > 0).sum()) for c in chk}
+    diff = {c: n for c, n in diff.items() if n}
+    print(f"Match reports vs season totals {s}: {len(b)} players, " + (f"differ on {diff}" if diff else "all agree"))
+
+# ---------- 5. big games: raw per 90 against top-8 opponents (Compare's top-8 column) ----------
+big_rows = pm_played[pm_played.big]
+big_tot = big_rows.groupby("pid").agg({**{k: "sum" for k in counts}, "minutes": "sum", "game_id": "nunique"})
+big_has = big_rows.groupby("pid")[counts].apply(lambda d: d.notna().any())
+big_raw = pd.DataFrame(index=big_tot.index)
+for k in counts:
+    if k in SEASONAL:
+        big_raw[k] = (big_tot[k] / (big_tot[SEASONAL[k]] / 90)).where(big_has[k] & (big_tot[SEASONAL[k]] >= MIN_BIG))
+    elif k in STATS and k not in RATE:
+        big_raw[k] = (big_tot[k] / (big_tot.minutes / 90)).where(big_has[k])
+for k in RATE:
+    num, den = RATIO[k]
+    big_raw[k] = (100 * big_tot[num] / big_tot[den]).where(big_tot[den] > 0)
+big_ok = set(big_tot.index[big_tot.minutes >= MIN_BIG])
+by_player_big = dict(tuple(big_rows.groupby("pid")))
+
+
+def big_for(name: str):
+    """Raw per-90 against top-8 opponents, with percentiles among the same role's rated players who have MIN_BIG+
+    such minutes. Zeros if he never faced one."""
+    if name not in big_tot.index:
+        return {"minutes": 0, "matches": 0, "per90": {k: None for k in STATS}, "pct": {}}
+    pct = {}
+    if name in big_ok:
+        for g in full.groups_of(name):
+            peers = [p for p in pop[g] if p in big_ok]
+            pct[g] = {k: (None if math.isnan(v := pct_against(pd.Series([big_raw.at[name, k]]), big_raw.loc[peers, k], STATS[k][1])[0])
+                          else round(float(v), 1)) for k in FEATURES[g]}
+    return {"minutes": int(big_tot.at[name, "minutes"]), "matches": int(big_tot.at[name, "game_id"]),
+            "per90": {k: None if pd.isna(big_raw.at[name, k]) else round(float(big_raw.at[name, k]), 3) for k in STATS},
+            "pct": pct}
+
+
+def ci_for(name: str) -> tuple:
+    gs = full.groups_of(name)
+    ci = full.boot(name, gs)
     big_ci = None
     if name in by_player_big:
         peers = {(g, k): sorted_pop(big_raw.loc[[p for p in pop[g] if p in big_ok], k], STATS[k][1])
                  for g in gs for k in FEATURES[g]} if name in big_ok else None
-        b = boot(by_player_big[name], gs if peers else [], big_raw.loc[name].notna(), peers, rating=False)
+        b = full.boot(name, gs if peers else [], by_player_big[name], big_raw.loc[name].notna(), peers, rating=False)
         big_ci = {"matches": b["matches"], "per90": b["per90"], "pct": b["pct"]}
     return ci, big_ci
-
 
 # ---------- 7. shown on Compare, not rated: stats Sportmonks does not record in every match of all three seasons ----------
 # "recorded": only seasons where at least 85% of matches have the stat (big chances: 2025/26 on; 2024/25 has them in
@@ -764,29 +845,18 @@ if EXTRA and big_rows is not None:
                 ok = e["minutes"] >= EXTRA_MIN and len(ref)
                 e["pct"][g] = round(float(pct_sorted(np.array([p90[p]]), ref, 1)[0]), 1) if ok else None
 
-for name, r in tot.loc[sorted(tot.index, key=lambda i: (label[i], i))].iterrows():   # name: the pid
-    groups = {}
-    for g in dict.fromkeys([r.main] + ([r.alt] if r.alt in GROUPS and r.alt != r.main else [])):
-        # Percentiles for every stat (Compare shows the ones outside the rating too); the rating uses FEATURES[g].
-        pr = {k: pct_against(pd.Series([raw.at[name, k]]), raw.loc[pop[g], k], STATS[k][1])[0]
-              for k in FEATURES[g] + [x for x in STATS if x not in FEATURES[g]]}
-        pa = {k: pct_against(pd.Series([rated.at[name, k]]), rated.loc[pop[g], k], STATS[k][1])[0] for k in FEATURES[g]}
-        rating = None
-        if g not in NO_OVERALL and (ROLE_BASED or all(not math.isnan(v) for v in pa.values())):
-            s = score_of(pa, g)
-            if not math.isnan(s):
-                rating = round(float(pct_against(pd.Series([s]), score_pop[g], 1)[0]), 1)
-        groups[g] = {"pct": {k: None if math.isnan(v) else round(float(v), 1) for k, v in pr.items()}, "rating": rating}
-        if g in SUBSCORES:
-            groups[g]["scores"] = sub_scores(name, g)
-    ci, big_ci = ci_for(name, r)
+players = []
+for name in sorted(full.ids, key=lambda i: (label[i], i)):   # name: the pid
+    groups = {g: full.group(name, g) for g in full.groups_of(name)}
+    ci, big_ci = ci_for(name)
     big = big_for(name)
-    if big is not None:
-        big["ci"] = big_ci
+    big["ci"] = big_ci
     players.append({
-        "id": name, "player": label[name], "clubs": r.clubs, "seasons": r.seasons, "minutes": int(r.minutes),
-        "main": r.main, "alt": r.alt if r.alt in GROUPS and r.alt != r.main else None,
-        "opp_elo": round(float(r.opp_elo)),
+        "id": name, "player": label[name], "clubs": clubs_of[name], "seasons": seasons_of[name],
+        "minutes": int(full.minutes[name]),
+        "main": full.main[name], "alt": full.alt[name] if full.alt[name] in GROUPS and full.alt[name] != full.main[name] else None,
+        "headline": full.headline(groups),
+        "opp_elo": round(float(opp_of[name])),
         "per90": {k: None if pd.isna(raw.at[name, k]) else round(float(raw.at[name, k]), 3) for k in STATS},
         "groups": groups,
         "ci": ci,
@@ -794,9 +864,37 @@ for name, r in tot.loc[sorted(tot.index, key=lambda i: (label[i], i))].iterrows(
         "extra": extra_of.get(name) if EXTRA else None,
     })
 
+# Provisional ratings (player pages only): MIN_PROVISIONAL to MIN_RATED minutes, measured in his main role against the
+# rated players, who do not move.
+provisional = []
+for name in sorted(full.measured, key=lambda i: (label[i], i)):
+    g = full.main[name]
+    grp = full.group(name, g)
+    ci = full.boot(name, [g])
+    provisional.append({"id": name, "player": label[name], "clubs": clubs_of[name], "minutes": int(full.minutes[name]),
+                        "main": g, "rating": grp["rating"], "range": ci["rating"].get(g),
+                        "per90": {k: None if pd.isna(full.raw.at[name, k]) else round(float(full.raw.at[name, k]), 3) for k in STATS},
+                        "groups": {g: grp}, "ci": ci})
 
+# This season: the season in progress on its own, SEASON_MIN+ minutes, pulled halfway at SEASON_MIN.
+season_players = []
+# His clubs this season (FBref's, in order), for the This season list.
+clubs_now = (adv[adv.season == CURRENT].sort_values("season", kind="stable").groupby("pid").club
+             .agg(lambda s: list(dict.fromkeys(s))))
+for name in sorted(season_scope.ids, key=lambda i: (label[i], i)):
+    groups = {g: season_scope.group(name, g) for g in season_scope.groups_of(name)}
+    season_players.append({
+        "id": name, "player": label[name], "clubs": clubs_now.get(name, clubs_of.get(name, [])),
+        "minutes": int(season_scope.minutes[name]),
+        "main": season_scope.main[name],
+        "alt": season_scope.alt[name] if season_scope.alt[name] in GROUPS and season_scope.alt[name] != season_scope.main[name] else None,
+        "headline": season_scope.headline(groups),
+        "per90": {k: None if pd.isna(season_scope.raw.at[name, k]) else round(float(season_scope.raw.at[name, k]), 3) for k in STATS},
+        "groups": groups,
+        "ci": season_scope.boot(name, season_scope.groups_of(name)),
+    })
 
-def published_view(players: list[dict]) -> dict:
+def published_view(players: list[dict], provisional: list[dict], season_players: list[dict]) -> dict:
     """Sportmonks' terms: derived numbers only. Each player's id becomes the site's (FBref) id, and his minutes and
     match counts (all matches, top-8 matches, the seasons of each extra stat) are FBref's, from its match reports;
     null where FBref has no row for him. The per-90s, percentiles, ratings and ranges stay Sportmonks-derived."""
@@ -826,6 +924,17 @@ def published_view(players: list[dict]) -> dict:
             if seasons not in by_seasons:
                 by_seasons[seasons] = sample(fbm[fbm.season.isin(seasons)])
             e["minutes"], e["matches"] = by_seasons[seasons].get(fid, (0, 0) if known else (None, None))
+    for p_ in provisional:
+        fid = ids[p_["id"]]
+        mn, n = every.get(fid, (None, None))
+        p_["id"], p_["minutes"] = fid, mn
+        p_["ci"]["matches"] = n
+    now = sample(fbm[fbm.season == CURRENT])
+    for p_ in season_players:
+        fid = ids[p_["id"]]
+        mn, n = now.get(fid, (None, None))
+        p_["id"], p_["minutes"] = fid, mn
+        p_["ci"]["matches"] = n
     missing = sorted(p_["player"] for p_ in players if p_["minutes"] is None)
     print(f"published view: {len(players)} players with FBref ids, minutes and match counts"
           + (f"; no FBref row (shown without minutes): {missing}" if missing else ""))
@@ -833,12 +942,16 @@ def published_view(players: list[dict]) -> dict:
             "no_fbref": missing}
 
 
-samples = published_view(players) if SRC == "sportmonks" and not PREVIEW else None
+samples = published_view(players, provisional, season_players) if SRC == "sportmonks" and not PREVIEW else None
 result = {
     "source": player_source.LABEL[SRC],
     # Where each player's minutes and match counts come from (FBref, under Sportmonks' terms), and how far they run.
     "samples": samples,
     "min_minutes": MIN_RATED, "min_train_minutes": MIN_TRAIN, "train_seasons": TRAIN_SEASONS,
+    # Weighting (docs/PRESENTATION_SPEC.md): top-8 matches count big_weight times; rated figures pulled towards the
+    # role's average, trusted halfway at halfway_minutes (weighted minutes).
+    "big_weight": BIG_WEIGHT, "halfway_minutes": K_FULL,
+    "pop_size": {g: int(len(pop[g])) for g in GROUPS},
     "stats": {k: {"label": v[0], "lower_is_better": v[1] < 0, "opponent_adjusted": v[2], "possession_adjusted": k in POSS,
                   # per 90 of the minutes in matches that record it, from the first season that does (2025/26)
                   "recorded_from": (sorted(adv.season[adv[k].notna()].unique())[0] if k in SEASONAL else None),
@@ -848,9 +961,9 @@ result = {
     "scores": {g: {s: {"label": lab, "stats": ks} for s, (lab, ks) in subs.items()} for g, subs in SUBSCORES.items()},
     "opponent": {"elo_coef": round(elo_coef, 4), "mean_opp_elo": round(mean_opp)},
     "team_of_season": tots.to_dict(orient="records"),
-    "bootstrap": None if big_rows is None else {"resamples": BOOT_N, "seed": BOOT_SEED, "interval": 90,
+    "bootstrap": {"resamples": BOOT_N, "seed": BOOT_SEED, "interval": 90,
                                                  "unit": "match", "percentiles": list(BOOT_CI)},
-    "big_games": None if big_rows is None else {
+    "big_games": {
         "top_n": TOP_N, "min_minutes": MIN_BIG, "clubs": top,
         "peers": {g: sum(p in big_ok for p in pop[g]) for g in GROUPS},
         "matches": int(pm.game_id.nunique()),
@@ -867,6 +980,9 @@ result = {
     "possession_adjusted": sorted(POSS),
     "validation": validation,
     "players": players,
+    "provisional": {"min_minutes": MIN_PROVISIONAL, "players": provisional},
+    "season": {"season": CURRENT, "min_minutes": SEASON_MIN, "halfway_minutes": SEASON_MIN,
+               "pop_size": {g: int(len(season_scope.pop[g])) for g in GROUPS}, "players": season_players},
 }
 # Stats the source has but the rating leaves out because they are not recorded in every season: in how many
 # played matches each season has them (a match counts if any player has a figure).
@@ -893,5 +1009,5 @@ else:
     (DATA / "app_data.json").write_text(json.dumps(app, ensure_ascii=False), encoding="utf-8")
     if SRC == "sportmonks":   # the copy CI keeps (see SNAPSHOT)
         SNAPSHOT.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
-print(f"{player_source.LABEL[SRC]}: rated {len(players)} players with {MIN_RATED}+ minutes: "
+print(f"{player_source.LABEL[SRC]}: rated {len(players)} players with {MIN_RATED}+ minutes ({len(provisional)} provisional, {len(season_players)} this season): "
       + ", ".join(f"{g} {len(pop[g])}" for g in GROUPS))

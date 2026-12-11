@@ -1,5 +1,4 @@
-import type { PlayerRatings, PosGroup, Range, RatedPlayer } from "../types";
-import { ordinal } from "../data";
+import type { PlayerCI, PlayerRatings, PosGroup, Range, RatedPlayer } from "../types";
 
 /** The groups players are rated in: line-up roles on Sportmonks, the four positions on FBref. */
 export const groupList = (data: PlayerRatings): PosGroup[] =>
@@ -7,18 +6,36 @@ export const groupList = (data: PlayerRatings): PosGroup[] =>
 export const GROUP_PLURAL: Record<PosGroup, string> = {
   GK: "goalkeepers", DF: "defenders", MF: "midfielders", FW: "forwards",
   CB: "centre-backs", FB: "full-backs and wing-backs", CM: "central midfielders", AM: "attacking midfielders",
+  ST: "strikers", W: "wingers",
 };
 export const GROUP_ONE: Record<PosGroup, string> = {
   GK: "goalkeeper", DF: "defender", MF: "midfielder", FW: "forward",
   CB: "centre-back", FB: "full-back or wing-back", CM: "central midfielder", AM: "attacking midfielder",
+  ST: "striker", W: "winger",
 };
+/** Short role names for tight spots (table headers, phones), with the full name on hover (spec F1, round 2). */
+export const GROUP_CODE: Record<PosGroup, string> = {
+  GK: "GK", CB: "CB", FB: "FB", CM: "CM", AM: "AM", ST: "ST", W: "W", DF: "DF", MF: "MF", FW: "FW",
+};
+/** A stat's place among the role's rated players: "4 of 77" (spec B4, round 3). */
+export const place = (rank: number | null | undefined, n: number | null | undefined) =>
+  rank == null || !n ? "–" : `${rank} of ${n}`;
+/** The role shown first: the one he rates best in (spec A8, round 1), else his main role. */
+export const headlineOf = (p: RatedPlayer): PosGroup => p.headline ?? p.main;
 /** Old links name FBref positions ("#ratings/MF") or the earlier roles (AW, ST): the role they mostly became. */
 export const toGroup = (data: PlayerRatings, g: string | undefined): PosGroup | undefined => {
   const list = groupList(data);
   if (list.includes(g as PosGroup)) return g as PosGroup;
-  const old: Record<string, PosGroup> = { DF: "CB", MF: "CM", AW: "FW", ST: "FW" };
+  const old: Record<string, PosGroup> = { DF: "CB", MF: "CM", AW: "W", FW: "W" };
   return g && data.roles && old[g] ? old[g] : undefined;
 };
+/** A provisional or this-season entry, read as a rated player so the role list, jobs and stats work the same way. */
+export function asRated(x: { id: string; player: string; minutes: number | null; main: PosGroup; alt?: PosGroup | null; headline?: PosGroup;
+  clubs?: string[]; seasons?: RatedPlayer["seasons"]; per90: RatedPlayer["per90"]; groups: RatedPlayer["groups"]; ci: PlayerCI }): RatedPlayer {
+  return { id: x.id, player: x.player, clubs: x.clubs ?? [], seasons: x.seasons ?? [], minutes: x.minutes, main: x.main, alt: x.alt ?? null,
+    headline: x.headline ?? x.main, opp_elo: 0, per90: x.per90, groups: x.groups, big: null, ci: x.ci, extra: null };
+}
+
 /** Role ratings (Sportmonks): the rating is the weighted mean of the role's jobs, shown beside it. */
 export const byJobs = (data: PlayerRatings, g: PosGroup) => data.weights[g]?.method === "components";
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -39,6 +56,10 @@ export const fmtPct = (v: number | null | undefined) => (v == null ? "–" : Mat
 
 /** Players whose main FBref position is the group: the population percentiles are measured against. */
 export const population = (data: PlayerRatings, g: PosGroup) => data.players.filter((p) => p.main === g);
+/** Below this many players a group's ratings move a lot with one player's figures: say so. */
+export const SMALL_GROUP = 25;
+/** Said wherever ratings in different roles appear together (the user's wording, 11 Dec 2026). */
+export const SEPARATE_ROLES = "Each role's rating is worked out separately, against that role's own players: a rating in one role never affects his rating in another, and players listed in a second role are not part of the group the others are rated against.";
 
 /** The groups a player can be viewed in: his main position, then his second role if FBref lists one. */
 export const groupsOf = (p: RatedPlayer): PosGroup[] => [p.main, ...(p.alt ? [p.alt] : [])];
@@ -161,11 +182,11 @@ export function clearestHeadline(a: string, b: string, items: HeadlineItem[], wh
   return s1.startsWith("edges ") && s2.startsWith("edges ") ? `${name(first)} ${s1} and ${s2.slice(6)}` : `${name(first)} ${s1} and ${s2}`;
 }
 
-/** A percentile as an ordinal: "6th", "<1st" below one. */
-export const pctOrd = (v: number) => (v < 1 ? "<1st" : ordinal(Math.round(v)));
-/** One end of a 90% range in words: "the bottom" and "the top" at the ends, else the ordinal. */
-export const rangeEnd = (v: number) => (v < 1 ? "the bottom" : v >= 99.5 ? "the top" : ordinal(Math.round(v)));
-/** "likely between 1st and 12th": a percentile's 90% range in words. */
+/** A rating or score as a plain number out of 100: "93" (the user's call, 11 Dec 2026: a rating, not "93rd"). */
+export const pctOrd = (v: number) => String(Math.round(v));
+/** One end of a 90% range, as a number out of 100. */
+export const rangeEnd = (v: number) => String(Math.round(v));
+/** "likely between 81 and 96": a rating's 90% range. */
 export const likely = (r: NonNullable<Range>) => `likely between ${rangeEnd(r[0])} and ${rangeEnd(r[1])}`;
 /** What "likely" means, for the tooltip beside it. */
 export const likelyTip = (_matches: number | null | undefined, source: string) =>

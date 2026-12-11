@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Simulation, WithAbsences } from "../types";
 import { fmtDate, ordinal, pct } from "../data";
-import { Absences, absenceClubs, type AbsenceRow } from "./Absences";
+import { Absences } from "./Absences";
 import { Club, HeroNum, Info, PageHead, heat } from "./ui";
 
 const VIEWS = [
@@ -45,46 +45,33 @@ function words(sim: Simulation) {
   };
 }
 
-/** Top-eight chance (and, for the clubs with an absence, projected points) in the tested model and with known absences. */
-function absenceRows(sim: Simulation, wa: WithAbsences): AbsenceRow[] {
-  const by = Object.fromEntries(sim.teams.map((t) => [t.team, t]));
-  const own = new Set(wa.players.filter((p) => p.counted).map((p) => p.team));
-  const clubs = absenceClubs(wa, (c) => wa.live[c].p_top8 - by[c].p_top8, 0.01, sim.teams.map((t) => t.team));
-  return clubs.flatMap((c) => [
-    { key: `${c}|top8`, what: `${c} in the top eight`, tested: pct(by[c].p_top8, 1), adjusted: pct(wa.live[c].p_top8, 1) },
-    ...(own.has(c) ? [{ key: `${c}|pts`, what: `${c} projected points`, tested: by[c].mean_pts.toFixed(1), adjusted: wa.live[c].mean_pts.toFixed(1) }] : []),
-  ]);
+/** The live run with known absences folded in: the same teams with the adjusted chances (simulate.py `with_absences`). */
+function withAbsences(sim: Simulation, wa: WithAbsences): Simulation {
+  const teams = sim.teams.map((t) => (wa.live[t.team] ? { ...t, ...wa.live[t.team] } : t))
+    .sort((a, b) => b.p_top8 - a.p_top8 || b.mean_pts - a.mean_pts);
+  return { ...sim, teams };
 }
 
-export function Simulator({ sims, absences, absencesNote }: { sims: Record<string, Simulation>; absences?: WithAbsences; absencesNote?: string }) {
-  const [key, setKey] = useState<string>(VIEWS[0][0]);
-  const sim = sims[key];
+/** Key, column heads and one row per club. `tested` (live view with known absences): the tested top-eight chance
+ *  beside the main one, smaller. */
+function SimTable({ sim, tested }: { sim: Simulation; tested?: Record<string, number> }) {
   const live = sim.mode === "live";
-  const w = words(sim);
   return (
-    <section>
-      <PageHead num={w.hero && <HeroNum tone="accent" value={w.hero.value} label={w.hero.label} />}>
-      <h1>{w.title}</h1>
-      <p className="lede head-row">{w.line}<Info label="About this view">{w.lede} {w.note} Each bar splits the simulated finishes into the three outcomes.</Info></p>
-      </PageHead>
-      <div className="controls">
-        {VIEWS.map(([k, label]) => (
-          <button key={k} className="chip" aria-pressed={k === key} onClick={() => setKey(k)}>{label}</button>
-        ))}
-      </div>
+    <>
       <p className="keyline">
         <span><i className="top8" />Top 8: last 16</span>
         <span><i className="po" />9th–24th: play-off</span>
         <span><i className="out" />25th+: out</span>
       </p>
-      <div className="sim-head" aria-hidden="true">
+      <div className={`sim-head${tested ? " with-tested" : ""}`} aria-hidden="true">
         <span>Club</span>
         <span className="scale"><span>0%</span><span>50%</span><span>100%</span></span>
-        <span className="n">Top 8</span>
+        <span className="n">{tested ? "Top 8 with known absences" : "Top 8"}</span>
+        {tested && <span className="n tested-col">Tested</span>}
         <span className="proj">{live ? "Now · proj. pts" : "Real · simulated"}</span>
       </div>
       {sim.teams.map((t) => (
-        <div className="simrow" key={t.team}>
+        <div className={`simrow${tested ? " with-tested" : ""}`} key={t.team}>
           <span className="team"><Club team={t.team} /></span>
           <span className="bar" role="img" aria-label={`Top eight ${pct(t.p_top8)}, play-off ${pct(t.p_playoff)}, out ${pct(t.p_out)}`}>
             <i className="top8" style={{ width: pct(t.p_top8, 1) }} />
@@ -92,15 +79,49 @@ export function Simulator({ sims, absences, absencesNote }: { sims: Record<strin
             <i className="out" style={{ width: pct(t.p_out, 1) }} />
           </span>
           <span {...heat(t.p_top8, "n strong")}>{pct(t.p_top8)}</span>
-          <span className="muted">{live ? `Now ${ordinal(t.rank_now ?? 0)}, ${t.pts_now} pts · proj. ${t.mean_pts}` : `Real ${ordinal(t.actual_rank)} · sim ${ordinal(t.rank_median)}`}</span>
+          {tested && <span className="n tested-col" title="Tested model, without the absences">{pct(tested[t.team] ?? 0)}</span>}
+          <span className="muted">{live ? `Now ${ordinal(t.rank_now ?? 0)}, ${t.pts_now} pts · proj. ${t.mean_pts.toFixed(1)}` : `Real ${ordinal(t.actual_rank)} · sim ${ordinal(t.rank_median)}`}</span>
         </div>
       ))}
+    </>
+  );
+}
+
+const PAST = VIEWS.slice(1);
+
+export function Simulator({ sims, absences, absencesNote }: { sims: Record<string, Simulation>; absences?: WithAbsences; absencesNote?: string }) {
+  const [pastKey, setPastKey] = useState<string>(PAST[0][0]);
+  const tested = sims[VIEWS[0][0]];
+  // Known absences are the headline when published (spec round 5 B4); the tested chance sits beside them.
+  const live = absences ? withAbsences(tested, absences) : tested;
+  const testedTop8 = absences ? Object.fromEntries(tested.teams.map((t) => [t.team, t.p_top8])) : undefined;
+  const w = words(live);
+  const past = sims[pastKey];
+  const pw = words(past);
+  return (
+    <section>
+      <PageHead num={w.hero && <HeroNum tone="accent" value={w.hero.value} label={absences ? `${w.hero.label}, with known absences` : w.hero.label} />}>
+      <h1>{w.title}</h1>
+      <p className="lede head-row">{w.line}<Info label="About this view">{w.lede} {w.note} Each bar splits the simulated finishes into the three outcomes.
+        {absences && " The main figures include every listed absence (an adjustment, not part of the tested model); the tested model's top-eight chance is beside them."}</Info></p>
+      </PageHead>
+      {!absences && absencesNote && <p className="abs-note">{absencesNote}</p>}
+      <SimTable sim={live} tested={testedTop8} />
       <p className="note">Model estimates from the tested goals model; ratings stay fixed through each run. <a href="#methods">Methods</a></p>
-      {live && !absences && absencesNote && <p className="note">{absencesNote}</p>}
-      {live && absences && (
-        <Absences w={absences} rows={absenceRows(sim, absences)} runs={`${sim.sims.toLocaleString()} league phases`}
-          minNote="The bars above are the tested model. Clubs without an absence are listed here when their top-eight chance moves by a percentage point or more: they play an affected club, or are close to it in the table." />
+      {absences && (
+        <Absences w={absences} runs={`${tested.sims.toLocaleString()} league phases`}
+          minNote="The main column above includes these absences; the smaller column is the tested model without them." />
       )}
+
+      <h2 className="section-rule gap">Past seasons</h2>
+      <p className="lede">Finished seasons replayed, to see who rode their luck.</p>
+      <div className="controls" role="group" aria-label="Past season">
+        {PAST.map(([k, label]) => (
+          <button key={k} className="chip" aria-pressed={k === pastKey} onClick={() => setPastKey(k)}>{label}</button>
+        ))}
+      </div>
+      <h3 className="head-row">{pw.title}<Info label="About this replay">{pw.line} {pw.lede} {pw.note}</Info></h3>
+      <SimTable sim={past} />
     </section>
   );
 }

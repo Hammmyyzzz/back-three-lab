@@ -18,7 +18,7 @@ export function RoleRatingText({ data }: { data: AppData }) {
     const lo = Math.min(...Object.values(w));
     return Object.keys(w).filter((s) => w[s] > lo + 1e-9).map((s) => PR.scores?.[g]?.[s]?.label.toLowerCase() ?? s);
   };
-  const opp = Object.entries(PR.stats).filter(([k, v]) => v.opponent_adjusted && k !== "goals_against").map(([k]) => lower(k));
+  const big = PR.big_weight ?? 1.5, halfway = PR.halfway_minutes ?? 900;
   const tsLinks = [...new Map(PR.team_of_season.map((t) => [t.season, t.source_url])).entries()];
   const V = PR.validation;
   return (
@@ -42,8 +42,9 @@ export function RoleRatingText({ data }: { data: AppData }) {
         drawing). The outside two of a back four or five are full-backs or wing-backs and the rest centre-backs. In midfield,
         with three at the back, the outside two of a midfield line of four or five are wing-backs. The outside two of any other
         line of four or more are wide players, rated with the forwards. In the line just behind the attack, a line of three is
-        two wingers and a number 10, and a line of one or two are number 10s (attacking midfielders). Strikers and wingers
-        share one role, forwards. Everyone else in midfield is a central or defensive midfielder. A player's role is the one he started the
+        two wingers and a number 10, and a line of one or two are number 10s (attacking midfielders). In the front line, the
+        outside two of a line of three or more are wingers and the rest strikers; a front line of one or two is strikers. Wide
+        midfielders are wingers too. Everyone else in midfield is a central or defensive midfielder. A player's role is the one he started the
         most minutes in. A second role with a quarter of those minutes is shown too, rated against that role's players.
         Substitute appearances count towards his stats but not his role. Rated now: {list(G.map((g) => `${population(PR, g).length} ${GROUP_PLURAL[g]}`))}.
       </p>
@@ -53,10 +54,10 @@ export function RoleRatingText({ data }: { data: AppData }) {
         {Object.entries(PR.stats).some(([, v]) => v.recorded_from) && <>{" "}{cap(list(Object.entries(PR.stats).filter(([, v]) => v.recorded_from).map(([k]) => lower(k))))}{" "}
         are recorded only from {Object.values(PR.stats).find((v) => v.recorded_from)!.recorded_from} on, so they are per 90 of the minutes in
         matches that record them (450 or more), and a job leaves out a stat a player has no figure for.</>}
-        {" "}The rating is the average of the role's jobs, its main
+        {" "}The rating is the weighted average of the role's jobs, the main
         jobs counting double: {list(G.filter((g) => main(g).length).map((g) => `${list(main(g))} for ${GROUP_PLURAL[g]}`))}.
-        {G.filter((g) => !main(g).length).map((g) => ` Every job counts the same for ${GROUP_PLURAL[g]}, the all-round role.`)}
-        {" "}The rating and each job are then shown as a percentile among the role: 80 means better than 80% of them.
+        {G.filter((g) => !main(g).length).map((g) => ` Every job counts the same for ${GROUP_PLURAL[g]}.`)}
+        {" "}The rating and each job are then shown out of 100 against the role: a rating of 80 means better than 80% of them.
       </p>
       <p>
         <b>Quality as well as volume.</b> Counting tackles or duels rewards the busiest defenders, not the best ones. So
@@ -72,9 +73,27 @@ export function RoleRatingText({ data }: { data: AppData }) {
       </p>
       <p>
         <b>Opponent strength.</b> Each player is credited with his club's average pre-match opponent Elo that season.
-        {" "}{cap(list(opp))} are scaled by the goals model's own Elo effect ({Math.exp(PR.opponent.elo_coef).toFixed(3)} times per
-        100 points), so the same output against stronger opponents counts for more. A keeper's goals against is scaled the
-        other way. The average opponent was rated {num(PR.opponent.mean_opp_elo)}.
+        {" "}Every count is scaled by the goals model's own Elo effect ({Math.exp(PR.opponent.elo_coef).toFixed(3)} times per
+        100 points), so the same output against stronger opponents counts for more; counts where lower is better (goals
+        conceded, fouls) are scaled the other way. Rates such as pass accuracy are left as they are. The average opponent was
+        rated {num(PR.opponent.mean_opp_elo)}.
+      </p>
+      <p>
+        <b>Big games count more.</b> Every match against one of that season's top {PR.big_games?.top_n ?? 8} clubs by Elo at the end of
+        the season counts {big} times, in any phase, so a player's figures lean towards the games that decide the competition.
+      </p>
+      <p>
+        <b>Team defence.</b> Centre-backs and full-backs are also rated on what their club concedes while they are on the
+        pitch: goals and shots on target against per 90 of his minutes, adjusted for the opponent like every other count. It
+        counts double for centre-backs, whose work event data sees least; for full-backs it is one job of five.
+      </p>
+      <p>
+        <b>Pulled towards the average.</b> A few good matches can put a player at the top of a short list, so each figure is
+        pulled towards the role's average, trusted halfway at {num(halfway)} weighted minutes and more the longer he plays.
+        Players with {PR.provisional?.min_minutes ?? 450} to {PR.min_minutes - 1} minutes get a provisional rating on their own page,
+        measured against the rated players without joining them, so no other rating moves.
+        {PR.season && <>{" "}The This season view rates {PR.season.season} on its own: {PR.season.min_minutes}+ minutes, pulled halfway at
+        {" "}{PR.season.halfway_minutes}.</>}
       </p>
       <p>
         <b>Not fitted to UEFA's picks.</b> Earlier versions learned their weights from UEFA's Team of the Season

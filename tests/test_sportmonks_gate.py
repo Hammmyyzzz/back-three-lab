@@ -26,7 +26,10 @@ import player_source  # noqa: E402
 APPS = ["data/app_data.json", "app/app_data.json", "web/public/app_data.json"]
 RAW = ["data/raw/sportmonks/x.json", "data/sportmonks/player_matches.csv", "data/players_sportmonks.csv"]
 # What a published rated player may carry: identity, FBref samples, and numbers derived from Sportmonks.
-PLAYER_KEYS = {"id", "player", "clubs", "seasons", "minutes", "main", "alt", "opp_elo", "per90", "groups", "ci", "big", "extra"}
+PLAYER_KEYS = {"id", "player", "clubs", "seasons", "minutes", "main", "alt", "headline", "opp_elo", "per90", "groups", "ci", "big", "extra"}
+# Provisional ratings (450-899 minutes) and the season in progress: the same derived fields, fewer of them.
+PROVISIONAL_KEYS = {"id", "player", "clubs", "minutes", "main", "rating", "range", "per90", "groups", "ci"}
+SEASON_KEYS = {"id", "player", "clubs", "minutes", "main", "alt", "headline", "per90", "groups", "ci"}
 
 
 def git(*args: str) -> list[str]:
@@ -99,6 +102,18 @@ class SportmonksTerms(unittest.TestCase):
                     self.assertEqual(p["ci"]["matches"], int(fb_n[p["id"]]), f"{f} {p['player']}: matches are not FBref's")
                 else:
                     self.assertIsNone(p["minutes"], f"{f} {p['player']}: minutes with no FBref row")
+            cur = pr["season"]["season"]
+            fb_now = fb[fb.season == cur]
+            now_min, now_n = fb_now.groupby("pid").minutes.sum(), fb_now.groupby("pid").game_id.nunique()
+            for key, keys, mins, n in [("provisional", PROVISIONAL_KEYS, fb_min, fb_n), ("season", SEASON_KEYS, now_min, now_n)]:
+                for p in pr[key]["players"]:
+                    self.assertLessEqual(set(p), keys, f"{f} {key} {p['player']}: unexpected fields")
+                    self.assertFalse(p["id"].isdigit(), f"{f} {key} {p['player']}: a Sportmonks ID is published")
+                    if p["id"] in fb_ids and p["id"] in mins:
+                        self.assertEqual(p["minutes"], int(mins[p["id"]]), f"{f} {key} {p['player']}: minutes are not FBref's")
+                        self.assertEqual(p["ci"]["matches"], int(n[p["id"]]), f"{f} {key} {p['player']}: matches are not FBref's")
+                    else:
+                        self.assertIsNone(p["minutes"], f"{f} {key} {p['player']}: minutes with no FBref row")
             if f in APPS:
                 # the raw tables the site shows hold FBref's columns only
                 for row in d["players"]["advanced"]:

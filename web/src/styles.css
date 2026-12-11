@@ -161,6 +161,17 @@ h3 { font-size: var(--fs-h3); margin: 0 0 var(--sp-2); }
 .data-credit { font-size: var(--fs-xs); color: var(--mute); margin: var(--sp-2) 0 0; }
 .data-credit a { color: inherit; text-decoration: underline; }
 .muted { color: var(--mute); }
+/* A rating's likely range under it in the By position table */
+.range-under { display: block; font-family: var(--num); font-weight: var(--w-regular); white-space: nowrap; }
+/* Player page: every role he is rated in */
+.role-ratings { margin-top: var(--sp-4); }
+.role-ratings ul { list-style: none; margin: var(--sp-1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+/* Player page: his stats per 90, grouped by the job they belong to */
+.player-stats { max-width: 60ch; }
+.more-stats { margin-top: var(--sp-4); }
+.more-stats summary { cursor: pointer; font-weight: var(--w-bold); }
+.player-stats .group-row .muted { text-transform: none; letter-spacing: 0; font-weight: var(--w-regular); }
+.player-stats .group-row th { padding-top: var(--sp-4); text-align: left; color: var(--mute); font-size: var(--fs-xs); font-weight: var(--w-bold); text-transform: uppercase; letter-spacing: var(--track-caps); }
 .small { font-size: var(--fs-sm); }
 .note { font-size: var(--fs-sm); color: var(--mute); border-top: var(--line); padding-top: var(--sp-2); margin: var(--sp-5) 0 0; max-width: 80ch; }
 .strong { font-weight: var(--w-bold); }
@@ -813,3 +824,87 @@ tr.group th:first-child { text-align: left; }
 .absence-table thead .muted { font-weight: var(--w-regular); display: block; }
 /* The figure with known absences under the tested one (Bracket odds table) */
 .abs-val { display: block; color: var(--support); font-weight: var(--w-regular); font-size: var(--fs-xs); }
+
+/* ---- Players, Teams, Home (spec round 4-5) ---- */
+/* Column names: plain words on wide screens, short codes (full name on hover) on phones (Teams, club squad). */
+.tt-short { display: none; text-decoration: none; }
+.tt abbr[title], .tt-short[title], .htl-odds abbr[title] { text-decoration: none; cursor: help; }
+.tt-toggle { display: none; margin: 0 0 var(--sp-2); }
+@media (max-width: 600px) {
+  .tt-long { display: none; }
+  .tt-short { display: inline; }
+  .tt-toggle { display: inline-flex; align-items: center; }
+  .tt:not(.tt-all) .tt-more { display: none; }
+}
+/* Players: the shared place ("=3") before each name */
+.pl-place { display: inline-block; min-width: 2.4em; color: var(--mute); font: var(--w-num) var(--fs-xs) var(--num); font-variant-numeric: tabular-nums; }
+/* Home: the live season first */
+.htl-abs { margin-top: var(--sp-2); }
+.htl-story { margin: 0 0 var(--sp-2); }
+.htl-live { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--sp-7); }
+@media (max-width: 1400px) { .htl-live { grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); } }
+.htl-odds { width: 100%; }
+.htl-odds b { font-weight: var(--w-num-bold); }
+.htl-tested { color: var(--mute); font-size: var(--fs-xs); }
+
+/* ---- Predictions, Matches, Methods (spec round 5) ---- */
+/* Known absences as the main figure, the tested one smaller beside it (Simulator, Bracket, Predictor) */
+.abs-note { font-size: var(--fs-sm); color: var(--mute); margin: var(--sp-2) 0 var(--sp-3); max-width: 80ch; }
+.tested-line { display: block; font-size: var(--fs-xs); }
+.sim-head.with-tested, .simrow.with-tested { grid-template-columns: minmax(0, 12em) minmax(0, 1fr) 4.6em 3.4em 14.5em; }
+.sim-head.with-tested .n { line-height: var(--lh-snug); }
+.simrow .tested-col, .sim-head .tested-col { color: var(--mute); font-size: var(--fs-xs); text-align: right; }
+.tested-val { display: block; color: var(--mute); font-weight: var(--w-regular); font-size: var(--fs-xs); }
+.heat.hot .tested-val { color: inherit; }
+@media (max-width: 700px) {
+  .sim-head.with-tested, .simrow.with-tested { grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) 3.8em 3em; }
+}
+/* Predictor: the five likeliest scores, folded grid and head-to-head */
+.top-scores { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); }
+.top-scores li { display: flex; flex-direction: column; align-items: flex-start; }
+.top-scores b { font: var(--w-display) var(--fs-h3)/1 var(--display); letter-spacing: var(--track-display); }
+.top-scores span { font-size: var(--fs-sm); color: var(--mute); }
+details.fold { margin: var(--sp-2) 0; }
+details.fold > summary { cursor: pointer; font-weight: var(--w-bold); font-size: var(--fs-sm); min-height: 32px; display: flex; align-items: center; gap: var(--sp-2); }
+details.fold[open] > summary { margin-bottom: var(--sp-2); }
+/* Matches: the outcome that happened, and a wider upset tag */
+.mr .pt span.hit { color: var(--ink); font-weight: var(--w-num-bold); }
+.mr { grid-template-columns: 5.6em minmax(0, 1fr) 5.4em minmax(0, 1fr) 12em 11.5em 44px; }
+@media (max-width: 700px) {
+  .mr { grid-template-columns: minmax(0, 1fr) 4.6em minmax(0, 1fr) 40px; }
+  .mr.has-up .pc { grid-column: 2 / 4; }
+  .mr.has-up .pc .pt { display: flex; }
+  .mr.has-up .tags { grid-column: 1 / 4; grid-row: 3; justify-content: center; }
+}
+/* Track record: "Forecast error", RPS on hover */
+.fig abbr[title], table abbr[title] { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+/* Methods: one plain sentence per section, the working under "Details" */
+.m-sec { border-top: var(--line); padding-top: var(--sp-4); margin-top: var(--sp-5); }
+.m-sec > h3 { margin: 0 0 var(--sp-2); }
+.m-lead { font-size: var(--fs-lg); line-height: var(--lh-prose); max-width: 70ch; margin: 0 0 var(--sp-1); }
+.m-details .prose > h3#rating:first-child { display: none; }
+.m-details .prose > h3:first-child { margin-top: 0; }
+
+/* ---- Rating pages: player page, By position, Compare (spec rounds 3-4) ---- */
+/* The headline rating: "Central midfielder · 91", the likely range and group under it */
+.rating-head { margin-top: var(--sp-4); }
+.rating-big { font-size: var(--fs-h3); margin: var(--sp-2) 0 0; }
+.rating-big b { font: var(--w-num-bold) var(--fs-h2) var(--num); font-variant-numeric: tabular-nums; }
+.rating-under { color: var(--mute); font-size: var(--fs-sm); margin: 0; }
+.worked-out { margin-top: var(--sp-4); }
+.worked-out > summary, .more-stats > summary { cursor: pointer; font-weight: var(--w-bold); }
+/* By position: full role names wide, codes on phones; club and jobs one tap away on phones */
+.name-narrow, .show-narrow { display: none; }
+@media (max-width: 600px) {
+  .name-wide { display: none; }
+  .name-narrow { display: inline; }
+  .show-narrow { display: inline-flex; align-items: center; }
+  .role-list .hide-narrow { display: none; }
+  .role-list:not(.jobs-open) .job-col { display: none; }
+}
+/* Compare: per 90 with the place under it, one column at a time */
+.cmp-side .cmp-v { display: block; font: var(--w-num-bold) var(--fs-md) var(--num); font-variant-numeric: tabular-nums; }
+.cmp-side .cmp-place { display: block; color: var(--mute); font-size: var(--fs-xs); }
+.cmp-verdict-line { font-size: var(--fs-lg); margin: var(--sp-4) 0 var(--sp-2); }
+.cmp-note { margin: 0 0 var(--sp-1); }
+.cmp-job { font: var(--w-num) var(--fs-sm) var(--num); color: var(--mute); }

@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import type { AppData, PlayerAdvanced, Stage, TeamSeason } from "../types";
+import type { AppData, PlayerRatings, PosGroup, Stage, TeamSeason } from "../types";
 import type { CoreData } from "../data";
-import { NAT, clubName, fmtDate, fmtPos, num, ordinal, pct, playerHref, plural, stagePhrase } from "../data";
+import { NAT, clubName, fmtDate, num, numOr, ordinal, pct, playerHref, plural, stagePhrase } from "../data";
 import { FixtureRow, ResultRow } from "./MatchRow";
-import { Info, Kit } from "./ui";
+import { Info, Kit, Rk } from "./ui";
+import { GROUP_CODE, GROUP_ONE, cap, headlineOf } from "./ratingUtil";
 import { EloChart, Figure } from "./charts";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
@@ -29,14 +30,18 @@ const SEASON_COLUMNS: Column<TeamSeason>[] = [
   { key: "performance_index", label: "Index", value: (t) => t.performance_index, numeric: true },
   { key: "sos", label: "SoS", value: (t) => t.sos, numeric: true },
 ];
-const SQUAD_COLUMNS: Column<PlayerAdvanced>[] = [
+/** One squad row (spec round 4, D5): FBref minutes, UEFA's official goals and assists, the headline role's rating. */
+interface SquadRow {
+  id: string; player: string; minutes: number | null; goals: number; assists: number;
+  role: PosGroup | null; rating: number | null;
+}
+const SQUAD_COLUMNS: Column<SquadRow>[] = [
   { key: "player", label: "Player", value: (p) => p.player, className: "pin" },
-  { key: "position", label: "Pos.", value: (p) => p.position ?? "" },
-  { key: "minutes", label: "Minutes", value: (p) => p.minutes, numeric: true },
-  { key: "goals", label: "Goals", value: (p) => p.goals ?? 0, numeric: true },
-  { key: "assists", label: "Assists", value: (p) => p.assists ?? 0, numeric: true },
-  { key: "shots", label: "Shots", value: (p) => p.shots ?? 0, numeric: true },
-  { key: "tackles_won", label: "Tackles won", value: (p) => p.tackles_won ?? 0, numeric: true },
+  { key: "role", label: "Role", value: (p) => (p.role ? GROUP_ONE[p.role] : "~") },
+  { key: "rating", label: "Rating", value: (p) => p.rating ?? -1, numeric: true },
+  { key: "minutes", label: "Minutes", value: (p) => p.minutes ?? -1, numeric: true },
+  { key: "goals", label: "Goals", value: (p) => p.goals, numeric: true },
+  { key: "assists", label: "Assists", value: (p) => p.assists, numeric: true },
 ];
 
 /** `players` arrives a moment after the rest of the data; until then the squad section waits. */
@@ -44,7 +49,22 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
   const club = data.all_teams.find((t) => t.team === team);
   const seasons = useMemo(() => data.teams.filter((t) => t.team === team), [data.teams, team]);
   const seasonSort = useSort(seasons, SEASON_COLUMNS, "season");
-  const squad = useMemo(() => (players?.advanced ?? []).filter((p) => p.season === "2026/27" && clubName(p.team) === team), [players, team]);
+  // The ratings come with the player stats (the full data); until then the Role and Rating columns stay blank.
+  const ratings = (data as Partial<AppData>).player_ratings as PlayerRatings | undefined;
+  const squad = useMemo((): SquadRow[] => {
+    if (!players) return [];
+    const uefa = new Map(players["2026/27"].map((p) => [p.id, p]));
+    const rated = new Map((ratings?.players ?? []).map((p) => [p.id, p]));
+    const row = (id: string, player: string, minutes: number | null): SquadRow => {
+      const r = rated.get(id), u = uefa.get(id), g = r ? headlineOf(r) : null;
+      return { id, player, minutes, goals: u?.goals ?? 0, assists: u?.assists ?? 0, role: g, rating: g ? r!.groups[g]?.rating ?? null : null };
+    };
+    const rows = (players.advanced ?? []).filter((p) => p.season === "2026/27" && clubName(p.team) === team).map((p) => row(p.id, p.player, p.minutes));
+    // A scorer FBref has no row for yet (its figures run a matchday behind for some clubs).
+    const seen = new Set(rows.map((r) => r.id));
+    for (const u of players["2026/27"]) if (u.club === team && !seen.has(u.id)) rows.push(row(u.id, u.player, null));
+    return rows;
+  }, [players, ratings, team]);
   const through = players?.coverage.stats[team];
   const squadSort = useSort(squad, SQUAD_COLUMNS, "minutes");
   const [allResults, setAllResults] = useState(false);
@@ -116,7 +136,9 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
           </p>
         )}
       </div>
-      {squad.length > 0 && players && <DataCredit source={players.coverage.stats_source} />}
+      {squad.length > 0 && players && (ratings?.source === "Sportmonks"
+        ? <DataCredit source="Sportmonks" minutes="FBref" />
+        : <DataCredit source={players.coverage.stats_source} />)}
       <Share card={card} />
 
       <section>
@@ -130,12 +152,51 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
         </div>
       </section>
 
+      {fixtures.length > 0 && (
+        <section>
+          <h2 className="section-rule head-row">Fixtures
+            <Info label="About forecasts">Forecasts, not results: the model's most likely score (dashed), each club's chance of winning and the
+              chance of a draw, and the goals it expects each side to score (from the goals model, not shot-based xG).</Info></h2>
+          {fixtures.map((u) => <FixtureRow key={u.date + u.home} u={u} self={team} />)}
+        </section>
+      )}
+
       <section>
-        <h2 className="section-rule">Elo rating</h2>
-        <Figure caption={`${team} in yellow, every other club in grey. Elo after each match, from 1500.`}>
-          <EloChart history={data.elo_history} team={team} seasonStarts={data.season_starts} total={data.match_dates.length} />
-        </Figure>
+        <h2 className="section-rule">Results</h2>
+        {(allResults ? results : results.slice(0, 10)).map((m) => <ResultRow key={m.date + m.home + m.away} m={m} self={team} />)}
+        {results.length > 10 && (
+          <button className="chip more" onClick={() => setAllResults(!allResults)}>
+            {allResults ? "Show the latest 10" : `Show all ${results.length} results`}
+          </button>
+        )}
       </section>
+
+      {squad.length > 0 && (
+        <section>
+          <h2 className="section-rule">Squad 2026/27</h2>
+          <Scroll>
+            <table>
+              <thead><tr><SortHeaders columns={SQUAD_COLUMNS} {...squadSort} /></tr></thead>
+              <tbody>
+                {squadSort.sorted.map((p) => (
+                  <tr key={p.id}>
+                    <td className="team pin"><a href={playerHref(p.id)}>{p.player}</a></td>
+                    <td>{p.role ? <><span className="tt-long">{cap(GROUP_ONE[p.role])}</span><abbr className="tt-short" title={cap(GROUP_ONE[p.role])}>{GROUP_CODE[p.role]}</abbr></> : ""}</td>
+                    <td className="n">{p.rating == null ? "–" : <Rk v={p.rating}>{Math.round(p.rating)}</Rk>}</td>
+                    <td className="n">{numOr(p.minutes)}</td><td className="n">{p.goals}</td><td className="n">{p.assists}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Scroll>
+          <p className="note head-row"><span>Minutes: {players!.coverage.stats_source}{through ? `, to Matchday ${through.matchday} (${fmtDate(through.date)})` : ""}. Goals and assists: UEFA's official figures.</span>
+            <Info label="About the squad figures">Champions League only. Minutes are {players!.coverage.stats_source}'s
+              {through ? `, through Matchday ${through.matchday} (${fmtDate(through.date)}); later matches are not in them yet` : ""}; a dash means no {players!.coverage.stats_source} row yet.
+              {" "}Goals and assists are UEFA's official figures, through Matchday {players!.coverage.scoring.matchday}.
+              {" "}Role and rating: the role he rates best in and his rating there, out of 100, over all new-format seasons
+              ({num(ratings?.min_minutes ?? 900)}+ minutes); blank if he isn't rated. A dash in Rating means no figure.</Info></p>
+        </section>
+      )}
 
       <section>
         <h2 className="section-rule head-row">Season by season
@@ -159,48 +220,11 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
         </Scroll>
       </section>
 
-      {fixtures.length > 0 && (
-        <section>
-          <h2 className="section-rule head-row">Fixtures
-            <Info label="About forecasts">Forecasts, not results: the model's most likely score (dashed), each club's chance of winning and the
-              chance of a draw, and the goals it expects each side to score (from the goals model, not shot-based xG).</Info></h2>
-          {fixtures.map((u) => <FixtureRow key={u.date + u.home} u={u} self={team} />)}
-        </section>
-      )}
-
-      {squad.length > 0 && (
-        <section>
-          <h2 className="section-rule">Squad 2026/27</h2>
-          <Scroll>
-            <table>
-              <thead><tr><SortHeaders columns={SQUAD_COLUMNS} {...squadSort} /></tr></thead>
-              <tbody>
-                {squadSort.sorted.map((p) => (
-                  <tr key={p.id}>
-                    <td className="team pin"><a href={playerHref(p.id)}>{p.player}</a></td>
-                    <td>{fmtPos(p.position)}</td>
-                    <td className="n">{num(p.minutes)}</td><td className="n">{p.goals ?? "–"}</td><td className="n">{p.assists ?? "–"}</td>
-                    <td className="n">{p.shots ?? "–"}</td><td className="n">{p.tackles_won ?? "–"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Scroll>
-          <p className="note head-row"><span>{players!.coverage.stats_source}{through ? `, to Matchday ${through.matchday} (${fmtDate(through.date)})` : ""}. Later matches not in yet.</span>
-            <Info label="About the squad figures">Champions League only, from {players!.coverage.stats_source}
-              {through ? `, through Matchday ${through.matchday} (${fmtDate(through.date)}); later matches are not in these figures yet` : ""}.
-              {" "}Positions are {players!.coverage.stats_source}'s, in FBref's codes (FW forward, MF midfielder, DF defender, GK goalkeeper).</Info></p>
-        </section>
-      )}
-
       <section>
-        <h2 className="section-rule">Results</h2>
-        {(allResults ? results : results.slice(0, 10)).map((m) => <ResultRow key={m.date + m.home + m.away} m={m} self={team} />)}
-        {results.length > 10 && (
-          <button className="chip more" onClick={() => setAllResults(!allResults)}>
-            {allResults ? "Show the latest 10" : `Show all ${results.length} results`}
-          </button>
-        )}
+        <h2 className="section-rule">Elo rating</h2>
+        <Figure caption={`${team} in yellow, every other club in grey. Elo after each match, from 1500.`}>
+          <EloChart history={data.elo_history} team={team} seasonStarts={data.season_starts} total={data.match_dates.length} />
+        </Figure>
       </section>
     </>
   );

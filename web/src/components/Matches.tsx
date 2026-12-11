@@ -9,7 +9,8 @@ const PAGE = 40;
 
 export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upcoming[] }) {
   const [q, setQ] = useState("");
-  const [season, setSeason] = useState<(typeof SEASONS)[number]>("All");
+  // Opens on this season's results, latest matchday first (spec round 5 C4).
+  const [season, setSeason] = useState<(typeof SEASONS)[number]>("2026/27");
   const [stage, setStage] = useState<(typeof STAGES)[number]>("All");
   const [upsets, setUpsets] = useState(false);
   // Results or the fixtures still to play: two views, chosen by the buttons above the filters.
@@ -20,7 +21,8 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
   const hit = (home: string, away: string) => !needle || home.toLowerCase().includes(needle) || away.toLowerCase().includes(needle);
 
   const list = matches.filter((m) => (season === "All" || m.season === (season as Season)) && (stage === "All" || m.stage === stage)
-    && (!upsets || m.upset) && hit(m.home, m.away)).reverse();
+    && (!upsets || m.upset) && hit(m.home, m.away)).reverse()
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));   // stable: same-day order stays reversed
   const fixtures = upcoming.filter((u) => hit(u.home, u.away));
 
   return (
@@ -29,7 +31,8 @@ export function Matches({ matches, upcoming }: { matches: Match[]; upcoming: Upc
       <h1>Every result, every upset</h1>
       <p className="lede head-row">Every result with the model’s pre-match chances. Upset: the winner had under 1‑in‑5.
         <Info label="About upsets and the bar">
-          The bar shows home win, draw and away win chances before kick-off. A result is an upset when the winner had less than a
+          The bar and the three figures under it are the home win, draw and away win chances before kick-off; the one that
+          happened is highlighted. A result is an upset when the winner had less than a
           1‑in‑5 chance before kick-off, at home or away; draws, including ties settled on penalties, are never upsets. The play
           button opens a YouTube highlights search. Choose Fixtures to come for forecasts of the remaining 2026/27 matches.
         </Info>
