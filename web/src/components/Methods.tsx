@@ -47,7 +47,7 @@ export function Methods({ data }: { data: AppData }) {
         the results below are from that check.
       </p>
       </PageHead>
-      <DataCredit source={PR.source} />
+      <DataCredit source={PR.source} minutes={PR.samples?.minutes} />
       <ul className="toc">
         {[["elo", "Elo ratings"], ["poisson", "The goals model"], ["dc", "Dixon-Coles"], ["walk", "Walk-forward testing"],
           ["results", "Test results"], ["mc", "Monte Carlo"], ["rating", "Statistical player rating"], ["ranges", "Confidence ranges"], ["limits", "Limitations"]].map(([id, t]) => (

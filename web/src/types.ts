@@ -94,13 +94,15 @@ export interface PlayerAdvanced {
 }
 
 /** From pipeline/ratings.py: per-90 percentiles by FBref position and the statistical rating. */
-/** Sportmonks: line-up roles (GK, CB centre-back, FB full-back or wing-back, CM central midfielder, AW attacking
- *  midfielder or winger, ST striker). FBref: its four positions (GK, DF, MF, FW). */
-export type PosGroup = "GK" | "CB" | "FB" | "CM" | "AW" | "ST" | "DF" | "MF" | "FW";
+/** Sportmonks: line-up roles (GK, CB centre-back, FB full-back or wing-back, CM central or defensive midfielder,
+ *  AM attacking midfielder, FW forward or winger). FBref: its four positions (GK, DF, MF, FW). */
+export type PosGroup = "GK" | "CB" | "FB" | "CM" | "AM" | "DF" | "MF" | "FW";
 export interface RatingStat {
   label: string; lower_is_better: boolean; opponent_adjusted: boolean;
   possession_adjusted?: boolean;          // rated on counts scaled to an even share of the ball
   ratio?: [string, string] | null;        // a rate: numerator and denominator counts
+  /** Recorded only from this season on (chances created): per 90 of the minutes in matches that record it. */
+  recorded_from?: Season | null;
 }
 export interface RatingFold { test_season: Season; test_picks: number; test_players: number; auc_trained: number; auc_equal: number; auc_nonneg?: number }
 export interface RatingWeights {
@@ -124,7 +126,9 @@ export interface RatingValidation {
 export interface RatedGroup { pct: Record<string, number | null>; rating: number | null; scores?: Record<string, number | null> }
 export interface RatedPlayer {
   id: string; player: string;  // player: the display label, unique (club added where two players share a name)
-  clubs: string[]; seasons: Season[]; minutes: number;
+  clubs: string[]; seasons: Season[];
+  /** FBref's minutes (samples.minutes), not the rated source's: null when FBref has no row for him. */
+  minutes: number | null;
   main: PosGroup; alt: PosGroup | null; opp_elo: number;
   per90: Record<string, number | null>;               // raw per-90 (save_pct is a percentage)
   groups: Partial<Record<PosGroup, RatedGroup>>;      // main group, plus the second role if any
@@ -136,7 +140,7 @@ export interface RatedPlayer {
   extra?: Record<string, ExtraStat> | null;
 }
 export interface ExtraStat {
-  per90: number | null; minutes: number; matches: number; ci: Range;
+  per90: number | null; minutes: number | null; matches: number | null; ci: Range;   // minutes, matches: FBref's
   pct: Partial<Record<PosGroup, number | null>>;     // among the position's rated players with min_minutes+
 }
 export interface ExtraStatInfo {
@@ -151,7 +155,7 @@ export interface FeatureSelection {
 /** A 90% range [low, high] from the match bootstrap; null where there is no figure to resample. */
 export type Range = [number, number] | null;
 export interface StatRanges {
-  matches: number;                                        // matches resampled
+  matches: number | null;                                 // matches played (FBref's count; null without an FBref row)
   per90: Record<string, Range>;                           // per-90 (save_pct: %) ranges
   pct: Partial<Record<PosGroup, Record<string, Range>>>;  // the same bounds as percentiles in each group
 }
@@ -160,7 +164,8 @@ export interface PlayerCI extends StatRanges {
   scores?: Partial<Record<PosGroup, Record<string, Range>>>;
 }
 export interface BigGames {
-  minutes: number; matches: number; per90: Record<string, number | null>; pct: Partial<Record<PosGroup, Record<string, number | null>>>;
+  minutes: number | null; matches: number | null;          // FBref's (null without an FBref row)
+  per90: Record<string, number | null>; pct: Partial<Record<PosGroup, Record<string, number | null>>>;
   ci: StatRanges | null;                                  // only matches against top-8 clubs; null if none
 }
 export interface Bootstrap { resamples: number; seed: number; interval: number; unit: "match"; percentiles: [number, number] }
@@ -178,6 +183,9 @@ export interface TeamOfSeasonPick { season: Season; uefa_name: string; fbref_nam
 export interface PlayerRatings {
   /** Where the player stats come from (Sportmonks, published with its written consent; credited on every page using it). */
   source: "FBref" | "Sportmonks";
+  /** Sportmonks' terms allow derived numbers only: minutes and match counts are FBref's, through these dates.
+   *  no_fbref: rated players FBref has no row for (shown without minutes). Null when rated from FBref. */
+  samples?: { minutes: "FBref"; through: Partial<Record<Season, string>>; no_fbref: string[] } | null;
   /** Set only by the local preview (web/preview/, gitignored, development only): never in the deployed data. */
   preview?: boolean;
   min_minutes: number; min_train_minutes: number; train_seasons: Season[];

@@ -190,7 +190,8 @@ export default function App() {
               Matches 2021/22 to 2025/26: <a href="https://github.com/openfootball/champions-league">openfootball</a> (public domain).{" "}
               2026/27 results and fixtures: UEFA.com, updated through the <a href="https://www.football-data.org">football-data.org</a> API.{" "}
               {full?.player_ratings.source === "Sportmonks"
-                ? <>Player stats, including passing and chance creation: <a href="https://www.sportmonks.com">Sportmonks</a>.{" "}</>
+                ? <>Player ratings, per-90s and percentiles: <a href="https://www.sportmonks.com">Sportmonks</a>. Player
+                  minutes, totals and match counts: <a href="https://fbref.com">FBref</a>.{" "}</>
                 : <>Player minutes, shots, tackles and saves: <a href="https://fbref.com">FBref</a>.{" "}</>}
               Scorer and assist leaderboards: MyFootballFacts (2024/25) and ESPN (2025/26, 2026/27).
             </p>

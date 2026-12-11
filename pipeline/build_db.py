@@ -3,8 +3,9 @@
 Tables loaded (one row per CSV row, with file_row keeping the file's order):
   matches, fixtures, matches_old_format   from parse_matches.py
   leaderboards                            the three per-season player leaderboards (data/players_*.csv)
-  player_seasons, player_matches          the published player-stats source (player_source; FBref until
-                                          Sportmonks is published, never the unpublished Sportmonks files)
+  player_seasons, player_matches          what the ratings are built from (player_source.ratings_source():
+                                          Sportmonks, read from the local files; without them, as in CI, FBref,
+                                          and the rating checks are skipped). In memory and gitignored only.
   predictions_log, uefa_team_of_season
   params, club_names, rating_*            settings and the fitted rating weights, read from app_data.json
 
@@ -59,14 +60,24 @@ def with_row(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def rating_source() -> str:
+    """The ratings' source where its files are here (Sportmonks only on the machine that fetched it), else FBref."""
+    src = player_source.ratings_source()
+    return src if player_source.available(src) else "fbref"
+
+
 def player_seasons() -> pd.DataFrame:
-    """Season totals of the published source: identifiers plus every numeric count, as DOUBLE."""
-    src = player_source.source()
+    """Season totals of the ratings' source: identifiers plus every numeric count, as DOUBLE."""
+    src = rating_source()
     adv = player_source.season_totals(src)
     rates = [k for k in RATIO if k in adv.columns]   # recomputed from their parts in SQL
     for r in player_source.ROLES:   # minutes started per role (Sportmonks line-ups); none on FBref
         if "min_" + r not in adv:
             adv["min_" + r] = 0.0
+    for k in player_source.SEASONAL:   # later-season stats and their minutes (Sportmonks); none on FBref
+        for c in (k, k + "_min"):
+            if c not in adv:
+                adv[c] = float("nan")
     nums = [c for c in adv.columns if c not in ID_COLS + rates and pd.api.types.is_numeric_dtype(adv[c])]
     return with_row(adv[ID_COLS + nums].astype({c: "float64" for c in nums}))
 
@@ -93,6 +104,8 @@ def rating_params(app: dict) -> dict[str, pd.DataFrame]:
     ratio = {k: v.get("ratio") or RATIO.get(k) for k, v in pr["stats"].items()}
     stats = pd.DataFrame([{"stat": k, "direction": -1 if v["lower_is_better"] else 1, "adjusted": v["opponent_adjusted"],
                            "possession": bool(v.get("possession_adjusted")),
+                           # later-season stats: per 90 of their own minutes column (player_source.SEASONAL)
+                           "minutes_col": k + "_min" if v.get("recorded_from") else None,
                            "ratio_num": ratio[k][0] if ratio[k] else None, "ratio_den": ratio[k][1] if ratio[k] else None}
                           for k, v in pr["stats"].items()])
     feats = pd.DataFrame([{"grp": g, "stat": k, "ord": i, "weight": float(pr["weights"][g]["used"][k])}
@@ -102,8 +115,13 @@ def rating_params(app: dict) -> dict[str, pd.DataFrame]:
     no_overall = pd.DataFrame({"grp": list(pr["no_overall"])}, dtype="object")
     # Role groups in order (ties on minutes go to the first), when the ratings are by line-up role.
     roles = pd.DataFrame([{"grp": g, "ord": i} for i, g in enumerate(pr.get("roles") or {})], columns=["grp", "ord"])
+    # Each role's jobs in order with their weights (the rating is their weighted sum); none on FBref.
+    jobs = pd.DataFrame([{"grp": g, "score": c, "ord": i, "weight": float(w)}
+                         for g, v in pr["weights"].items() for i, (c, w) in enumerate((v.get("components") or {}).items())],
+                        columns=["grp", "score", "ord", "weight"])
     return {"rating_stats": stats, "rating_features": feats, "rating_scores": scores, "rating_no_overall": no_overall,
-            "rating_roles": roles.astype({"grp": "object", "ord": "int64"})}
+            "rating_roles": roles.astype({"grp": "object", "ord": "int64"}),
+            "rating_jobs": jobs.astype({"grp": "object", "score": "object", "ord": "int64", "weight": "float64"})}
 
 
 def load(con: duckdb.DuckDBPyConnection, app: dict) -> None:
@@ -116,11 +134,12 @@ def load(con: duckdb.DuckDBPyConnection, app: dict) -> None:
         "predictions_log": with_row(pd.read_csv(DATA / "predictions_log.csv")),
         "uefa_team_of_season": with_row(pd.read_csv(DATA / "uefa_team_of_season.csv")),
         "params": pd.DataFrame([{"current_season": CURRENT, "min_rated": MIN_RATED,
+                                 "seasonal_min": float(player_source.SEASONAL_MIN_MINUTES),
                                  "elo_coef": float(app["predictor"]["coef"]["elo"])}]),
         "club_names": pd.DataFrame({"source_name": list(CLUB_NAMES), "club": list(CLUB_NAMES.values())}),
         **rating_params(app),
     }
-    pm = player_source.match_rows(player_source.source())
+    pm = player_source.match_rows(rating_source())
     if pm is not None:
         tables["player_matches"] = with_row(pm)
     for name, df in tables.items():

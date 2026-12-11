@@ -6,17 +6,17 @@ export const groupList = (data: PlayerRatings): PosGroup[] =>
   data.roles ? (Object.keys(data.roles) as PosGroup[]) : ["GK", "DF", "MF", "FW"];
 export const GROUP_PLURAL: Record<PosGroup, string> = {
   GK: "goalkeepers", DF: "defenders", MF: "midfielders", FW: "forwards",
-  CB: "centre-backs", FB: "full-backs and wing-backs", CM: "central midfielders", AW: "attacking midfielders and wingers", ST: "strikers",
+  CB: "centre-backs", FB: "full-backs and wing-backs", CM: "central midfielders", AM: "attacking midfielders",
 };
 export const GROUP_ONE: Record<PosGroup, string> = {
   GK: "goalkeeper", DF: "defender", MF: "midfielder", FW: "forward",
-  CB: "centre-back", FB: "full-back or wing-back", CM: "central midfielder", AW: "attacking midfielder or winger", ST: "striker",
+  CB: "centre-back", FB: "full-back or wing-back", CM: "central midfielder", AM: "attacking midfielder",
 };
-/** Old links name FBref positions ("#ratings/MF"): the role they mostly became. */
+/** Old links name FBref positions ("#ratings/MF") or the earlier roles (AW, ST): the role they mostly became. */
 export const toGroup = (data: PlayerRatings, g: string | undefined): PosGroup | undefined => {
   const list = groupList(data);
   if (list.includes(g as PosGroup)) return g as PosGroup;
-  const old: Record<string, PosGroup> = { DF: "CB", MF: "CM", FW: "ST" };
+  const old: Record<string, PosGroup> = { DF: "CB", MF: "CM", AW: "FW", ST: "FW" };
   return g && data.roles && old[g] ? old[g] : undefined;
 };
 /** Role ratings (Sportmonks): the rating is the weighted mean of the role's jobs, shown beside it. */
@@ -168,8 +168,8 @@ export const rangeEnd = (v: number) => (v < 1 ? "the bottom" : v >= 99.5 ? "the 
 /** "likely between 1st and 12th": a percentile's 90% range in words. */
 export const likely = (r: NonNullable<Range>) => `likely between ${rangeEnd(r[0])} and ${rangeEnd(r[1])}`;
 /** What "likely" means, for the tooltip beside it. */
-export const likelyTip = (matches: number | undefined, source: string) =>
-  `The 90% range: the player's ${matches ?? ""} matches of ${source} figures resampled 2,000 times; 90% of the results fall in it. See Methods.`.replace("  ", " ");
+export const likelyTip = (_matches: number | null | undefined, source: string) =>
+  `The 90% range: the player's ${source} figures resampled match by match 2,000 times; 90% of the results fall in it. See Methods.`;
 
 /** Composite scores and the stats shown beside them as percentiles, for one player in one group. */
 export interface ScoreItem { key: string; name: string; stats: string | null; value: number | null; range: Range | null | undefined }

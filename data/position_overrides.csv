@@ -1,0 +1,388 @@
+pid,player,club_checked,club_position,group,source_url,checked,status,note
+anton-gaaei,Anton Gaaei,Ajax,Defender,DF,https://english.ajax.nl/teams/ajax-1/,2026-12-11,confirmed,
+caio-henrique,Caio Henrique,Ajax,Verdediger,DF,https://www.ajax.nl/teams/ajax-1,2026-12-11,confirmed,"Left Monaco for Ajax (June 2026, per ajax.nl press release); read on Ajax 1 squad page (No. 12)"
+oscar-gloukh,Oscar Gloukh,Ajax,Midfielder,MF,https://english.ajax.nl/teams/ajax-1/,2026-12-11,confirmed,
+gabriel-martinelli,Gabriel Martinelli,Al Hilal,Forward,FW,https://alhilal.com/en/teams/mens-team/gabriel-martinelli,2026-12-11,confirmed,"Not at Arsenal now: sold to Al-Hilal in Sept 2026 (absent from Arsenal UCL List A); Al-Hilal profile mentions Ituano and Arsenal career, so same player"
+theo-hernandez,Theo Hernández,Al Hilal,Defender,DF,https://alhilal.com/en/teams/mens-team/theo,2026-12-11,confirmed,Not in Milan's 2026/27 squad; now at Al Hilal (club news on alhilal.com says he was signed from AC Milan). The profile page itself does not list his Milan history
+mehdi-taremi,Mehdi Taremi,Al Wasl,Striker,FW,https://www.alwaslsc.ae/en-gb/player-details/Mehdi-Taremi,2026-12-11,confirmed,Left Olympiacos for Al Wasl (Aug 2026); Al Wasl first-team page and profile say Striker
+bukayo-saka,Bukayo Saka,Arsenal,Forwards,FW,https://www.arsenal.com/news/arsenal-provide-champions-league-squad-for-202627-aTnDR8V40bM0,2026-12-11,confirmed,"Listed under ""Forwards"" in Arsenal's UCL List A article; his profile https://www.arsenal.com/fixtures/men/players/bukayo-saka-alSZJ1E2zPCV is also tagged ""Forward"""
+christos-tzolis,Christos Tzolis,Arsenal,Forwards,FW,https://www.arsenal.com/news/arsenal-provide-champions-league-squad-for-202627-aTnDR8V40bM0,2026-12-11,confirmed,"Listed under ""Forwards"" in Arsenal's official 2026/27 UCL List A article; his arsenal.com player card data is also tagged ""Forward"""
+eberechi-eze,Eberechi Eze,Arsenal,Midfielders,MF,https://www.arsenal.com/news/arsenal-provide-champions-league-squad-for-202627-aTnDR8V40bM0,2026-12-11,confirmed,"Listed under ""Midfielders"" in Arsenal's official 2026/27 UCL List A article"
+kai-havertz,Kai Havertz,Arsenal,Forwards,FW,https://www.arsenal.com/news/arsenal-provide-champions-league-squad-for-202627-aTnDR8V40bM0,2026-12-11,confirmed,"Listed under ""Forwards"" in Arsenal's official 2026/27 UCL List A article"
+martin-degaard,Martin Ødegaard,Arsenal,Midfielders,MF,https://www.arsenal.com/news/arsenal-provide-champions-league-squad-for-202627-aTnDR8V40bM0,2026-12-11,confirmed,"Listed under ""Midfielders"" in Arsenal's official 2026/27 UCL List A article"
+mikel-merino,Mikel Merino,Arsenal,Midfielders,MF,https://www.arsenal.com/news/arsenal-provide-champions-league-squad-for-202627-aTnDR8V40bM0,2026-12-11,confirmed,"Listed under ""Midfielders"" in Arsenal's official 2026/27 UCL List A article"
+noni-madueke,Noni Madueke,Arsenal,Forwards,FW,https://www.arsenal.com/news/arsenal-provide-champions-league-squad-for-202627-aTnDR8V40bM0,2026-12-11,confirmed,"Listed under ""Forwards"" in Arsenal's official 2026/27 UCL List A article"
+riccardo-calafiori,Riccardo Calafiori,Arsenal,Defenders,DF,https://www.arsenal.com/news/arsenal-provide-champions-league-squad-for-202627-aTnDR8V40bM0,2026-12-11,confirmed,"Listed under ""Defenders"" in Arsenal's official 2026/27 UCL List A article"
+alejandro-garnacho,Alejandro Garnacho,Aston Villa,Midfielders / Winger,MF,https://www.avfc.co.uk/teams/men,2026-12-11,confirmed,On loan from Chelsea; club lists him under Midfielders with sub-label Winger; group follows club section (Winger alone would map to FW)
+boubacar-kamara,Boubacar Kamara,Aston Villa,Midfielders / Central Midfielder,MF,https://www.avfc.co.uk/teams/men,2026-12-11,confirmed,Section heading / sub-label as shown on squad page
+emi-buendia,Emi Buendía,Aston Villa,Midfielders / Attacking Midfielder,MF,https://www.avfc.co.uk/teams/men,2026-12-11,confirmed,Listed as Emiliano Buendía
+ibrahim-mbaye,Ibrahim Mbaye,Aston Villa,Midfielders / Winger,MF,https://www.avfc.co.uk/teams/men,2026-12-11,confirmed,Club lists him under Midfielders with sub-label Winger; group follows club section (Winger alone would map to FW)
+joao-gomes,João Gomes,Aston Villa,Midfielders / Central Midfielder,MF,https://www.avfc.co.uk/teams/men,2026-12-11,confirmed,Section heading / sub-label as shown on squad page
+matteo-ruggeri,Matteo Ruggeri,Aston Villa,Full Back,DF,https://www.avfc.co.uk/teams/men,2026-12-11,confirmed,Not in Atlético 2026-27 squad; moved to Aston Villa (Aug 2026); listed under Defenders as Full Back
+matty-cash,Matty Cash,Aston Villa,Defenders / Full Back,DF,https://www.avfc.co.uk/teams/men,2026-12-11,confirmed,Section heading / sub-label as shown on squad page
+davide-zappacosta,Davide Zappacosta,Atalanta,Difensori,DF,https://www.atalanta.it/news/preseason-2026-27-i-giocatori-convocati-per-l-inizio-della-preparazione,2026-12-11,confirmed,Club's 2026/27 preseason call-up list grouped by role (squad page player list did not render)
+lazar-samardzic,Lazar Samardzic,Atalanta,Centrocampisti,MF,https://www.atalanta.it/news/preseason-2026-27-i-giocatori-convocati-per-l-inizio-della-preparazione,2026-12-11,confirmed,Club's 2026/27 preseason call-up list grouped by role (squad page player list did not render)
+lorenzo-bernasconi,Lorenzo Bernasconi,Atalanta,Difensori,DF,https://www.atalanta.it/news/preseason-2026-27-i-giocatori-convocati-per-l-inizio-della-preparazione,2026-12-11,confirmed,Club's 2026/27 preseason call-up list grouped by role (squad page player list did not render)
+nicola-zalewski,Nicola Zalewski,Atalanta,Centrocampisti,MF,https://www.atalanta.it/news/preseason-2026-27-i-giocatori-convocati-per-l-inizio-della-preparazione,2026-12-11,confirmed,Club's 2026/27 preseason call-up list grouped by role (squad page player list did not render)
+breel-embolo,Breel Embolo,Atlanta United,Forward,FW,https://www.atlutd.com/roster/,2026-12-11,confirmed,Not on Monaco squad; moved Monaco > Rennes (2025) > Atlanta United (Aug 2026); read on Atlanta roster page (No. 36)
+ademola-lookman,Ademola Lookman,Atlético Madrid,Delantero,FW,https://www.atleticodemadrid.com/jugadores/ademola-olajade-alade-aylola-lookman-2026-2027,2026-12-11,confirmed,Profile 2026-2027; career lists Atalanta 2022-2026
+giuliano-simeone,Giuliano Simeone,Atlético Madrid,Centrocampista,MF,https://www.atleticodemadrid.com/jugadores/giuliano-simeone-baldini-2026-2027,2026-12-11,confirmed,Profile 2026-2027
+jonathan-david,Jonathan David,Atlético Madrid,Delantero,FW,https://www.atleticodemadrid.com/jugadores/jonathan-david-2026-2027-2,2026-12-11,confirmed,Profile 2026-2027; career Gent > Lille > Juventus > Atlético
+julian-alvarez,Julián Álvarez,Atlético Madrid,Delantero,FW,https://www.atleticodemadrid.com/jugadores/julian-alvarez-2026-2027,2026-12-11,confirmed,"Profile 2026-2027 ""Demarcación: Delantero"""
+lee-kang-in,Lee Kang-in,Atlético Madrid,Centrocampista,MF,https://www.atleticodemadrid.com/jugadores/kang-in-lee-2026-2027,2026-12-11,confirmed,Profile 2026-2027 (as Kang In Lee); career lists PSG 2023-2026
+marcos-llorente,Marcos Llorente,Atlético Madrid,Centrocampista,MF,https://www.atleticodemadrid.com/jugadores/marcos-llorente-moreno-2026-2027,2026-12-11,confirmed,Profile 2026-2027
+alex-baena,Álex Baena,Atlético Madrid,Centrocampista,MF,https://www.atleticodemadrid.com/jugadores/alejandro-baena-rodriguez-2026-2027,2026-12-11,confirmed,Profile 2026-2027 (Alejandro Baena Rodríguez)
+alex-grimaldo,Álex Grimaldo,Atlético Madrid,Defensa,DF,https://www.atleticodemadrid.com/jugadores/alejandro-grimaldo-garcia-2026-2027,2026-12-11,confirmed,Profile 2026-2027; career lists Leverkusen 2023-2026
+anthony-gordon,Anthony Gordon,Barcelona,Forward,FW,https://www.fcbarcelona.com/en/football/first-team/players,2026-12-11,confirmed,Listed under Forwards on first-team squad page
+dani-olmo,Dani Olmo,Barcelona,Midfielder,MF,https://www.fcbarcelona.com/en/football/first-team/players,2026-12-11,confirmed,Listed under Midfielders on first-team squad page
+eric-garcia,Eric García,Barcelona,Defender,DF,https://www.fcbarcelona.com/en/football/first-team/players,2026-12-11,confirmed,Listed under Defenders on first-team squad page
+fermin-lopez,Fermin López,Barcelona,Midfielder,MF,https://www.fcbarcelona.com/en/football/first-team/players,2026-12-11,confirmed,Listed under Midfielders on first-team squad page
+frenkie-de-jong,Frenkie de Jong,Barcelona,Midfielder,MF,https://www.fcbarcelona.com/en/football/first-team/players,2026-12-11,confirmed,Listed under Midfielders on first-team squad page
+gabriel-jesus,Gabriel Jesus,Barcelona,Forward,FW,https://www.fcbarcelona.com/en/football/first-team/players,2026-12-11,confirmed,Listed under Forwards on first-team squad page
+joao-cancelo,João Cancelo,Barcelona,Defender,DF,https://www.fcbarcelona.com/en/football/first-team/players,2026-12-11,confirmed,Listed under Defenders on first-team squad page
+karim-adeyemi,Karim Adeyemi,Barcelona,Forward,FW,https://www.fcbarcelona.com/en/football/first-team/players,2026-12-11,confirmed,Listed under Forwards on first-team squad page
+lamine-yamal,Lamine Yamal,Barcelona,Forward,FW,https://www.fcbarcelona.com/en/football/first-team/players,2026-12-11,confirmed,Listed under Forwards on first-team squad page
+raphinha,Raphinha,Barcelona,Forward,FW,https://www.fcbarcelona.com/en/football/first-team/players,2026-12-11,confirmed,Listed under Forwards on first-team squad page
+rodri,Rodri,Barcelona,Midfielder,MF,https://www.fcbarcelona.com/en/football/first-team/players,2026-12-11,confirmed,Listed under Midfielders on first-team squad page
+jens-petter-hauge,Jens Petter Hauge,Bodø/Glimt,Angrepsspiller,FW,https://www.glimt.no/lag,2026-12-11,confirmed,A-lag herrer squad page
+ole-didrik-blomberg,Ole Didrik Blomberg,Bodø/Glimt,Angrepsspiller,FW,https://www.glimt.no/lag,2026-12-11,confirmed,A-lag herrer squad page
+sondre-auklend,Sondre Auklend,Bodø/Glimt,Midtbanespiller,MF,https://www.glimt.no/lag,2026-12-11,confirmed,A-lag herrer squad page
+riccardo-orsolini,Riccardo Orsolini,Bologna,Attaccanti,FW,https://www.bolognafc.it/squadra/prima-squadra/,2026-12-11,confirmed,Listed under ATTACCANTI section heading
+kamory-doumbia,Kamory Doumbia,Brest,milieux de terrain,MF,https://www.sb29.bzh/effectif,2026-12-11,confirmed,Listed as 'Doumbia Kamory'; page squad heading says 2024-2025.
+mama-samba-balde,Mama Samba Baldé,Brest,attaquants,FW,https://www.sb29.bzh/effectif,2026-12-11,confirmed,Listed as 'Baldé Mama'; page squad heading says 2024-2025.
+costinha,Costinha,Brighton & Hove Albion,full-back,DF,https://www.brightonandhovealbion.com/player-detail-statistics-defender/451490,2026-12-11,confirmed,"Left Olympiacos for Brighton (summer 2026); profile bio: The Portuguese full-back (João Pedro Loureiro da Costa, ex-Olympiacos)"
+ibrahim-osman,Ibrahim Osman,Brighton & Hove Albion,Attackers,FW,https://www.brightonandhovealbion.com/first-team-men-squad,2026-12-11,confirmed,Not at Feyenoord now (loan ended); listed under 'Attackers' on parent club Brighton's squad page; his profile there names Nordsjælland and the Feyenoord loan
+pascal-gro,Pascal Groß,Brighton & Hove Albion,Midfielders,MF,https://www.brightonandhovealbion.com/first-team-men-squad,2026-12-11,confirmed,Left Dortmund for Brighton Jan 2026 (Brighton site confirms return from BVB); listed under Midfielders heading of squad page
+reo-hatate,Reo Hatate,Burnley,Midfielder,MF,https://www.burnleyfootballclub.com/player-profile/485038,2026-12-11,confirmed,Left Celtic for Burnley (Sept 2026); position read on Burnley profile
+couhaib-driouech,Couhaib Driouech,Celta Vigo,Forward,FW,https://rccelta.es/en/equipo/primer-equipo/,2026-12-11,confirmed,Left PSV Aug 2026; listed at Celta as 'C. Driouech'.
+daniel-svensson,Daniel Svensson,Dortmund,Defender,DF,https://www.bvb.de/de/en/teams/football/player/daniel-svensson.html,2026-12-11,confirmed,Profile; ex-FC Nordsjaelland
+emre-can,Emre Can,Dortmund,Midfield,MF,https://www.bvb.de/de/en/teams/football/player/emre-can.html,2026-12-11,confirmed,
+ethan-nwaneri,Ethan Nwaneri,Dortmund,Mittelfeld,MF,https://www.bvb.de/de/de/mannschaften/fussball/spieler/ethan-nwaneri.html,2026-12-11,confirmed,German profile; on loan from Arsenal since 09/2026
+fabio-silva,Fábio Silva,Dortmund,Sturm,FW,https://www.bvb.de/de/de/mannschaften/fussball/spieler/fabio-silva.html,2026-12-11,confirmed,"German profile; ex-Porto, Wolves"
+julian-ryerson,Julian Ryerson,Dortmund,Defender,DF,https://www.bvb.de/de/en/teams/football/player/julian-ryerson.html,2026-12-11,confirmed,"Profile; prev. clubs Union Berlin, Viking match"
+ramy-bensebaini,Ramy Bensebaini,Dortmund,Defender,DF,https://www.bvb.de/de/en/teams/football/player/ramy-bensebaini.html,2026-12-11,confirmed,
+jordan-larsson,Jordan Larsson,FC Copenhagen,Striker,FW,https://www.fck.dk/en/spiller/jordan-larsson,2026-12-11,confirmed,"Read on FCK's own player page (Men · Striker). Same page reports he was sold to Al-Ettifaq (24 Aug 2026); no official Al-Ettifaq page found, so the label is FCK's"
+mohamed-elyounoussi,Mohamed Elyounoussi,FC Copenhagen,Striker,FW,https://www.fck.dk/en/node/52704,2026-12-11,confirmed,FCK player profile
+viktor-claesson,Viktor Claesson,FC Copenhagen,Striker,FW,https://www.fck.dk/en/spiller/viktor-claesson,2026-12-11,confirmed,"Read on FCK's own player page (Men · Striker). He left FCK in May 2026 (reported move to IFK Värnamo); ifkvarnamo.se could not be loaded (SSL error), so the label is FCK's"
+aleksandr-mrynskiy,Aleksandr Mrynskiy,FC Kairat,Защитники,DF,https://fckairat.com/team/view/osnovnoj-sostav-fk-kajrat/2025/,2026-12-11,confirmed,Section heading ('Defenders') on Kairat 2025 season squad page (Russian); 2026 squad page has no roster
+damir-kasabulat,Damir Kasabulat,FC Kairat,Защитники,DF,https://fckairat.com/team/view/osnovnoj-sostav-fk-kajrat/2025/,2026-12-11,confirmed,Section heading ('Defenders') on Kairat 2025 season squad page (Russian)
+jorginho-costa,Jorginho Costa,FC Kairat,Нападающий,FW,https://fckairat.com/player/zhorzhino-9686/,2026-12-11,confirmed,"Kairat profile 'Жоржиньо', full name Jorge Gabriel Costa Monteiro; position 'Нападающий' (forward)"
+valeriy-gromyko,Valeriy Gromyko,FC Kairat,Полузащитники,MF,https://fckairat.com/team/view/osnovnoj-sostav-fk-kajrat/2025/,2026-12-11,confirmed,Section heading ('Midfielders') on Kairat 2025 season squad page; note the English team page (fckairat.com/en/team/osnovnye-komandy-en/) tags him 'Defenders' but that page has mislinked profiles and looks unreliable
+rasmus-kristensen,Rasmus Kristensen,FC Midtjylland,Forsvar,DF,https://www.fcm.dk/herreholdet/truppen/,2026-12-11,confirmed,Left Frankfurt for Midtjylland (summer 2026); listed as Rasmus Nissen Kristensen under Forsvar (defence)
+marko-pjaca,Marko Pjaca,FC Twente,Aanvaller,FW,https://fctwente.nl/teams/eerste-selectie/spelers,2026-12-11,confirmed,"No longer at Dinamo Zagreb; now FC Twente (No. 7), read on Twente first-team squad page"
+fares-chaibi,Fares Chaïbi,Frankfurt,Mittelfeld,MF,https://profis.eintracht.de/kader/fares-chaibi/,2026-12-11,confirmed,Header and Steckbrief both Mittelfeld
+mario-gotze,Mario Götze,Frankfurt,Mittelfeld,MF,https://profis.eintracht.de/kader/mario-goetze/,2026-12-11,confirmed,Header and Steckbrief both Mittelfeld
+bar-s-alper-y-lmaz,Barış Alper Yılmaz,Galatasaray,Forward,FW,https://www.galatasaray.org/en/p/53-baris-alper-yilmaz/2832,2026-12-11,confirmed,Also listed as Forward on the squad page
+eren-elmal,Eren Elmalı,Galatasaray,Defender,DF,https://www.galatasaray.org/en/pl/squad/48,2026-12-11,confirmed,
+gabriel-sara,Gabriel Sara,Galatasaray,Midfielder,MF,https://www.galatasaray.org/en/pl/squad/48,2026-12-11,confirmed,Listed as 8 - Gabriel Davi Gomes Sara
+leroy-sane,Leroy Sané,Galatasaray,Forward,FW,https://www.galatasaray.org/en/pl/squad/48,2026-12-11,confirmed,Listed as 10 - Leroy Aziz Sané
+rafael-leao,Rafael Leão,Galatasaray,Forward,FW,https://www.galatasaray.org/en/pl/squad/48,2026-12-11,confirmed,
+roland-sallai,Roland Sallai,Galatasaray,Forward,FW,https://www.galatasaray.org/en/pl/squad/48,2026-12-11,confirmed,Club says Forward (FBref has DF/MF)
+yunus-akgun,Yunus Akgün,Galatasaray,Forward,FW,https://www.galatasaray.org/en/pl/squad/48,2026-12-11,confirmed,
+ilkay-gundogan,İlkay Gündoğan,Galatasaray,Midfielder,MF,https://www.galatasaray.org/en/pl/squad/48,2026-12-11,confirmed,
+nicolas-capaldo,Nicolás Capaldo,Hamburger SV,Midfielder,MF,https://www.hsv.de/en/first-team/players/nicolas-capaldo,2026-12-11,confirmed,"Not on Salzburg squad; joined HSV from Salzburg July 2025 (hsv.de); English profile says Midfielder, but per search snippet another HSV profile variant says 'Abwehr'"
+aleksandar-stankovic,Aleksandar Stanković,Inter,Centrocampisti,MF,https://www.inter.it/it/teams/prima-squadra,2026-12-11,confirmed,Listed under Centrocampisti (CC)
+carlos-augusto,Carlos Augusto,Inter,Difensori,DF,https://www.inter.it/it/teams/prima-squadra,2026-12-11,confirmed,Listed under Difensori (DIF); surname shown as Zopolato Neves
+curtis-jones,Curtis Jones,Inter,Centrocampisti,MF,https://www.inter.it/it/teams/prima-squadra,2026-12-11,confirmed,Listed under Centrocampisti (CC)
+djed-spence,Djed Spence,Inter,Difensori,DF,https://www.inter.it/it/teams/prima-squadra,2026-12-11,confirmed,Listed under Difensori (DIF)
+federico-dimarco,Federico Dimarco,Inter,Difensori,DF,https://www.inter.it/it/teams/prima-squadra,2026-12-11,confirmed,Listed under Difensori (DIF)
+hakan-calhanoglu,Hakan Çalhanoğlu,Inter,Centrocampisti,MF,https://www.inter.it/it/teams/prima-squadra,2026-12-11,confirmed,Listed under Centrocampisti (CC)
+john-stones,John Stones,Inter,Difensori,DF,https://www.inter.it/it/teams/prima-squadra,2026-12-11,confirmed,Listed under Difensori (DIF)
+manuel-akanji,Manuel Akanji,Inter,Difensori,DF,https://www.inter.it/it/teams/prima-squadra,2026-12-11,confirmed,Listed under Difensori (DIF)
+andrea-cambiaso,Andrea Cambiaso,Juventus,Defenders,DF,https://www.juventus.com/en/teams/first-team-men/squad/,2026-12-11,confirmed,
+edon-zhegrova,Edon Zhegrova,Juventus,Forwards,FW,https://www.juventus.com/en/teams/first-team-men/squad/,2026-12-11,confirmed,
+francisco-conceicao,Francisco Conceição,Juventus,Forwards,FW,https://www.juventus.com/en/teams/first-team-men/squad/,2026-12-11,confirmed,
+juan-david-cabal,Juan David Cabal,Juventus,Defenders,DF,https://www.juventus.com/en/teams/first-team-men/squad/,2026-12-11,confirmed,
+kenan-y-ld-z,Kenan Yıldız,Juventus,Forwards,FW,https://www.juventus.com/en/teams/first-team-men/squad/,2026-12-11,confirmed,Listed as Kenan Yildiz
+nicolas-gonzalez,Nicolás González (Atlético Madrid),Juventus,Midfielder,MF,https://www.juventus.com/en/teams/first-team-men/squad/nicolas-ivan-gonzalez,2026-12-11,confirmed,"Not in Atlético 2026-27 squad (loan ended June 2026); back at Juventus, #31 under Midfielders on squad page; profile Nicolás Iván González, Argentine, b. 1998-04-06"
+pierre-kalulu,Pierre Kalulu,Juventus,Defenders,DF,https://www.juventus.com/en/teams/first-team-men/squad/,2026-12-11,confirmed,
+randal-kolo-muani,Randal Kolo Muani,Juventus,Forward,FW,https://www.juventus.com/en/teams/first-team-men/squad/randal-kolo-muani,2026-12-11,confirmed,Not in Tottenham squad; joined Juventus permanently (Aug 2026); profile says Forward
+teun-koopmeiners,Teun Koopmeiners,Juventus,Midfielders,MF,https://www.juventus.com/en/teams/first-team-men/squad/,2026-12-11,confirmed,
+weston-mckennie,Weston McKennie,Juventus,Midfielders,MF,https://www.juventus.com/en/teams/first-team-men/squad/,2026-12-11,confirmed,
+ebrima-colley,Ebrima Colley,Konyaspor,Orta Saha,MF,https://konyaspor.org.tr/futbolcular,2026-12-11,confirmed,"On loan from YB to Konyaspor 2026/27 (bscyb.ch Abgaenge + konyaspor.org.tr news, which calls him kanat oyuncusu/winger); squad page lists him under Orta Saha (midfield)"
+andres-andrade-cedeno,Andrés Andrade Cedeño,LASK,Verteidigung,DF,https://lask.at/de/m/teams/pros,2026-12-11,confirmed,Listed as Andres Andrade #16 (tag ABW)
+junior-dibango,Junior Dibango,LASK,Verteidigung,DF,https://lask.at/de/m/teams/pros,2026-12-11,confirmed,"LASK lists him as Yvan Dibango #25 (tag ABW, Cameroon, b. 2002-03-10); ""Junior"" not on the page; only Dibango in the squad"
+kasper-j-rgensen,Kasper Jørgensen,LASK,Verteidigung,DF,https://lask.at/de/m/teams/pros,2026-12-11,confirmed,Listed as Kasper Jörgensen #20 (tag ABW)
+krystof-danek,Kryštof Daněk,LASK,Mittelfeld,MF,https://lask.at/de/m/teams/pros,2026-12-11,confirmed,Listed as Krystof Danek #9 (tag MF)
+robert-ljubicic,Robert Ljubicic,LASK,Mittelfeld,MF,https://lask.at/de/m/teams/pros,2026-12-11,confirmed,Listed #10 (tag MF)
+davide-frattesi,Davide Frattesi,Lazio,Midfielder,MF,https://www.sslazio.it/en/player/davide-frattesi,2026-12-11,confirmed,Not in Inter squad; on loan at Lazio; profile Role: Midfielder (no. 16 / DOB 22.09.1999)
+joel-monteiro,Joel Monteiro,Lecce,Esterno offensivo,FW,https://uslecce.it/giocatori/?squadra=prima-squadra&stagione=2026-2027,2026-12-11,confirmed,Left YB for Lecce (listed under Abgaenge on bscyb.ch); Lecce 2026-27 squad label Esterno offensivo (attacking wide player) -> FW; profile https://uslecce.it/giocatori/joel-monteiro/
+gabriel-gudmundsson,Gabriel Gudmundsson,Leeds United,Defender,DF,https://www.leedsunited.com/en/teams/mens/gabriel-gudmundsson,2026-12-11,confirmed,No longer on Lille squad; joined Leeds from Lille July 2025 (Leeds site); read on Leeds profile
+abdallah-sima,Abdallah Sima,Lens,Attaquant,FW,https://www.rclens.fr/fr/equipe-premiere/effectif/joueurs,2026-12-11,confirmed,Squad page 2026/2027 heading ATTAQUANT
+florian-thauvin,Florian Thauvin,Lens,Attaquant,FW,https://www.rclens.fr/fr/equipe-premiere/effectif/joueurs,2026-12-11,confirmed,Squad page 2026/2027 heading ATTAQUANT
+matthieu-udol,Matthieu Udol,Lens,Défenseur,DF,https://www.rclens.fr/fr/equipe-premiere/effectif/joueurs,2026-12-11,confirmed,Squad page 2026/2027 heading DÉFENSEUR
+eliesse-ben-seghir,Eliesse Ben Seghir,Leverkusen,Striker,FW,https://www.bayer04.de/en-us/team/werkself/bayer-04-leverkusen,2026-12-11,confirmed,
+ibrahim-maza,Ibrahim Maza,Leverkusen,Midfield,MF,https://www.bayer04.de/en-us/team/werkself/bayer-04-leverkusen,2026-12-11,confirmed,
+lucas-vazquez,Lucas Vázquez,Leverkusen,Defence,DF,https://www.bayer04.de/en-us/team/werkself/bayer-04-leverkusen,2026-12-11,confirmed,
+malik-tillman,Malik Tillman,Leverkusen,Midfield,MF,https://www.bayer04.de/en-us/team/werkself/bayer-04-leverkusen,2026-12-11,confirmed,
+nathan-tella,Nathan Tella,Leverkusen,Striker,FW,https://www.bayer04.de/en-us/team/werkself/bayer-04-leverkusen,2026-12-11,confirmed,
+robert-andrich,Robert Andrich,Leverkusen,Midfield,MF,https://www.bayer04.de/en-us/team/werkself/bayer-04-leverkusen,2026-12-11,confirmed,
+hakon-haraldsson,Hákon Haraldsson,Lille,Attaquants,FW,https://www.losc.fr/effectif/lille/76,2026-12-11,confirmed,Listed under 'Attaquants' on LOSC men's squad page; note the older-style profile https://www.losc.fr/joueurs/hakon-haraldsson says 'Milieu de terrain' (official site inconsistent)
+osame-sahraoui,Osame Sahraoui,Lille,Attaquants,FW,https://www.losc.fr/effectif/lille/76,2026-12-11,confirmed,Listed under 'Attaquants' on LOSC men's squad page
+alexis-mac-allister,Alexis Mac Allister,Liverpool,Midfielder,MF,https://www.liverpoolfc.com/teams/mens-team,2026-12-11,confirmed,Read from the squad page's embedded player data
+bradley-barcola,Bradley Barcola,Liverpool,Forward,FW,https://www.liverpoolfc.com/teams/mens-team,2026-12-11,confirmed,Read from the squad page's embedded player data (profile /teams/mens-team/bradley-barcola)
+cody-gakpo,Cody Gakpo,Liverpool,Forward,FW,https://www.liverpoolfc.com/teams/mens-team,2026-12-11,confirmed,Read from the squad page's embedded player data
+dominik-szoboszlai,Dominik Szoboszlai,Liverpool,Midfielder,MF,https://www.liverpoolfc.com/teams/mens-team,2026-12-11,confirmed,Read from the squad page's embedded player data
+florian-wirtz,Florian Wirtz,Liverpool,Midfielder,MF,https://www.liverpoolfc.com/teams/mens-team,2026-12-11,confirmed,Read from the squad page's embedded player data
+jeremie-frimpong,Jeremie Frimpong,Liverpool,Defender,DF,https://www.liverpoolfc.com/teams/mens-team,2026-12-11,confirmed,Read from the squad page's embedded player data
+rio-ngumoha,Rio Ngumoha,Liverpool,Forward,FW,https://www.liverpoolfc.com/teams/mens-team,2026-12-11,confirmed,Read from the squad page's embedded player data
+ronald-araujo,Ronald Araújo,Liverpool,Defender,DF,https://www.liverpoolfc.com/teams/mens-team,2026-12-11,confirmed,Read from the squad page's embedded player data (listed as Ronald Araujo)
+silas-katompa,Silas Katompa,Mainz 05,Sturm,FW,https://www.mainz05.de/tab/kader,2026-12-11,confirmed,"Not on Red Star squad (was on loan there 2024/25); at Mainz since Jan 2026 per mainz05.de transfer news (Silas Katompa Mvumpa, ex-Stuttgart/Red Star loan)"
+andrey-santos,Andrey Santos,Manchester Utd,Midfielders,MF,https://www.manutd.com/en/players-and-staff/first-team,2026-12-11,confirmed,#17 under Midfielders section heading
+bruno-fernandes,Bruno Fernandes,Manchester Utd,Midfielders,MF,https://www.manutd.com/en/players-and-staff/first-team,2026-12-11,confirmed,#8 under Midfielders section heading
+bryan-mbeumo,Bryan Mbeumo,Manchester Utd,Forwards,FW,https://www.manutd.com/en/players-and-staff/first-team,2026-12-11,confirmed,#19 under Forwards section heading
+diogo-dalot,Diogo Dalot,Manchester Utd,Defenders,DF,https://www.manutd.com/en/players-and-staff/first-team,2026-12-11,confirmed,#2 under Defenders section heading
+marcus-rashford,Marcus Rashford,Manchester Utd,Forwards,FW,https://www.manutd.com/en/players-and-staff/first-team,2026-12-11,confirmed,#9 under Forwards section heading
+matheus-cunha,Matheus Cunha,Manchester Utd,Forwards,FW,https://www.manutd.com/en/players-and-staff/first-team,2026-12-11,confirmed,#10 under Forwards section heading
+emerson-palmieri,Emerson Palmieri,Marseille,Defenders,DF,https://www.om.fr/en/team/men,2026-12-11,confirmed,Squad page heading.
+igor-paixao,Igor Paixão,Marseille,Attackers,FW,https://www.om.fr/en/team/men,2026-12-11,confirmed,Squad page heading.
+timothy-weah,Timothy Weah,Marseille,Defenders,DF,https://www.om.fr/en/team/men,2026-12-11,confirmed,Squad page heading.
+christian-pulisic,Christian Pulisic,Milan,Midfielders,MF,https://www.acmilan.com/en/teams/men-first-team,2026-12-11,confirmed,Listed under the 'Midfielders' heading on Milan's 2026/27 squad page
+denis-zakaria,Denis Zakaria,Monaco,Midfielder,MF,https://www.asmonaco.com/en/pros/players,2026-12-11,confirmed,Listed under Midfielders on Monaco 2026-27 squad page
+jordan-teze,Jordan Teze,Monaco,Defender,DF,https://www.asmonaco.com/en/pros/players,2026-12-11,confirmed,Listed under Defenders on Monaco 2026-27 squad page
+takumi-minamino,Takumi Minamino,Monaco,Midfielder,MF,https://www.asmonaco.com/en/pros/players,2026-12-11,confirmed,Listed under Midfielders on Monaco 2026-27 squad page
+vanderson,Vanderson,Monaco,Defender,DF,https://www.asmonaco.com/en/pros/players,2026-12-11,confirmed,Listed under Defenders on Monaco 2026-27 squad page
+mitchel-bakker,Mitchel Bakker,NEC Nijmegen,Verdediger,DF,https://www.nec-nijmegen.nl/teams/speler/mitchel-bakker.htm,2026-12-11,confirmed,"No longer at Lille; now N.E.C. (profile career lists LOSC Lille 2024-2025, Atalanta, PSG, Leverkusen)"
+david-neres,David Neres,Napoli,Attaccanti,FW,https://sscnapoli.it/stagione/rosa,2026-12-11,confirmed,Rosa 2026/2027; #7
+giovanni-di-lorenzo,Giovanni Di Lorenzo,Napoli,Difensori,DF,https://sscnapoli.it/stagione/rosa,2026-12-11,confirmed,Rosa 2026/2027; #22
+kevin-de-bruyne,Kevin De Bruyne,Napoli,Centrocampisti,MF,https://sscnapoli.it/stagione/rosa,2026-12-11,confirmed,Rosa 2026/2027; #11
+leonardo-spinazzola,Leonardo Spinazzola,Napoli,Difensori,DF,https://sscnapoli.it/stagione/rosa,2026-12-11,confirmed,Rosa 2026/2027; #37
+mathias-olivera,Mathías Olivera,Napoli,Difensori,DF,https://sscnapoli.it/stagione/rosa,2026-12-11,confirmed,Rosa 2026/2027; #17
+matteo-politano,Matteo Politano,Napoli,Attaccanti,FW,https://sscnapoli.it/stagione/rosa,2026-12-11,confirmed,Rosa 2026/2027; #21
+noa-lang,Noa Lang,Napoli,Attaccanti,FW,https://sscnapoli.it/stagione/rosa,2026-12-11,confirmed,Rosa 2026/2027; listed as Noa Noell Lang #70
+scott-mctominay,Scott McTominay,Napoli,Centrocampisti,MF,https://sscnapoli.it/stagione/rosa,2026-12-11,confirmed,Rosa 2026/2027; #8
+anthony-elanga,Anthony Elanga,Newcastle,Forward,FW,https://newcastleunited.com/en/teams/mens-team,2026-12-11,confirmed,#19
+harvey-barnes,Harvey Barnes,Newcastle,Forward,FW,https://newcastleunited.com/en/teams/mens-team,2026-12-11,confirmed,#11
+jacob-murphy,Jacob Murphy,Newcastle,Midfielder,MF,https://newcastleunited.com/en/teams/mens-team,2026-12-11,confirmed,#23
+joe-willock,Joe Willock,Newcastle,Midfielder,MF,https://newcastleunited.com/en/teams/mens-team,2026-12-11,confirmed,#28
+lewis-hall,Lewis Hall,Newcastle,Defender,DF,https://newcastleunited.com/en/teams/mens-team,2026-12-11,confirmed,#3
+nick-woltemade,Nick Woltemade,Newcastle,Forward,FW,https://newcastleunited.com/en/teams/mens-team,2026-12-11,confirmed,Listed in Newcastle's On Loan section (#27); Juventus squad page also lists him under Forwards
+tino-livramento,Tino Livramento,Newcastle,Defender,DF,https://newcastleunited.com/en/teams/mens-team,2026-12-11,confirmed,#2
+chiquinho,Chiquinho,Olympiacos,Midfielders,MF,https://www.olympiacos.org/en/team/,2026-12-11,confirmed,Listed under MIDFIELDERS section heading
+gelson-martins,Gelson Martins,Olympiacos,Midfielders,MF,https://www.olympiacos.org/en/team/,2026-12-11,confirmed,Listed under MIDFIELDERS section heading
+santiago-hezze,Santiago Hezze,Olympiacos,Midfielders,MF,https://www.olympiacos.org/en/team/,2026-12-11,confirmed,Listed under MIDFIELDERS section heading
+antoine-griezmann,Antoine Griezmann,Orlando City SC,Forward,FW,https://www.orlandocitysc.com/roster/,2026-12-11,confirmed,Not in Atlético 2026-27 squad; joined Orlando City (MLS) July 2026; listed #7 Forward on active roster
+dennis-man,Dennis Man,PSV,Aanvaller,FW,https://www.psv.nl/teams,2026-12-11,confirmed,
+filip-kostic,Filip Kostić,PSV,Verdediger,DF,https://www.psv.nl/teams,2026-12-11,confirmed,
+guus-til,Guus Til,PSV,Middenvelder,MF,https://www.psv.nl/teams,2026-12-11,confirmed,
+ivan-perisic,Ivan Perišić,PSV,Aanvaller,FW,https://www.psv.nl/teams,2026-12-11,confirmed,
+jerdy-schouten,Jerdy Schouten,PSV,Middenvelder,MF,https://www.psv.nl/teams,2026-12-11,confirmed,
+lutsharel-geertruida,Lutsharel Geertruida,PSV,Verdediger,DF,https://www.psv.nl/teams,2026-12-11,confirmed,
+mauro-junior,Mauro Júnior,PSV,Verdediger,DF,https://www.psv.nl/teams,2026-12-11,confirmed,Also profile https://www.psv.nl/teams/speler/mauro-junior
+paul-wanner,Paul Wanner,PSV,Middenvelder,MF,https://www.psv.nl/teams,2026-12-11,confirmed,
+ruben-van-bommel,Ruben van Bommel,PSV,Aanvaller,FW,https://www.psv.nl/teams,2026-12-11,confirmed,
+ryan-flamingo,Ryan Flamingo,PSV,Verdediger,DF,https://www.psv.nl/teams,2026-12-11,confirmed,
+sergino-dest,Sergiño Dest,PSV,Verdediger,DF,https://www.psv.nl/teams,2026-12-11,confirmed,
+sven-mijnans,Sven Mijnans,PSV,Middenvelder,MF,https://www.psv.nl/teams,2026-12-11,confirmed,
+achraf-hakimi,Achraf Hakimi,Paris SG,Défenseur,DF,https://www.psg.fr/equipes/equipe-premiere/effectif,2026-12-11,confirmed,PSG first-team squad page
+fabian-ruiz-pena,Fabián Ruiz Peña,Paris SG,Milieu de terrain,MF,https://www.psg.fr/equipes/equipe-premiere/effectif,2026-12-11,confirmed,PSG squad page lists him as 'Fabián Ruiz'
+ferran-torres,Ferran Torres,Paris SG,Attaquant,FW,https://www.psg.fr/equipes/equipe-premiere/effectif,2026-12-11,confirmed,PSG squad page shows him as 'Ferran' (No. 9)
+lucas-digne,Lucas Digne,Paris SG,Défenseur,DF,https://www.psg.fr/equipes/equipe-premiere/effectif,2026-12-11,confirmed,PSG first-team squad page
+maghnes-akliouche,Maghnes Akliouche,Paris SG,Milieu de terrain,MF,https://www.psg.fr/equipes/equipe-premiere/effectif,2026-12-11,confirmed,PSG first-team squad page
+mika-godts,Mika Godts,Paris SG,Attaquant,FW,https://www.psg.fr/equipes/equipe-premiere/effectif,2026-12-11,confirmed,PSG first-team squad page
+nuno-mendes,Nuno Mendes,Paris SG,Défenseur,DF,https://www.psg.fr/equipes/equipe-premiere/effectif,2026-12-11,confirmed,PSG first-team squad page
+senny-mayulu,Senny Mayulu,Paris SG,Milieu de terrain,MF,https://www.psg.fr/equipes/equipe-premiere/effectif,2026-12-11,confirmed,PSG first-team squad page
+vitinha,Vitinha,Paris SG,Milieu de terrain,MF,https://www.psg.fr/equipes/equipe-premiere/effectif,2026-12-11,confirmed,PSG first-team squad page
+warren-zaire-emery,Warren Zaïre-Emery,Paris SG,Milieu de terrain,MF,https://www.psg.fr/equipes/equipe-premiere/effectif,2026-12-11,confirmed,PSG first-team squad page
+antonio-nusa,Antonio Nusa,RB Leipzig,Forwards,FW,https://rbleipzig.com/en/teams-mens,2026-12-11,confirmed,Squad page heading.
+benjamin-henrichs,Benjamin Henrichs,RB Leipzig,Defenders,DF,https://rbleipzig.com/en/teams-mens,2026-12-11,confirmed,Squad page heading.
+brajan-gruda,Brajan Gruda,RB Leipzig,Midfielders,MF,https://rbleipzig.com/en/teams-mens,2026-12-11,confirmed,Squad page heading; club news calls him an attacking player (profile not readable).
+christoph-baumgartner,Christoph Baumgartner,RB Leipzig,Midfielders,MF,https://rbleipzig.com/en/teams-mens,2026-12-11,confirmed,Squad page heading.
+ezechiel-banzuzi,Ezechiel Banzuzi,RB Leipzig,Midfielders,MF,https://rbleipzig.com/en/teams-mens,2026-12-11,confirmed,Squad page heading.
+johan-bakayoko,Johan Bakayoko,RB Leipzig,Forwards,FW,https://rbleipzig.com/en/teams-mens,2026-12-11,confirmed,Left PSV; now RB Leipzig (joined from PSV July 2025 per rbleipzig.com). Squad page heading.
+nicolas-seiwald,Nicolas Seiwald,RB Leipzig,Midfielders,MF,https://rbleipzig.com/en/teams-mens,2026-12-11,confirmed,Squad page heading.
+ridle-baku,Ridle Baku,RB Leipzig,Defenders,DF,https://rbleipzig.com/en/teams-mens,2026-12-11,confirmed,Squad page heading.
+abde-ezzalzouli,Abde Ezzalzouli,Real Betis,delanteros / Extremo Izq.,FW,https://www.realbetisbalompie.es/primer-equipo/plantilla,2026-12-11,confirmed,Listed as 'Ez Abde' (profile slug a-ezzalzouli)
+antony,Antony,Real Betis,delanteros / Extremo Der.,FW,https://www.realbetisbalompie.es/primer-equipo/plantilla,2026-12-11,confirmed,Section heading / position label on squad page
+isco,Isco,Real Betis,centrocampistas / Mediapunta,MF,https://www.realbetisbalompie.es/primer-equipo/plantilla,2026-12-11,confirmed,Section heading / position label on squad page
+yangel-herrera,Yangel Herrera,Real Sociedad,Midfielders,MF,https://www.realsociedad.eus/en/team/squad/Real-Sociedad,2026-12-11,confirmed,Transferred from Girona to Real Sociedad (Sept 2025); #21 under Midfielders section heading
+mirko-ivanic,Mirko Ivanić,Red Star,Midfielder,MF,https://www.crvenazvezdafk.com/en/timovi/prvi-tim,2026-12-11,confirmed,First-team page heading Midfielder (card label Midfield)
+donyell-malen,Donyell Malen,Roma,Forwards,FW,https://www.asroma.com/en/men/players-and-staff,2026-12-11,confirmed,Listed under FORWARDS on Roma men's squad page
+matias-soule,Matìas Soulé,Roma,Forwards,FW,https://www.asroma.com/en/men/players-and-staff,2026-12-11,confirmed,Listed under FORWARDS on Roma men's squad page (as 'Matias Soulé')
+nahuel-molina,Nahuel Molina,Roma,Defenders,DF,https://www.asroma.com/en/men/players-and-staff,2026-12-11,confirmed,Listed under DEFENDERS on Roma men's squad page
+veljko-simic,Veljko Simić,Sabah FK,YARIMMÜDAFİƏÇİ,MF,https://sabahfc.az/teams,2026-12-11,confirmed,Listed as 'Velko Simiç' #21 (profile https://sabahfc.az/player/102); Azerbaijani for midfielder.
+alisson-santana,Alisson Santana,Shakhtar D.,Midfielder,MF,https://shakhtar.com/en/players/first-team/,2026-12-11,confirmed,Player card label Midfielder
+eguinaldo,Eguinaldo,Shakhtar D.,Midfielder,MF,https://shakhtar.com/en/players/first-team/,2026-12-11,confirmed,Player card label Midfielder
+newerton,Newerton,Shakhtar D.,Midfielder,MF,https://shakhtar.com/en/players/first-team/,2026-12-11,confirmed,Club spells name Newertton; player card label Midfielder
+david-moses,David Moses,Slavia Prague,záložník,MF,https://www.slavia.cz/cze/rosters/1,2026-12-11,confirmed,Listed as záložník (midfielder)
+emmanuel-ayaosi,Emmanuel Ayaosi,Slavia Prague,záložník,MF,https://www.slavia.cz/cze/rosters/1,2026-12-11,confirmed,Listed as záložník (midfielder)
+lukas-provod,Lukáš Provod,Slavia Prague,záložník,MF,https://www.slavia.cz/cze/rosters/1,2026-12-11,confirmed,Listed as záložník (midfielder)
+mubarak-suleiman,Mubarak Suleiman,Slavia Prague,záložník,MF,https://www.slavia.cz/cze/rosters/1,2026-12-11,confirmed,Listed as záložník (midfielder)
+oskar-kubiak,Oskar Kubiak,Slavia Prague,záložník,MF,https://www.slavia.cz/cze/rosters/1,2026-12-11,confirmed,Listed as záložník (midfielder)
+tomas-vlcek,Tomáš Vlček,Slavia Prague,obránce,DF,https://www.slavia.cz/cze/rosters/1,2026-12-11,confirmed,Listed as obránce (defender)
+wiktor-nowak,Wiktor Nowak,Slavia Prague,záložník,MF,https://www.slavia.cz/cze/rosters/1,2026-12-11,confirmed,Listed as záložník (midfielder)
+stepan-chaloupek,Štěpán Chaloupek,Slavia Prague,obránce,DF,https://www.slavia.cz/cze/rosters/1,2026-12-11,confirmed,Listed as obránce (defender)
+cesar-blackman,César Blackman,Slovan Bratislava,Obrancovia,DF,https://www.skslovan.com/hraci/?hrac=supiska,2026-12-11,confirmed,Listed as 'Cesar Blackman'.
+kenan-bajric,Kenan Bajrić,Slovan Bratislava,Obrancovia,DF,https://www.skslovan.com/hraci/?hrac=supiska,2026-12-11,confirmed,
+nino-marcelli,Nino Marcelli,Slovan Bratislava,Útočníci,FW,https://www.skslovan.com/hraci/?hrac=supiska,2026-12-11,confirmed,
+tigran-barseghyan,Tigran Barseghyan,Slovan Bratislava,Stredopoliari,MF,https://www.skslovan.com/hraci/?hrac=supiska,2026-12-11,confirmed,
+otar-kiteishvili,Otar Kiteishvili,Sturm Graz,Midfielders,MF,https://sksturm.at/en/t/profis/squad,2026-12-11,confirmed,Listed under the 'Midfielders' heading; his profile page also shows 'Midfielders'
+seedy-jatta,Seedy Jatta,Sturm Graz,Forwards,FW,https://sksturm.at/en/t/profis/squad,2026-12-11,confirmed,Listed under the 'Forwards' heading
+bilal-el-khannouss,Bilal El Khannouss,Stuttgart,Mittelfeld,MF,https://www.vfb.de/de/vfb/profis/kader/,2026-12-11,confirmed,Squad page heading MITTELFELD
+chris-fuhrich,Chris Führich,Stuttgart,Mittelfeld,MF,https://www.vfb.de/de/vfb/profis/kader/,2026-12-11,confirmed,Squad page heading MITTELFELD
+deniz-undav,Deniz Undav,Stuttgart,Sturm,FW,https://www.vfb.de/de/vfb/profis/kader/,2026-12-11,confirmed,Squad page heading STURM
+jamie-leweling,Jamie Leweling,Stuttgart,Sturm,FW,https://www.vfb.de/de/vfb/profis/kader/,2026-12-11,confirmed,Squad page heading STURM
+josha-vagnoman,Josha Vagnoman,Stuttgart,Abwehr,DF,https://www.vfb.de/de/vfb/profis/kader/,2026-12-11,confirmed,Squad page heading ABWEHR
+maximilian-mittelstadt,Maximilian Mittelstädt,Stuttgart,Abwehr,DF,https://www.vfb.de/de/vfb/profis/kader/,2026-12-11,confirmed,Squad page heading ABWEHR
+moussa-kounfolo-yeo,Moussa Kounfolo Yeo,Swansea City,Midfielder,MF,https://www.swanseacity.com/player/572,2026-12-11,confirmed,Not on Salzburg squad; joined Swansea from Salzburg summer 2026; profile position 'Midfielder' though its bio text calls him 'Forward Yeo'
+archie-gray,Archie Gray,Tottenham,Midfielder,MF,https://www.tottenhamhotspur.com/teams/mens/squad,2026-12-11,confirmed,Squad label England Midfielder
+destiny-udogie,Destiny Udogie,Tottenham,Defender,DF,https://www.tottenhamhotspur.com/teams/mens/squad,2026-12-11,confirmed,Squad label Italy Defender
+pedro-porro,Pedro Porro,Tottenham,Defender,DF,https://www.tottenhamhotspur.com/teams/mens/squad,2026-12-11,confirmed,Squad label Spain Defender
+wilson-odobert,Wilson Odobert,Tottenham,Midfielder,MF,https://www.tottenhamhotspur.com/teams/mens/squad,2026-12-11,confirmed,Squad label France Midfielder
+xavi-simons,Xavi Simons,Tottenham,Midfielder,MF,https://www.tottenhamhotspur.com/teams/mens/squad,2026-12-11,confirmed,Squad label Netherlands Midfielder
+arnau-martinez,Arnau Martinez,Valencia,Defenders,DF,https://www.valenciacf.com/team-first-team,2026-12-11,confirmed,Left Girona for Valencia (official 26 Aug 2026); #22 under Defenders section heading
+arnaut-danjuma,Arnaut Danjuma,Valencia,Forwards,FW,https://www.valenciacf.com/team-first-team,2026-12-11,confirmed,No longer at Girona; #7 under Forwards section heading at Valencia
+filip-ugrinic,Filip Ugrinic,Valencia,Midfielders,MF,https://www.valenciacf.com/team-first-team,2026-12-11,confirmed,Not on YB squad; joined Valencia from YB Aug 2025 (valenciacf.com statement)
+henrik-bj-rdal,Henrik Bjørdal,Viking,Midtbanespiller,MF,https://www.vikingfotball.no/lag,2026-12-11,confirmed,A-lag menn squad page
+peter-christiansen,Peter Christiansen,Viking,Angrepsspiller,FW,https://www.vikingfotball.no/lag,2026-12-11,confirmed,A-lag menn squad page
+zlatko-tripic,Zlatko Tripić,Viking,Angrepsspiller,FW,https://www.vikingfotball.no/lag,2026-12-11,confirmed,A-lag menn squad page
+alberto-moleiro,Alberto Moleiro,Villarreal,Midfielder,MF,https://villarrealcf.es/en/player/moleiro/,2026-12-11,confirmed,
+nicolas-pepe,Nicolas Pépé,Villarreal,Forward,FW,https://villarrealcf.es/en/player/nicolas-pepe/,2026-12-11,confirmed,
+pape-gueye,Pape Gueye,Villarreal,Midfielder,MF,https://villarrealcf.es/en/player/pape-gueye/,2026-12-11,confirmed,
+tajon-buchanan,Tajon Buchanan,Villarreal,Midfielder,MF,https://villarrealcf.es/en/player/buchanan/,2026-12-11,confirmed,
+tani-oluwaseyi,Tani Oluwaseyi,Villarreal,Forward,FW,https://villarrealcf.es/en/player/tani-oluwaseyi/,2026-12-11,confirmed,
+sandro-lauper,Sandro Lauper,Young Boys,Mittelfeld,MF,https://www.bscyb.ch/kader,2026-12-11,confirmed,Squad page heading Mittelfeld
+david-doudera,David Douděra,,,,,2026-12-11,unconfirmed,Not on current Slavia A-team roster; current club not found (search budget exhausted)
+joao-palhinha,João Palhinha,,,,,2026-12-11,unconfirmed,Not in Tottenham squad (loan ended 2026); 2026/27 club unclear in reports (Sporting CP or Bayern); no official page read
+oscar-dorley,Oscar Dorley,,,,,2026-12-11,unconfirmed,Not on current Slavia A-team roster; current club not found (search budget exhausted)
+rodinei,Rodinei,,,,,2026-12-11,unconfirmed,Not in Olympiacos squad; reportedly joined Santos (Sept 2026) per unofficial source; no official club page read
+ronael-pierre-gabriel,Ronaël Pierre-Gabriel,,,,,2026-12-11,unconfirmed,Current club unclear (aggregators conflict: Dinamo Zagreb / Mainz / Greek club); Dinamo site returned 403; search budget ran out before an official page was found
+remy-cabella,Rémy Cabella,,,,,2026-12-11,unconfirmed,Not on Lille squad; current club unclear (Olympiacos / Nantes loan ended June 2026 per non-official sources); search budget ran out before an official page was found
+vasil-kusej,Vasil Kušej,,,,,2026-12-11,unconfirmed,Not on current Slavia A-team roster; current club not found (search budget exhausted)
+youssoupha-mbodji,Youssoupha Mbodji,,,,,2026-12-11,unconfirmed,Not on current Slavia A-team roster; current club not found (search budget exhausted)
+youssoupha-sanyang,Youssoupha Sanyang,,,,,2026-12-11,unconfirmed,Not on current Slavia A-team roster; current club not found (search budget exhausted)
+william-b-ving,William Bøving,1. FC Nürnberg,,,,2026-12-11,unconfirmed,Not in Sturm Graz's current squad; reported at Mainz (on loan to Nürnberg 2026/27); fcn.de squad page returned 404 and the search budget ran out
+aboubakary-koita,Aboubakary Koita,AEK Athens,,,,2026-12-11,unconfirmed,aekfc.gr returned HTTP 403 to every fetch; only unofficial sources (UEFA etc.) available
+oleksandr-zubkov,Oleksandr Zubkov,AEK Athens,,,,2026-12-11,unconfirmed,aekfc.gr returned HTTP 403 to every fetch; only unofficial sources (UEFA etc.) available
+enzo-millot,Enzo Millot,Al-Ahli,,,https://en.alahlifc.sa/news/enzo-millot-ahlawi-until-2028,2026-12-11,unconfirmed,"Left Stuttgart (not on VfB squad); joined Al-Ahli Aug 2025. Al-Ahli first-team page shows no roster; official signing news only calls him ""one of the Bundesliga's top attacking midfielders"", no position label"
+myles-lewis-skelly,Myles Lewis-Skelly,Arsenal,,,,2026-12-11,unconfirmed,"Still at Arsenal (no. 49 in the official squad-numbers article), but not in UCL List A, and arsenal.com profiles load in the browser so no position could be read; search quota ran out"
+charles-de-ketelaere,Charles De Ketelaere,Atalanta,,,https://www.atalanta.it/squadre/prima-squadra,2026-12-11,unconfirmed,Atalanta squad page shows only staff when fetched (player list not rendered); not in preseason role list (World Cup); match call-ups have no role headings
+elif-elmas,Elif Elmas,Atalanta,,,,2026-12-11,unconfirmed,"Not in Napoli Rosa 2026/2027; moved to Atalanta on loan (Aug 2026) but Atalanta squad/profile page not found; only welcome article (""versatile midfielder"")"
+mario-pasalic,Mario Pašalić,Atalanta,,,https://www.atalanta.it/squadre/prima-squadra,2026-12-11,unconfirmed,Atalanta squad page shows only staff when fetched (player list not rendered); not in preseason role list (World Cup); match call-ups have no role headings
+adama-boiro,Adama Boiro,Athletic Club,,,https://www.athletic-club.eus/en/teams/athletic-club/2026-27/squad,2026-12-11,unconfirmed,Official site athletic-club.eus returned HTTP 403 to every fetch (squad and profile pages); could not read position on official page
+andoni-gorosabel,Andoni Gorosabel,Athletic Club,,,https://www.athletic-club.eus/en/teams/athletic-club/2026-27/squad,2026-12-11,unconfirmed,Official site athletic-club.eus returned HTTP 403 to every fetch (squad and profile pages); could not read position on official page
+gorka-guruzeta,Gorka Guruzeta,Athletic Club,,,https://www.athletic-club.eus/en/teams/athletic-club/2026-27/squad,2026-12-11,unconfirmed,Official site athletic-club.eus returned HTTP 403 to every fetch (squad and profile pages); could not read position on official page
+oihan-sancet,Oihan Sancet,Athletic Club,,,https://www.athletic-club.eus/en/players/oihan-sancet-tirapu,2026-12-11,unconfirmed,"Official site athletic-club.eus returned HTTP 403 to every fetch (squad and profile pages); could not read position on official page (search snippet of this profile says midfielder, not read directly)"
+unai-gomez,Unai Gómez,Athletic Club,,,https://www.athletic-club.eus/en/teams/athletic-club/2026-27/squad,2026-12-11,unconfirmed,Official site athletic-club.eus returned HTTP 403 to every fetch (squad and profile pages); could not read position on official page
+alex-berenguer,Álex Berenguer,Athletic Club,,,https://www.athletic-club.eus/en/teams/athletic-club/2026-27/squad,2026-12-11,unconfirmed,Official site athletic-club.eus returned HTTP 403 to every fetch (squad and profile pages); could not read position on official page
+alphonso-davies,Alphonso Davies,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond (repeated timeouts)
+ismael-saibari,Ismael Saibari,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond (repeated timeouts)
+jamal-musiala,Jamal Musiala,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond (repeated timeouts)
+kingsley-coman,Kingsley Coman,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond; current club not verified
+konrad-laimer,Konrad Laimer,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond (repeated timeouts)
+lennart-karl,Lennart Karl,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond (repeated timeouts)
+luis-diaz,Luis Díaz,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond (repeated timeouts)
+michael-olise,Michael Olise,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond (repeated timeouts)
+nathaniel-brown,Nathaniel Brown,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond (repeated timeouts)
+raphael-guerreiro,Raphaël Guerreiro,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond; current club not verified
+serge-gnabry,Serge Gnabry,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond (repeated timeouts)
+thomas-muller,Thomas Müller,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond; current club not verified
+tom-bischof,Tom Bischof,Bayern Munich,,,https://fcbayern.com/en/teams/first-team,2026-12-11,unconfirmed,fcbayern.com did not respond (repeated timeouts)
+andreas-schjelderup,Andreas Schjelderup,Benfica,,,https://www.slbenfica.pt/pt-pt/futebol/plantel,2026-12-11,unconfirmed,slbenfica.pt squad pages fail with a redirect loop
+florentino-luis,Florentino Luís,Benfica,,,https://www.slbenfica.pt/pt-pt/futebol/plantel,2026-12-11,unconfirmed,slbenfica.pt squad pages fail with a redirect loop; current club not verified
+heorhiy-sudakov,Heorhiy Sudakov,Benfica,,,https://www.slbenfica.pt/pt-pt/futebol/plantel,2026-12-11,unconfirmed,slbenfica.pt squad pages fail with a redirect loop
+angel-di-maria,Ángel Di María,Benfica,,,https://www.slbenfica.pt/pt-pt/futebol/plantel,2026-12-11,unconfirmed,slbenfica.pt squad pages fail with a redirect loop; current club not verified
+ernest-poku,Ernest Poku,Besiktas,,,,2026-12-11,unconfirmed,"Not on Leverkusen squad; on loan at Besiktas 2026/27, bjk.com.tr profile returned HTTP 403. Leverkusen alumni page title reads 'Ernest Poku – Striker' (https://www.bayer04.de/en-us/player/werkself/alumni/ernest-poku)."
+kassoum-ouattara,Kassoum Ouattara,Beşiktaş,,,,2026-12-11,unconfirmed,Left Monaco for Beşiktaş (asmonaco.com news title via search); bjk.com.tr squad page returned 403 so position not read
+leandro-trossard,Leandro Trossard,Beşiktaş,,,https://www.bjk.com.tr/tr/oyuncu/5379/leandro-trossard.html,2026-12-11,unconfirmed,"Left Arsenal for Beşiktaş (July 2026). The official bjk.com.tr profile was found but returns 403 to fetches, so the position could not be read"
+ko-itakura,Ko Itakura,Borussia Mönchengladbach,,,,2026-12-11,unconfirmed,Not on Ajax squad page; returned to Gladbach Aug 2026 (borussia.de news). Gladbach profile https://www.borussia.de/player/ko-itakura renders no position text for fetch.
+nicolas-gerrit-kuhn,Nicolas-Gerrit Kühn,Borussia Mönchengladbach,,,,2026-12-11,unconfirmed,"Left Celtic (Como, then on loan at Gladbach 2026/27 per news); Celtic and borussia.de squad pages returned no readable content; no official profile read"
+antoni-milambo,Antoni Milambo,Brentford,,,,2026-12-11,unconfirmed,Moved Feyenoord -> Brentford (Jul 2025); brentfordfc.com profile not found before the web search budget ran out
+mathias-pereira-lage,Mathias Pereira Lage,Brest,,,,2026-12-11,unconfirmed,Not on Brest official squad page; current club not established (search budget exhausted).
+pierre-lees-melou,Pierre Lees-Melou,Brest,,,,2026-12-11,unconfirmed,Not on Brest official squad page; current club not established (search budget exhausted).
+romain-faivre,Romain Faivre,Brest,,,,2026-12-11,unconfirmed,Not on Brest official squad page; current club not established (search budget exhausted).
+dastan-satpayev,Dastan Satpayev,Burnley (on loan from Chelsea),forward,,https://www.burnleyfootballclub.com/media-article/satpayev-makes-burnley-move,2026-12-11,unconfirmed,"Left Kairat for Chelsea (Aug 2026), on loan at Burnley. Only official wording found is Burnley's signing article ('The 18-year-old forward'), not a squad/profile page; Chelsea profile behind login redirect"
+estevao-willian,Estêvão Willian,Chelsea,,,,2026-12-11,unconfirmed,chelseafc.com squad/profile pages redirect to account login; could not read
+jamie-gittens,Jamie Gittens,Chelsea,,,,2026-12-11,unconfirmed,chelseafc.com squad/profile pages redirect to account login; could not read
+joao-pedro,João Pedro,Chelsea,,,,2026-12-11,unconfirmed,chelseafc.com squad/profile pages redirect to account login; could not read
+moises-caicedo,Moisés Caicedo,Chelsea,,,,2026-12-11,unconfirmed,chelseafc.com squad/profile pages redirect to account login; could not read
+morgan-rogers,Morgan Rogers,Chelsea,,,https://www.chelseafc.com/en/teams/profile/morgan-rogers,2026-12-11,unconfirmed,Not on Aston Villa squad page; moved to Chelsea (Jul 2026). Chelsea profile is behind a login redirect and position could not be read
+pedro-neto,Pedro Neto,Chelsea,,,,2026-12-11,unconfirmed,chelseafc.com squad/profile pages redirect to account login; could not read
+reece-james,Reece James,Chelsea,,,,2026-12-11,unconfirmed,chelseafc.com squad/profile pages redirect to account login; could not read
+andreas-skov-olsen,Andreas Skov Olsen,Club Brugge,,,,2026-12-11,unconfirmed,"clubbrugge.be rate-limited (429); his latest data is 2024/25, so he may have moved, and the search quota ran out before his current club could be checked"
+carlos-forbs,Carlos Forbs,Club Brugge,,,,2026-12-11,unconfirmed,clubbrugge.be returned HTTP 429 (rate-limited) on every attempt; search quota ran out
+hugo-siquet,Hugo Siquet,Club Brugge,,,,2026-12-11,unconfirmed,clubbrugge.be returned HTTP 429 (rate-limited) on every attempt; search quota ran out
+hugo-vetlesen,Hugo Vetlesen,Club Brugge,,,,2026-12-11,unconfirmed,clubbrugge.be returned HTTP 429 (rate-limited) on every attempt; search quota ran out
+mamadou-diakhon,Mamadou Diakhon,Club Brugge,,,,2026-12-11,unconfirmed,clubbrugge.be returned HTTP 429 (rate-limited) on every attempt; search quota ran out
+lucas-da-cunha,Lucas Da Cunha,Como,,,https://comofootball.com/en/players/,2026-12-11,unconfirmed,Official Como squad/profile pages (comofootball.com) load no readable content (JS-rendered); position not read on official page
+martin-baturina,Martin Baturina,Como,,,https://comofootball.com/en/players/,2026-12-11,unconfirmed,Official Como squad/profile pages (comofootball.com) load no readable content (JS-rendered); position not read on official page
+nico-paz,Nico Paz,Como,,,https://comofootball.com/en/players/,2026-12-11,unconfirmed,Official Como squad/profile pages (comofootball.com) load no readable content (JS-rendered); position not read on official page
+yan-couto,Yan Couto,Como,,,https://comofootball.com/en/players/,2026-12-11,unconfirmed,Official Como squad/profile pages (comofootball.com) load no readable content (JS-rendered); position not read on official page; his old BVB profile now 404 (on loan to Como 2026/27)
+maximilian-beier,Maximilian Beier,Dortmund,Forward,,https://www.bvb.de/de/en/teams/football/player/maximilian-beier.html,2026-12-11,unconfirmed,A re-read of the profile found no position line; the earlier reading rested on a page summary.
+christian-n-rgaard,Christian Nørgaard,Everton,,,,2026-12-11,unconfirmed,"Left Arsenal for Everton (Aug 2026, per evertonfc.com news). Everton's squad page loads in the browser, so no position could be read"
+erkin-tapalov,Erkin Tapalov,FC Kairat,ПЗ ОП ЛЗ,,https://fckairat.com/player/erkin-tapalov/,2026-12-11,unconfirmed,Kairat profile gives only unexpanded abbreviations 'ПЗ ОП ЛЗ' (likely right-back / defensive mid / left-back); not a single clear group. Squad pages list him under a '2026' heading with no position
+stefan-ristovski,Stefan Ristovski,FK Sarajevo,,,,2026-12-11,unconfirmed,Left Dinamo Zagreb; FK Sarajevo signing article (fksarajevo.ba/vijest/1636) found via search but page body would not load; no squad/profile page read. Dinamo site (gnkdinamo.hr) returned 403
+kerem-akturkoglu,Kerem Aktürkoğlu,Fenerbahçe,,,,2026-12-11,unconfirmed,fenerbahce.org returns HTTP 403 to page fetches; could not read
+mason-greenwood,Mason Greenwood,Fenerbahçe,,,,2026-12-11,unconfirmed,fenerbahce.org returns HTTP 403 to page fetches (profile URL is under /sporcular/forvet/ but the page itself could not be read)
+n-golo-kante,N'Golo Kanté,Fenerbahçe,,,,2026-12-11,unconfirmed,fenerbahce.org returns HTTP 403 to page fetches (search result title shows 'Orta Saha' but the page itself could not be read)
+nene-dorgeles,Nene Dorgeles,Fenerbahçe,,,,2026-12-11,unconfirmed,fenerbahce.org returns HTTP 403 to page fetches; could not read
+ismail-yuksek,İsmail Yüksek,Fenerbahçe,,,,2026-12-11,unconfirmed,fenerbahce.org returns HTTP 403 to page fetches; could not read
+anis-hadj-moussa,Anis Hadj Moussa,Feyenoord,,,,2026-12-11,unconfirmed,feyenoord.nl squad page returns HTTP 403; could not read
+bart-nieuwkoop,Bart Nieuwkoop,Feyenoord,,,,2026-12-11,unconfirmed,feyenoord.nl squad page returns HTTP 403; current club not verified either
+gijs-smal,Gijs Smal,Feyenoord,,,,2026-12-11,unconfirmed,feyenoord.nl squad page returns HTTP 403; could not read
+gjivai-zechiel,Gjivai Zechiël,Feyenoord,,,,2026-12-11,unconfirmed,feyenoord.nl squad page returns HTTP 403; could not read
+javi-lopez,Javi López,Feyenoord,,,,2026-12-11,unconfirmed,feyenoord.nl squad page returns HTTP 403; could not read
+luciano-valente,Luciano Valente,Feyenoord,,,,2026-12-11,unconfirmed,feyenoord.nl squad page returns HTTP 403; could not read
+thomas-beelen,Thomas Beelen,Feyenoord,,,,2026-12-11,unconfirmed,feyenoord.nl squad page returns HTTP 403 (a search snippet shows 'Verdediger' but the page itself could not be read)
+samuel-lino,Samuel Lino,Flamengo,,,,2026-12-11,unconfirmed,Not in Atlético 2026-27 squad; reportedly at Flamengo but flamengo.com.br squad pages returned no roster content
+ansgar-knauff,Ansgar Knauff,Frankfurt,Sturm / Mittelfeld,,https://profis.eintracht.de/kader/ansgar-knauff/,2026-12-11,unconfirmed,"Club page conflicts: squad page and profile header say Sturm, profile Steckbrief Position row says Mittelfeld"
+ritsu-doan,Ritsu Doan,Frankfurt,Mittelfeld / Sturm,,https://profis.eintracht.de/kader/ritsu-doan/,2026-12-11,unconfirmed,"Club page conflicts: squad page and profile header say Mittelfeld, profile Steckbrief Position row says Sturm"
+kevin,Kevin,Fulham,,,https://www.fulhamfc.com/players/kevin,2026-12-11,unconfirmed,Not in Shakhtar squad (joined Fulham Sept 2025); Fulham profile/squad pages returned no readable content
+donny-van-de-beek,Donny van de Beek,Girona,,,,2026-12-11,unconfirmed,Could not reach a Girona squad/profile page (404s); only a 2024 signing article calling him a midfielder; current club not verified
+mohamed-salah,Mohamed Salah,Liverpool,,,,2026-12-11,unconfirmed,Not on Liverpool's current squad page (https://www.liverpoolfc.com/teams/mens-team); search quota ran out before his current club could be found
+elliot-anderson,Elliot Anderson,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+enzo-fernandez,Enzo Fernández,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+erling-haaland,Erling Haaland,Manchester City,,,https://www.mancity.com/en/players/erling-haaland,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+jack-grealish,Jack Grealish,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page; also not verified he is still at City
+jeremy-doku,Jeremy Doku,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+matheus-nunes,Matheus Nunes,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+nico-o-reilly,Nico O'Reilly,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+omar-marmoush,Omar Marmoush,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+phil-foden,Phil Foden,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+rayan-ait-nouri,Rayan Aït-Nouri,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+rayan-cherki,Rayan Cherki,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+rico-lewis,Rico Lewis,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+ruben-dias,Rúben Dias,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+savio,Sávio,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+tijjani-reijnders,Tijjani Reijnders,Manchester City,,,https://www.mancity.com/teams/mens,2026-12-11,unconfirmed,Official site mancity.com returned HTTP 403 to every fetch (squad and player profile); could not read position on official page
+juan-cuadrado,Juan Cuadrado,Millonarios,,,https://millonarios.com.co/equipo-masculino/,2026-12-11,unconfirmed,Left Atalanta (via Pisa) and joined Millonarios Sep 2026 per news; not listed on Millonarios official squad page
+miguel-gutierrez,Miguel Gutiérrez,Napoli,,,,2026-12-11,unconfirmed,Not in Napoli Rosa 2026/2027 page; no current club found on an official site
+dan-ndoye,Dan Ndoye,Nottingham Forest,,,https://www.nottinghamforest.co.uk/players/dan-ndoye/,2026-12-11,unconfirmed,Not in Bologna squad (moved to Nottingham Forest 2025); Forest profile/squad pages render via JS and returned no readable position
+bruno-felipe,Bruno Felipe,Pafos FC,,,https://www.pafosfc.com.cy/en/team,2026-12-11,unconfirmed,"Listed on Pafos official squad page (#7) but page gives no positions, only one 'Team' heading"
+david-luiz,David Luiz,Pafos FC,,,https://www.pafosfc.com.cy/en/team,2026-12-11,unconfirmed,"Listed on Pafos official squad page (#4) but page gives no positions, only one 'Team' heading"
+jaja,Jajá,Pafos FC,,,https://www.pafosfc.com.cy/en/team,2026-12-11,unconfirmed,Listed as 'Jaja #11' on Pafos official squad page but page gives no positions
+vlad-dragomir,Vlad Dragomir,Pafos FC,,,https://www.pafosfc.com.cy/en/team,2026-12-11,unconfirmed,"Listed on Pafos official squad page (#30) but page gives no positions, only one 'Team' heading"
+gabriel-veiga,Gabriel Veiga,Porto,,,,2026-12-11,unconfirmed,fcporto.pt squad pages load in the browser (no roster in fetched content); search quota ran out
+pablo-rosario,Pablo Rosario,Porto,,,,2026-12-11,unconfirmed,fcporto.pt squad pages load in the browser (no roster in fetched content); search quota ran out
+camilo-duran,Camilo Durán,Qarabağ,,,,2026-12-11,unconfirmed,qarabagh.com returned HTTP 403; only unofficial sources available
+emmanuel-addai,Emmanuel Addai,Qarabağ,,,,2026-12-11,unconfirmed,qarabagh.com returned HTTP 403; only unofficial sources available
+arda-guler,Arda Güler,Real Madrid,,,,2026-12-11,unconfirmed,realmadrid.com squad and profile pages return an error page to fetches; could not read
+aurelien-tchouameni,Aurélien Tchouaméni,Real Madrid,,,,2026-12-11,unconfirmed,realmadrid.com squad and profile pages return an error page to fetches; could not read
+brahim-diaz,Brahim Díaz,Real Madrid,,,,2026-12-11,unconfirmed,realmadrid.com squad and profile pages return an error page to fetches; could not read
+denzel-dumfries,Denzel Dumfries,Real Madrid,,,,2026-12-11,unconfirmed,realmadrid.com squad and profile pages return an error page to fetches; could not read
+eduardo-camavinga,Eduardo Camavinga,Real Madrid,,,,2026-12-11,unconfirmed,realmadrid.com squad and profile pages return an error page to fetches; could not read
+federico-valverde,Federico Valverde,Real Madrid,,,,2026-12-11,unconfirmed,realmadrid.com squad and profile pages return an error page to fetches; could not read
+jude-bellingham,Jude Bellingham,Real Madrid,,,,2026-12-11,unconfirmed,realmadrid.com squad and profile pages return an error page to fetches; could not read
+rodrygo,Rodrygo,Real Madrid,,,,2026-12-11,unconfirmed,realmadrid.com squad and profile pages return an error page to fetches; current squad status not verified either
+trent-alexander-arnold,Trent Alexander-Arnold,Real Madrid,,,,2026-12-11,unconfirmed,realmadrid.com squad and profile pages return an error page to fetches; could not read
+vinicius-junior,Vinicius Júnior,Real Madrid,,,,2026-12-11,unconfirmed,realmadrid.com squad and profile pages return an error page to fetches; could not read
+eder-militao,Éder Militão,Real Madrid,,,,2026-12-11,unconfirmed,realmadrid.com squad and profile pages return an error page to fetches; could not read
+christian-nwachukwu,Christian Nwachukwu,Sabah FK,,,,2026-12-11,unconfirmed,Not found on sabahfc.az first-team list; current club not established (search budget exhausted).
+kyriakos-savvidis,Kyriakos Savvidis,Slovan Bratislava,,,,2026-12-11,unconfirmed,Not on Slovan squad page; current club not established (search budget exhausted).
+daniel-braganca,Daniel Bragança,Sporting CP,,,https://www.sporting.pt/pt/futebol/plantel,2026-12-11,unconfirmed,Could not reach a squad page on sporting.pt (URLs redirect to homepage; no squad link in navigation)
+francisco-trincao,Francisco Trincão,Sporting CP,,,https://www.sporting.pt/pt/futebol/plantel,2026-12-11,unconfirmed,Could not reach a squad page on sporting.pt (URLs redirect to homepage; no squad link in navigation)
+geny-catamo,Geny Catamo,Sporting CP,,,https://www.sporting.pt/pt/futebol/plantel,2026-12-11,unconfirmed,Could not reach a squad page on sporting.pt (URLs redirect to homepage; no squad link in navigation)
+ivan-fresneda,Iván Fresneda,Sporting CP,,,https://www.sporting.pt/pt/futebol/plantel,2026-12-11,unconfirmed,Could not reach a squad page on sporting.pt (URLs redirect to homepage; no squad link in navigation)
+luis-guilherme,Luis Guilherme,Sporting CP,,,https://www.sporting.pt/pt/futebol/plantel,2026-12-11,unconfirmed,Could not reach a squad page on sporting.pt (URLs redirect to homepage; no squad link in navigation)
+matheus-reis,Matheus Reis,Sporting CP,,,https://www.sporting.pt/pt/futebol/plantel,2026-12-11,unconfirmed,Could not reach a squad page on sporting.pt (URLs redirect to homepage; no squad link in navigation)
+maxi-araujo,Maxi Araújo,Sporting CP,,,https://www.sporting.pt/pt/futebol/plantel,2026-12-11,unconfirmed,Could not reach a squad page on sporting.pt (URLs redirect to homepage; no squad link in navigation)
+pedro-goncalves,Pedro Gonçalves,Sporting CP,,,https://www.sporting.pt/pt/futebol/plantel,2026-12-11,unconfirmed,Could not reach a squad page on sporting.pt (URLs redirect to homepage; no squad link in navigation)
+zeno-debast,Zeno Debast,Sporting CP,,,https://www.sporting.pt/pt/futebol/plantel,2026-12-11,unconfirmed,Could not reach a squad page on sporting.pt (URLs redirect to homepage; no squad link in navigation)
+nordi-mukiele,Nordi Mukiele,Sunderland,,,,2026-12-11,unconfirmed,"Leverkusen loan ended (now in bayer04.de alumni); joined Sunderland 2025. safc.com squad page loads players dynamically, no position readable."
+anan-khalaili,Anan Khalaili,Union SG,,,https://www.rusg.brussels/,2026-12-11,unconfirmed,Could not find a first-team squad page on rusg.brussels (guessed URLs 404; no squad link on home/club pages)
+anouar-ait-el-hadj,Anouar Ait El Hadj,Union SG,,,https://www.rusg.brussels/,2026-12-11,unconfirmed,Could not find a first-team squad page on rusg.brussels (guessed URLs 404; no squad link on home/club pages)
+thomas-partey,Thomas Partey,Villarreal,,,,2026-12-11,unconfirmed,Not on Villarreal's current squad page (https://villarrealcf.es/en/primer-equipo/); search quota ran out before his current club could be found
+krepin-diatta,Krépin Diatta,Watford,,,,2026-12-11,unconfirmed,"Left Monaco June 2026, joined Watford Oct 2026 (watfordfc.com news via search); Watford squad and article pages returned no readable content"
+arthur,Arthur,Werder Bremen,,,,2026-12-11,unconfirmed,"Not on Leverkusen squad; on loan at Werder Bremen 2026/27 (werder.de news). werder.de profile returned HTTP 429, could not read."
+youri-regeer,Youri Regeer,Werder Bremen,,,,2026-12-11,unconfirmed,"Not on Ajax squad page; on loan at Werder Bremen 2026/27. werder.de profile/squad pages returned HTTP 429, could not read."
+hugo-bueno,Hugo Bueno,Wolverhampton Wanderers,,,,2026-12-11,unconfirmed,Feyenoord loan ended 2025; back at Wolves; wolves.co.uk profile not found before the web search budget ran out

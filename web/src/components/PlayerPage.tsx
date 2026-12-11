@@ -172,7 +172,8 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
       kicker: `${cardSource(data.player_ratings).kicker}Scouting report${club ? ` · ${club}` : ""}${position ? ` · ${position}` : ""}`,
       headline, stats, note: none ?? undefined,
       sample: [matches != null ? plural(matches, "match", "matches") : null, (none || side.length || stats.length >= 4) && fbMinutes ? `${fbMinutes.toLocaleString()} ${cov.stats_source} minutes` : null,
-        rated?.ci ? `${none ? "scores" : "rating"} from ${rated.ci.matches} ${data.player_ratings.source === "Sportmonks" ? "matches of Sportmonks statistics" : "FBref match reports"}` : null,
+        rated?.ci ? (data.player_ratings.source === "Sportmonks" ? `${none ? "scores" : "rating"} from Sportmonks statistics`
+          : `${none ? "scores" : "rating"} from ${rated.ci.matches} FBref match reports`) : null,
         fb.length ? `${cov.stats_source} ${[...new Set(fb.map((f) => f.season))].sort().join(", ")}` : null].filter(Boolean).join(" · "),
       date: `data to ${fmtDate(data.generated)}${cardSource(data.player_ratings).date}`,
       file: player,
@@ -214,7 +215,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
         )}
         {sources && <p className="sources">{sources}</p>}
       </div>
-      <DataCredit source={data.player_ratings.source} />
+      <DataCredit source={data.player_ratings.source} minutes={data.player_ratings.samples?.minutes} />
       <Share card={card} />
 
       {board.length > 0 && (

@@ -1,11 +1,15 @@
-"""Sportmonks player stats stay off the live site until Sportmonks consents in writing.
+"""Sportmonks' terms (written consent, 11 Dec 2026), enforced.
 
-SPORTMONKS_PUBLISHED (pipeline/player_source.py) is off: consent to publish derived numbers is pending (it was
-switched on in error on 10 Dec 2026, the consent then on file being Sports Reference's for FBref). While it is off,
-nothing derived from Sportmonks is committed or deployed: not the raw responses (data/raw/sportmonks/), the per-match
-file (data/sportmonks/), the season totals (data/players_sportmonks.csv) or the ratings (data/player_ratings.json),
-and app_data.json is built from FBref with no Sportmonks-only field filled. Locally, `ratings.py --preview` writes the
-Sportmonks figures to web/preview/ (gitignored), read only by the dev server.
+We may store Champions League player match stats locally and publish only numbers we derive from them (per-90s,
+percentiles, ratings, line-up roles), on the site and in the public repo. Their underlying data (raw totals or
+match-by-match values) needs an active subscription to show, so no raw Sportmonks count is ever shown. The repo never
+holds raw Sportmonks data or the API token. Pages using it credit "Data: Sportmonks" with a link (DataCredit).
+
+So: the raw responses (data/raw/sportmonks/), the per-match file (data/sportmonks/) and the season totals
+(data/players_sportmonks.csv) are gitignored and never tracked, whatever the flag. With SPORTMONKS_PUBLISHED on, the
+ratings (player_ratings in app_data.json, and data/player_ratings.json, the copy CI keeps) come from Sportmonks but
+carry derived numbers only, with FBref ids, minutes and match counts; every raw count the site shows (leaderboards,
+season tables, squads) stays FBref's. Off, nothing from Sportmonks is published at all.
 """
 import json
 import subprocess
@@ -13,38 +17,51 @@ import sys
 import unittest
 from pathlib import Path
 
+import pandas as pd
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipeline"))
 import player_source  # noqa: E402
 
 APPS = ["data/app_data.json", "app/app_data.json", "web/public/app_data.json"]
+RAW = ["data/raw/sportmonks/x.json", "data/sportmonks/player_matches.csv", "data/players_sportmonks.csv"]
+# What a published rated player may carry: identity, FBref samples, and numbers derived from Sportmonks.
+PLAYER_KEYS = {"id", "player", "clubs", "seasons", "minutes", "main", "alt", "opp_elo", "per90", "groups", "ci", "big", "extra"}
 
 
-class SportmonksGate(unittest.TestCase):
-    def test_published_data_matches_the_flag(self):
+def git(*args: str) -> list[str]:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True).stdout.split()
+
+
+class SportmonksTerms(unittest.TestCase):
+    def test_sources_match_the_flag(self):
         want = "Sportmonks" if player_source.SPORTMONKS_PUBLISHED else "FBref"
         for f in APPS:
             app = json.loads((ROOT / f).read_text(encoding="utf-8"))
             self.assertEqual(app["player_ratings"]["source"], want, f)
-            self.assertEqual(app["players"]["coverage"]["stats_source"], want, f)
+            # every raw count the site shows is FBref's, whatever the ratings come from
+            self.assertEqual(app["players"]["coverage"]["stats_source"], "FBref", f)
             self.assertNotIn("preview", app["player_ratings"], f"{f} carries a preview flag")
 
-    def test_no_raw_or_per_match_sportmonks_file_is_committed(self):
-        tracked = subprocess.run(["git", "ls-files", "data/raw/sportmonks", "data/sportmonks", "web/preview"],
-                                 cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-        self.assertEqual(tracked, [], "raw or per-match Sportmonks files are tracked by git")
-        ignored = subprocess.run(["git", "check-ignore", "data/raw/sportmonks/x.json", "data/sportmonks/player_matches.csv",
-                                  "web/preview/x.json"], cwd=ROOT, capture_output=True, text=True).stdout.split()
-        self.assertEqual(len(ignored), 3, "the raw and per-match Sportmonks folders must stay gitignored")
+    def test_no_raw_sportmonks_file_is_committed(self):
+        self.assertEqual(git("ls-files", "data/raw/sportmonks", "data/sportmonks", "data/players_sportmonks.csv",
+                             "web/preview"), [], "raw Sportmonks files are tracked by git")
+        self.assertEqual(len(git("check-ignore", *RAW, "web/preview/x.json")), 4,
+                         "the raw Sportmonks files (responses, per match, season totals) must stay gitignored")
 
-    def test_unpublished_means_nothing_derived_in_git_or_on_the_site(self):
+    def test_the_token_is_in_no_tracked_file(self):
+        env = ROOT / ".env"
+        key = next((ln.split("=", 1)[1].strip().strip("'\"") for ln in env.read_text(encoding="utf-8").splitlines()
+                    if ln.startswith("SPORTMONKS_KEY=")), "") if env.exists() else ""
+        if not key:
+            self.skipTest("no Sportmonks key on this machine")
+        hits = subprocess.run(["git", "grep", "-l", "-F", key], cwd=ROOT, capture_output=True, text=True).stdout.split()
+        self.assertEqual(hits, [], "a tracked file holds the Sportmonks token")   # file names only, never the key
+
+    def test_unpublished_means_nothing_from_sportmonks(self):
         if player_source.SPORTMONKS_PUBLISHED:
             return
-        derived = ["data/players_sportmonks.csv", "data/player_ratings.json"]
-        tracked = subprocess.run(["git", "ls-files", *derived], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-        self.assertEqual(tracked, [], "Sportmonks-derived files are tracked by git while unpublished")
-        ignored = subprocess.run(["git", "check-ignore", *derived], cwd=ROOT, capture_output=True, text=True).stdout.split()
-        self.assertEqual(len(ignored), 2, "the Sportmonks-derived files must be gitignored while unpublished")
+        self.assertEqual(git("ls-files", "data/player_ratings.json"), [], "Sportmonks ratings are tracked while unpublished")
         sm_only = set(player_source.TOTALS_COLUMNS) - set(player_source.season_totals("fbref").columns)
         for f in APPS:
             text = (ROOT / f).read_text(encoding="utf-8")
@@ -55,15 +72,37 @@ class SportmonksGate(unittest.TestCase):
             self.assertEqual(set(pr["stats"]) & sm_only, set(), f"{f} has stats only Sportmonks records")
             self.assertFalse(any(p["id"].isdigit() for p in pr["players"]), f"{f} has Sportmonks player IDs")
 
-    def test_derived_files_hold_no_per_match_rows(self):
+    def test_published_ratings_are_derived_numbers_only(self):
         if not player_source.SPORTMONKS_PUBLISHED:
             return
-        tot = (ROOT / "data/players_sportmonks.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
-        self.assertEqual(tot, player_source.TOTALS_COLUMNS, "season totals keep only the listed columns")
+        self.assertEqual(git("check-ignore", "data/player_ratings.json"), [],
+                         "data/player_ratings.json (derived numbers, the copy CI keeps) must not be gitignored")
+        fb = pd.read_csv(ROOT / "data/players_matches.csv")
+        fb = fb[fb.minutes > 0].assign(pid=player_source.fbref_ids(fb[fb.minutes > 0]))
+        fb_min = fb.groupby("pid").minutes.sum()
+        fb_n = fb.groupby("pid").game_id.nunique()
+        fb_ids = set(player_source.season_totals("fbref").pid)
+        sm_only = set(player_source.TOTALS_COLUMNS) - set(player_source.season_totals("fbref").columns)
         for f in ["data/player_ratings.json", *APPS]:
             text = (ROOT / f).read_text(encoding="utf-8")
             for k in ["fixture_id", "player_id", "game_id"]:   # per-match keys: no match-level rows are published
                 self.assertNotIn(f'"{k}"', text, f"{f} holds per-match Sportmonks rows ({k})")
+            d = json.loads(text)
+            pr = d if f.startswith("data/player_ratings") else d["player_ratings"]
+            self.assertEqual(pr["samples"]["minutes"], "FBref", f)
+            for p in pr["players"]:
+                self.assertLessEqual(set(p), PLAYER_KEYS, f"{f} {p['player']}: unexpected fields")
+                self.assertFalse(p["id"].isdigit(), f"{f} {p['player']}: a Sportmonks ID is published")
+                if p["id"] in fb_ids and p["id"] in fb_min:
+                    # minutes and match counts are FBref's, not Sportmonks' raw figures
+                    self.assertEqual(p["minutes"], int(fb_min[p["id"]]), f"{f} {p['player']}: minutes are not FBref's")
+                    self.assertEqual(p["ci"]["matches"], int(fb_n[p["id"]]), f"{f} {p['player']}: matches are not FBref's")
+                else:
+                    self.assertIsNone(p["minutes"], f"{f} {p['player']}: minutes with no FBref row")
+            if f in APPS:
+                # the raw tables the site shows hold FBref's columns only
+                for row in d["players"]["advanced"]:
+                    self.assertEqual(set(row) & sm_only, set(), f"{f} advanced player list has Sportmonks-only counts")
 
     def test_nothing_sportmonks_in_the_site_folder(self):
         public = [p.relative_to(ROOT).as_posix() for p in (ROOT / "web/public").rglob("*") if p.is_file()]
