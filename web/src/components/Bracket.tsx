@@ -70,7 +70,7 @@ export function Bracket({ b, args, absences }: { b: BracketData; args: string[];
           <button key={v} className="chip" aria-pressed={v === view} onClick={() => setView(v)}>{label}</button>
         ))}
       </div>
-      {view === "odds" && <Odds b={b} />}
+      {view === "odds" && <Odds b={b} absences={absences} />}
       {view === "odds" && absences && (
         <Absences w={absences} rows={absenceRows(b, absences)} runs={`${num(b.sims)} seasons`}
           minNote="Every other figure on this page is the tested model. Clubs without an absence are listed here when their chance to win moves by half a percentage point or more: an affected club is less likely to knock them out." />
@@ -88,8 +88,20 @@ export function Bracket({ b, args, absences }: { b: BracketData; args: string[];
 }
 
 // ---------- 1. Odds by round ----------
-function Odds({ b }: { b: BracketData }) {
+function Odds({ b, absences }: { b: BracketData; absences?: WithAbsences }) {
   const [all, setAll] = useState(false);
+  const hasAbs = !!absences && absences.players.some((p) => p.counted);
+  const [showAbs, setShowAbs] = useState(true);
+  type R = Exclude<keyof BracketTeam, "team">;
+  /** The tested share, and under it the share with known absences where the two read differently. */
+  const cell = (r: BracketTeam, k: R, strong = false) => {
+    const t = share(r[k]), a = hasAbs && showAbs ? share(absences!.bracket[r.team][k]) : t;
+    return (
+      <td className={strong ? "n strong" : "n"}>
+        {t}{a !== t && <span className="abs-val" title="With known absences (adjustment, not part of the tested model)">{a}</span>}
+      </td>
+    );
+  };
   const rows = useMemo(() => (all ? b.teams : b.teams.filter((t) => t.r16 >= 0.005)), [b.teams, all]);
   const sort = useSort(rows, COLUMNS, "win");
   const [club, setClub] = useState(b.teams[0].team);
@@ -102,6 +114,12 @@ function Odds({ b }: { b: BracketData }) {
   return (
     <>
       <h2 className="gap">Each club's chance of reaching each round</h2>
+      {hasAbs && (
+        <div className="controls" role="group" aria-label="Known absences">
+          <button className="chip" aria-pressed={showAbs} onClick={() => setShowAbs((v) => !v)}>Show with known absences</button>
+          {showAbs && <span className="muted small">Second figure, in orange: with known absences (adjustment, not part of the tested model), shown where it differs.</span>}
+        </div>
+      )}
       <Scroll>
         <table className="bk-odds">
           <thead><tr><SortHeaders columns={COLUMNS} {...sort} /></tr></thead>
@@ -109,9 +127,9 @@ function Odds({ b }: { b: BracketData }) {
             {sort.sorted.map((r) => (
               <tr key={r.team}>
                 <td className="team pin"><a href={teamHref(r.team)}>{r.team}</a></td>
-                <td className="n">{share(r.ko)}</td><td className="n">{share(r.top8)}</td><td className="n">{share(r.r16)}</td>
-                <td className="n">{share(r.qf)}</td><td className="n">{share(r.sf)}</td><td className="n">{share(r.final)}</td>
-                <td className="n strong">{share(r.win)}</td>
+                {cell(r, "ko")}{cell(r, "top8")}{cell(r, "r16")}
+                {cell(r, "qf")}{cell(r, "sf")}{cell(r, "final")}
+                {cell(r, "win", true)}
               </tr>
             ))}
           </tbody>

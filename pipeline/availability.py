@@ -10,10 +10,14 @@ Champions League match of the club from that matchday on, knockouts included, da
 on or before that day (knockout dates: bracket_rules.KO_CALENDAR).
 
 For a match, over the injured/suspended players a row covers:
-  * attack factor  = 1 - (their goals + assists)
-                         / (the club's goals + assists), 2026/27 Champions League
-  * defence factor = 1 + (their minutes, defenders and goalkeepers only)
-                         / (all the club's defenders' and goalkeepers' minutes)
+  * attack share  = (their goals + assists) / (the club's goals + assists), 2026/27 Champions League
+  * defence share = (their minutes, defenders and goalkeepers only)
+                    / (all the club's defenders' and goalkeepers' minutes)
+  * attack factor  = 1 - min(CAP, attack share  x (1 - REPLACEMENT))
+  * defence factor = 1 + min(CAP, defence share x (1 - REPLACEMENT))
+REPLACEMENT (0.5): whoever plays instead is assumed to produce half of what the missing player did, so only
+half of his share is lost. CAP (0.2): however many players are out, a club's expected goals fall by at most
+20% and its opponent's rise by at most 20%. Both are assumptions, not fitted (there is no injury history).
 The club's expected goals are multiplied by its attack factor, and the
 opponent's expected goals by the club's defence factor. "doubtful" players
 are listed but not counted.
@@ -53,9 +57,13 @@ STATUSES = COUNTED | {"doubtful"}
 # FBref club names -> the names used everywhere else in the app.
 FBREF_TEAM = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
               "Sabah FK": "Sabah", "Shakhtar D.": "Shakhtar Donetsk"}
+REPLACEMENT = 0.5   # share of a missing player's output his replacement is assumed to make up
+CAP = 0.2           # the most a club's expected goals can fall, or its opponent's rise, from absences
 METHOD = ("Expected goals x (1 - missing players' share of the club's 2026/27 Champions League goals "
-          "+ assists); opponent's expected goals x (1 + missing defenders' and goalkeepers' share of "
-          "the club's defender and goalkeeper minutes). Doubtful players are shown but not counted.")
+          "+ assists, halved because a replacement is assumed to produce about half as much); opponent's "
+          "expected goals x (1 + missing defenders' and goalkeepers' share of the club's defender and "
+          "goalkeeper minutes, also halved). Neither change goes beyond 20%. Doubtful players are shown "
+          "but not counted.")
 
 
 def norm(s):
@@ -106,10 +114,13 @@ def covers(e, team, day, md=None):
     return day <= e["out_until"] and (md is None or md >= e["md"])
 
 
-def factors(entries, team, day, md=None):
-    """(attack factor, defence factor) for the club's match on `day`, from the counted entries covering it."""
+def factors(entries, team, day, md=None, replacement=REPLACEMENT, cap=CAP):
+    """(attack factor, defence factor) for the club's match on `day`, from the counted entries covering it:
+    the missing shares, less what replacements make up, capped."""
     hit = [e for e in entries if e["counted"] and covers(e, team, day, md)]
-    return 1 - sum(e["attack_share"] for e in hit), 1 + sum(e["defence_share"] for e in hit)
+    keep = 1 - replacement
+    return (1 - min(cap, keep * sum(e["attack_share"] for e in hit)),
+            1 + min(cap, keep * sum(e["defence_share"] for e in hit)))
 
 
 def load_entries(clubs, adv=None):
@@ -212,6 +223,7 @@ def main():
     app["availability"] = {
         "label": "Adjustment for missing players, not part of the tested model",
         "method": METHOD,
+        "replacement": REPLACEMENT, "cap": CAP,
         "stats_source": f"{player_source.LABEL[player_source.source()]} (2026/27 Champions League)",
         "teams": teams,
     }

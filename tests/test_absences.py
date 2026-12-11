@@ -61,8 +61,16 @@ class Covers(unittest.TestCase):
     def test_factors_count_only_injured_and_suspended(self):
         e = dict(self.long, counted=True, attack_share=0.2, defence_share=0.1)
         d = dict(self.long, counted=False, attack_share=0.3, defence_share=0.0)
-        self.assertEqual(availability.factors([e, d], "PSG", "2027-03-10"), (0.8, 1.1))
+        # Half of each share is made up by the replacement (REPLACEMENT 0.5).
+        self.assertEqual(availability.factors([e, d], "PSG", "2027-03-10"), (0.9, 1.05))
+        self.assertEqual(availability.factors([e, d], "PSG", "2027-03-10", replacement=0), (0.8, 1.1))
         self.assertEqual(availability.factors([e, d], "PSG", "2027-06-05"), (1, 1))
+
+    def test_cap(self):
+        many = [dict(self.long, counted=True, attack_share=0.3, defence_share=0.3) for _ in range(3)]
+        a, d = availability.factors(many, "PSG", "2027-03-10")
+        self.assertAlmostEqual(a, 1 - availability.CAP)
+        self.assertAlmostEqual(d, 1 + availability.CAP)
 
 
 class KnockoutRun(unittest.TestCase):
