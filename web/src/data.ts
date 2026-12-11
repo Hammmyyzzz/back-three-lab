@@ -1,9 +1,33 @@
 import type { AppData, Match, Predictor } from "./types";
 
-export async function loadData(): Promise<AppData> {
-  const res = await fetch("./app_data.json");
+/** Everything but the player stats: enough to draw every page except the player ones. */
+export type CoreData = Omit<AppData, "players" | "player_ratings">;
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`Could not load data (${res.status})`);
-  const data = (await res.json()) as AppData;
+  return (await res.json()) as T;
+}
+
+let playersReq: Promise<Pick<AppData, "players" | "player_ratings">> | null = null;
+let wantPlayers: () => void = () => undefined;
+/** Ask for the player stats now (a page that needs them is open). Asking again changes nothing. */
+export const requestPlayers = () => wantPlayers();
+
+/**
+ * The data in two parts: `onCore` gets everything but the player stats as soon as it arrives (index.html
+ * preloads it), `onFull` the whole app_data once the player part has come too. The player part is asked for at
+ * once on a page that needs it (`requestPlayers`), otherwise two seconds after the core, so the two do not share a
+ * slow connection while the first page draws.
+ */
+export async function loadData(onCore: (d: CoreData) => void, onFull: (d: AppData) => void): Promise<void> {
+  const asked = new Promise<void>((resolve) => { wantPlayers = resolve; });
+  const players = asked.then(() => (playersReq ??= getJson<Pick<AppData, "players" | "player_ratings">>("./players.json")));
+  players.catch(() => undefined);   // reported below, once the core is drawn
+  const core = await getJson<CoreData>("./core.json");
+  onCore(core);
+  setTimeout(wantPlayers, 2000);
+  const data = { ...core, ...(await players) } as AppData;
   // Local development only (removed from the build): Sportmonks player stats are not published until its
   // terms are confirmed. If ratings.py wrote web/preview/sportmonks_PREVIEW.json (gitignored), it replaces the
   // FBref player figures here, and every player page says it is a preview.
@@ -23,7 +47,7 @@ export async function loadData(): Promise<AppData> {
       for (const p of data.players.all) p.id = byName.get(p.player) ?? p.id;
     }
   }
-  return data;
+  onFull(data);
 }
 
 const factorial = (n: number): number => (n <= 1 ? 1 : n * factorial(n - 1));
@@ -110,6 +134,14 @@ export const clubName = (fbref: string) => FBREF_TEAM[fbref] ?? fbref;
 /** Full club names for running text, where the data uses a short form. */
 const FULL_NAME: Record<string, string> = { "Man City": "Manchester City", "Man United": "Manchester United" };
 export const fullName = (team: string) => FULL_NAME[team] ?? team;
+/** Other spellings a club link may carry (older links, UEFA.com and full names), to the name the data uses. */
+export const TEAM_ALIASES: Record<string, string> = {
+  "Bayern München": "Bayern Munich", "FC Bayern München": "Bayern Munich", "Atlético de Madrid": "Atlético Madrid",
+  "Borussia Dortmund": "Dortmund", "Paris Saint-Germain": "PSG", "Manchester City": "Man City",
+  "Manchester United": "Man United", "PSV Eindhoven": "PSV", "Slavia Praha": "Slavia Prague", "Leipzig": "RB Leipzig",
+  "Internazionale": "Inter", "Inter Milan": "Inter", "Bayer Leverkusen": "Leverkusen", "Tottenham Hotspur": "Tottenham",
+  "Newcastle United": "Newcastle", "Sporting Clube de Portugal": "Sporting CP", "Olympique de Marseille": "Marseille",
+};
 
 /** A name as it reads in a link: spaces become hyphens, so "#compare/Pedri/Jude-Bellingham". */
 /** A link from the data, only if it is an absolute http(s) address (never javascript: or data:); else undefined. */

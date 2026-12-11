@@ -64,7 +64,7 @@ view, which are next to port ([roadmap](web/README.md)).
   goalkeeper, centre-back, full-back or wing-back, central midfielder, attacking midfielder or winger, striker) and
   rated on that role's jobs, such as defending, passing, creating, carrying and scoring for a central midfielder. A job
   is the average of its stats' percentiles; a role's main jobs count double. Defensive and passing numbers are adjusted
-  for possession, attacking output for opponent strength. Nothing is fitted to UEFA's Team of the Season; it is used
+  for possession; goals, assists and shots for opponent strength. Nothing is fitted to UEFA's Team of the Season; it is used
   only as a check.
 
 ## Results
@@ -149,7 +149,7 @@ size or colour is written anywhere else (styles, components, the download card o
 
 | Tokens | Values |
 |---|---|
-| Fonts | `--display` Barlow Condensed, for headlines and big numbers only; `--text` Inter, for everything else, inputs and chart labels included. Tabular figures throughout |
+| Fonts | `--display` Barlow Condensed, for headlines and big numbers only; `--text` Inter, for everything else, inputs and chart labels included. Tabular figures throughout. Both are self-hosted as subset WOFF2 files in `web/public/fonts/` (SIL OFL, licences alongside), so no request leaves the site |
 | Text sizes | `--fs-xs` 13px (captions, table headers, chart text) · `--fs-sm` 14px (tables, controls, notes) · `--fs-md` 16px (body) · `--fs-lg` 18px (standfirsts, Methods) |
 | Display sizes | `--fs-h1`, `--fs-h2`, `--fs-h3` (24px, also scores), `--fs-num` (key figures), `--fs-num-hero` (a report's headline figure) |
 | Weights | `--w-regular` 400 and `--w-bold` 600 for Inter; `--w-display` 700 for Barlow; `--w-brand` 800 for the wordmark only |

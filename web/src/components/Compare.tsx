@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlayerRatings, PosGroup, Range, RatedPlayer, Season } from "../types";
 import { clubName, fmtDate, fromSlug, num, pctile, playerHref } from "../data";
-import { GROUP_ONE, GROUP_PLURAL, byJobs, jobLabel, toGroup, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, population, scoreLabel, statUnit, verdict, cardSource, cardVerdict } from "./ratingUtil";
+import { CREATIVE_NOTE, GROUP_ONE, GROUP_PLURAL, byJobs, jobLabel, toGroup, clearestHeadline, compareHref, fmtRange, fmtStat, groupsOf, noOverall, pctOrd, population, scoreItems as scoreList, scoreVerdict, statUnit, verdict, cardSource, cardVerdict } from "./ratingUtil";
+import { Scores } from "./Scores";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
@@ -27,7 +28,6 @@ function Side({ p, group, setGroup, tone, data, sharedNone }: {
   p: RatedPlayer; group: PosGroup; setGroup: (g: PosGroup) => void; tone: "a" | "b"; data: PlayerRatings; sharedNone: boolean;
 }) {
   const roles = groupsOf(p);
-  const r = p.groups[group];
   return (
     <div className={`cmp-head ${tone}`}>
       <h2><a href={playerHref(p.id)}>{p.player}</a></h2>
@@ -43,23 +43,8 @@ function Side({ p, group, setGroup, tone, data, sharedNone }: {
           ))}
         </div>
       )}
-      {noOverall(data, group) ? (
-        <>
-          {!sharedNone && <p className="cmp-none">{noOverall(data, group)}</p>}
-          {Object.keys(data.scores?.[group] ?? {}).map((s) => {
-            const v = r?.scores?.[s], ci = p.ci?.scores?.[group]?.[s];
-            return (
-              <p key={s} className="cmp-rating cmp-score"><b>{v == null ? "–" : Math.round(v)}</b>
-                <span>{scoreLabel(data, group, s)}, 0 to 100 among {population(data, group).length} {GROUP_PLURAL[group]}</span>
-                {ci && <span className="ci-text">90% range {Math.round(ci[0])}–{Math.round(ci[1])}, from {p.ci!.matches} matches</span>}</p>
-            );
-          })}
-        </>
-      ) : (
-        <p className="cmp-rating"><b>{r?.rating == null ? "–" : Math.round(r.rating)}</b>
-          <span>{byJobs(data, group) ? "rating" : "statistical rating"} among {population(data, group).length} {GROUP_PLURAL[group]}, 0 to 100</span>
-          {p.ci?.rating[group] && <span className="ci-text">90% range {Math.round(p.ci.rating[group]![0])}–{Math.round(p.ci.rating[group]![1])}, from {p.ci.matches} matches</span>}</p>
-      )}
+      {noOverall(data, group) && !sharedNone && <p className="cmp-none">{noOverall(data, group)}</p>}
+      <Scores data={data} p={p} group={group} note={false} />
       {byJobs(data, group) && <Jobs data={data} p={p} group={group} />}
       <dl className="cmp-mins">
         <div><dt>All matches</dt><dd>{num(p.minutes)} min</dd></div>
@@ -178,7 +163,14 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
     const v = verdict({ name: a, range: A.ci?.scores?.[ga]?.[s] }, { name: b, range: B.ci?.scores?.[gb]?.[s] }, false, "");
     return { key: s, label: data.scores?.[ga]?.[s]?.label ?? s, edge: v.edge, gap: x != null && y != null ? Math.abs(x - y) : 0, v, x, y };
   });
-  const ratingItems = same && !none && ra != null && rb != null ? [{ key: "rating", label: "overall rating", edge: rv.edge, gap: Math.abs(ra - rb) }] : [];
+  const ratingItems = same && !none && ra != null && rb != null ? [{ key: "rating", label: "statistical rating", edge: rv.edge, gap: Math.abs(ra - rb) }] : [];
+  // Each composite score (and, for midfielders, assists per 90) with its verdict, by the same overlap rule as the
+  // stat rows: shown under the two players and on the card.
+  const composite = same ? scoreList(data, A, ga).map((x) => {
+    const y = scoreList(data, B, gb).find((i) => i.key === x.key);
+    const sv = scoreVerdict(x.name, { name: a, range: x.range }, { name: b, range: y?.range });
+    return { ...x, y: y?.value ?? null, sv, gap: x.value != null && y?.value != null ? Math.abs(x.value - y.value) : 0 };
+  }) : [];
   // The headline uses single stats (and an overall rating where there is one), not the separate scores,
   // which only repeat the stats they are made of.
   const jobs = same && byJobs(data, ga);
@@ -197,10 +189,11 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   const card = (): CardSpec => {
     const pair = (x: string, y: string) => [{ text: x, tone: "a" as const }, { text: " v ", tone: "mute" as const }, { text: y, tone: "b" as const }];
     const round = (v: number | null | undefined) => (v == null ? "–" : String(Math.round(v)));
-    const head = [
-      ...(ratingItems.length ? [{ value: pair(round(ra), round(rb)), label: `Statistical rating, 0 to 100, among ${population(data, ga).length} ${GROUP_PLURAL[ga]}: ${cardVerdict(rv, ratingItems[0].gap)}` }] : []),
-      ...(jobs ? [] : scoreItems.map((i) => ({ value: pair(round(i.x), round(i.y)), label: `${scoreLabel(data, ga, i.key)}: ${cardVerdict(i.v, i.gap)}` }))),
-    ];
+    const ord = (v: number | null) => (v == null ? "–" : pctOrd(v));
+    // Composite scores as percentiles among the position, each with its verdict.
+    const head = jobs ? (ratingItems.length ? [{ value: pair(ord(ra ?? null), ord(rb ?? null)), label: `Rating, percentile among ${population(data, ga).length} ${GROUP_PLURAL[ga]}: ${cardVerdict(rv, ratingItems[0].gap)}` }] : [])
+      : composite.map((i) => ({ value: pair(ord(i.value), ord(i.y)),
+        label: `${i.name}${i.stats ? ` (${i.stats})` : ""}, percentile among ${population(data, ga).length} ${GROUP_PLURAL[ga]}: ${cardVerdict(i.sv.v, i.gap)}` }));
     // Role ratings: the parts of the rating where the two differ most, clear edges first.
     const jobCards = jobs ? scoreItems.slice().sort((x, y) => Number(!!y.edge) - Number(!!x.edge) || y.gap - x.gap).slice(0, 4 - head.length)
       .map((i) => ({ value: pair(round(i.x), round(i.y)), label: `${jobLabel(data, ga, i.key)}, 0 to 100: ${cardVerdict(i.v, i.gap)}` })) : [];
@@ -355,6 +348,15 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
         <Side p={A} group={ga} setGroup={setGa} tone="a" data={data} sharedNone={!!sharedNone} />
         <Side p={B} group={gb} setGroup={setGb} tone="b" data={data} sharedNone={!!sharedNone} />
       </div>
+      {(composite.length > 0 || noOverall(data, ga) || noOverall(data, gb)) && (
+        <div className="cmp-verdicts">
+          {composite.map((i) => {
+            const [name, rest] = [i.sv.text.slice(0, i.name.length + 1), i.sv.text.slice(i.name.length + 1)];
+            return <p key={i.key}>{name}{i.sv.edge ? <b className={i.sv.edge}>{rest}</b> : rest}</p>;
+          })}
+          {(noOverall(data, ga) || noOverall(data, gb)) && <p className="note">{CREATIVE_NOTE}</p>}
+        </div>
+      )}
 
       <Freshness data={data} topN={topN} />
 

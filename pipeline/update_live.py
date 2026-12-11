@@ -41,6 +41,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -111,6 +112,7 @@ def fetch_matches(key):
         sys.exit(f"football-data.org could not be read: {type(e).__name__}")
 
 
+RETRY_SECONDS = 60     # wait before the one refetch after a conflict
 MAX_GOALS = 15          # a league-phase score above this is treated as bad data, not a result
 LEAGUE_MATCHES = 144    # 36 clubs, 8 matches each
 MATCHDAYS = range(1, 9)
@@ -458,16 +460,24 @@ def main():
         run_pipeline(args.log_predictions)
         return
 
-    data = fetch_matches(api_key())
+    key = api_key()
     rows, newline = read_csv()
     ko_rows, ko_newline = read_ko()
-    try:
-        matches = validate(data)
-        new_rows, changes = reconcile(rows, matches)
-        ko_matches = validate_knockout(data)
-        new_ko, ko_changes = reconcile_knockout(ko_rows, ko_matches, new_rows)
-    except Conflict as e:
-        sys.exit(f"ERROR: {e}")
+    for attempt in (1, 2):
+        data = fetch_matches(key)
+        try:
+            matches = validate(data)
+            new_rows, changes = reconcile(rows, matches)
+            ko_matches = validate_knockout(data)
+            new_ko, ko_changes = reconcile_knockout(ko_rows, ko_matches, new_rows)
+            break
+        except Conflict as e:
+            # football-data.org now and then serves a stale copy (finished matches listed as TIMED).
+            # Fetch once more before calling it a conflict; nothing has been written either way.
+            if attempt == 2:
+                sys.exit(f"ERROR: {e}")
+            print(f"Conflict on first fetch ({e}); fetching again in {RETRY_SECONDS} s")
+            time.sleep(RETRY_SECONDS)
     played = sum(r["status"] == "played" for r in new_rows)
     print(f"football-data.org: {len(matches)} league-phase matches checked, no conflicts; "
           f"{played}/{len(new_rows)} played after this update")

@@ -88,7 +88,7 @@ function Detail({ p, home, away, model, matches }: { p: Prediction; home: string
   const meets = model.h2h[[home, away].sort().join("|")] ?? [];
   const won = (t: string) => meets.filter((m) => (m.home === t ? m.hg - m.ag : m.ag - m.hg) > 0).length;
   const hw = won(home), aw = won(away);
-  const H = model.report.holdout.chosen;
+  const H = model.report.holdout.chosen, E = model.report.holdout.elo_only;
   const lines: [string, string, string][] = [
     ["Over 1.5 goals", pct(p.over15), pct(1 - p.over15)],
     ["Over 2.5 goals", pct(p.over25), pct(1 - p.over25)],
@@ -122,7 +122,9 @@ function Detail({ p, home, away, model, matches }: { p: Prediction; home: string
             </tbody>
           </table>
           <p className="note test-line">
-            Tested on {model.report.holdout_matches} 2026/27 matches it never saw, the model called {pct(H.accuracy_1x2, 1)} of results correctly.
+            Tested on {model.report.holdout_matches} 2026/27 matches it never saw, the model called {pct(H.accuracy_1x2, 1)} of results,
+            {" "}{H.accuracy_1x2 === E.accuracy_1x2 ? "the same as" : "against"} {pct(E.accuracy_1x2, 1)} for Elo alone; its gain is in
+            the whole forecast (ranked probability score {H.rps.toFixed(3)} against {E.rps.toFixed(3)}, lower is better).
             Head-to-head and form are shown for context only: in testing they did not make predictions more accurate. <a href="#methods">How the model was tested</a>.
           </p>
         </div>

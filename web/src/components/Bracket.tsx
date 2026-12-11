@@ -324,9 +324,9 @@ function Mine({ b, code }: { b: BracketData; code?: string }) {
       </p>
       {from === "shared" && <p className="small"><button className="chip" onClick={startOwn}>Make your own instead</button></p>}
       <div className="figs bk-figs">
-        <div className="fig"><b className={champion ? "accent" : "pending"}>{champion ?? "Not picked"}</b><span>Your champions</span></div>
+        <div className="fig"><b className={champion ? "accent" : "pending"}>{champion ?? "Not picked"}</b><span>{from === "shared" ? "Champions in this bracket" : "Your champions"}</span></div>
         <div className="fig"><b className={complete ? "" : "pending"}>{complete ? oneIn(chance) : `${picked.length} of ${ties.length}`}</b>
-          <span>{complete ? "Chance your whole bracket comes true (model estimate)" : "Ties picked; pick them all for the chance it comes true"}</span></div>
+          <span>{complete ? `Chance ${from === "shared" ? "this" : "your whole"} bracket comes true (model estimate)` : "Ties picked; pick them all for the chance it comes true"}</span></div>
         <div className="fig"><b className={bold ? "support" : "pending"}>{bold ? pct(bold.p) : "–"}</b>
           <span>{bold ? <><span className="pill bold-pick">Boldest pick</span> {boldWords}</> : "Your least likely pick shows here"}</span></div>
       </div>

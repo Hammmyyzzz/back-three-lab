@@ -23,15 +23,15 @@ const COLUMNS: Column<TeamSeason>[] = [
 ];
 
 export function TeamTable({ teams }: { teams: TeamSeason[] }) {
-  const [season, setSeason] = useState<Season>("2025/26");
+  const [season, setSeason] = useState<Season>("2026/27");
   const rows = useMemo(() => teams.filter((t) => t.season === season), [teams, season]);
   const sort = useSort(rows, COLUMNS, "performance_index");
 
   return (
     <section>
       <p className="kicker">Teams</p>
-      <h1>Team leaderboard, {season}</h1>
-      <p className="lede">The performance index weights percentile ranks for goals scored a game (30%), goals conceded (30%), win rate (25%) and end-of-season Elo (15%). Choose a season, sort any column, or open a club for its report.</p>
+      <h1>Team leaderboard, {season}{season === "2026/27" ? " so far" : ""}</h1>
+      <p className="lede">The performance index weights percentile ranks for goals scored a game (30%), goals conceded (30%), win rate (25%) and end-of-season Elo (15%; the latest Elo for 2026/27, which is still being played). Choose a season, sort any column, or open a club for its report.</p>
       <div className="controls">
         {(["2026/27", "2025/26", "2024/25"] as Season[]).map((s) => (
           <button key={s} className="chip" aria-pressed={s === season} onClick={() => setSeason(s)}>{s}</button>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { AppData, Match, PlayerAdvanced, Stage, TeamSeason } from "../types";
+import type { CoreData } from "../data";
 import { NAT, clubName, fmtDate, fmtPos, num, oddsLine, ordinal, pct, playerHref, plural, safeUrl, stagePhrase, teamHref, upsetText } from "../data";
 import { EloChart, Figure } from "./charts";
 import { SortHeaders, useSort, type Column } from "./sortable";
@@ -54,11 +55,13 @@ function MatchRow({ m, team }: { m: Match; team: string }) {
   );
 }
 
-export function TeamPage({ data, team }: { data: AppData; team: string }) {
+/** `players` arrives a moment after the rest of the data; until then the squad section waits. */
+export function TeamPage({ data, players, team }: { data: CoreData; players?: AppData["players"]; team: string }) {
   const club = data.all_teams.find((t) => t.team === team);
   const seasons = useMemo(() => data.teams.filter((t) => t.team === team), [data.teams, team]);
   const seasonSort = useSort(seasons, SEASON_COLUMNS, "season");
-  const squad = useMemo(() => (data.players.advanced ?? []).filter((p) => p.season === "2026/27" && clubName(p.team) === team), [data.players.advanced, team]);
+  const squad = useMemo(() => (players?.advanced ?? []).filter((p) => p.season === "2026/27" && clubName(p.team) === team), [players, team]);
+  const through = players?.coverage.stats[team];
   const squadSort = useSort(squad, SQUAD_COLUMNS, "minutes");
   const [allResults, setAllResults] = useState(false);
 
@@ -137,7 +140,7 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
           </p>
         )}
       </div>
-      {squad.length > 0 && <DataCredit source={data.players.coverage.stats_source} />}
+      {squad.length > 0 && players && <DataCredit source={players.coverage.stats_source} />}
       <Share card={card} />
 
       <section>
@@ -187,14 +190,15 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
             <div className="mr" key={u.date + u.home}>
               <div className="meta">{fmtDate(u.date)}<br />{u.round}</div>
               <div className="h">{u.home === team ? u.home : <a href={teamHref(u.home)}>{u.home}</a>}</div>
-              <div className="sc mute-sc" title="Most likely score">{u.likely.replace("-", "–")}</div>
+              <div className="sc mute-sc" title="The model's most likely score, not a result"><small>likely</small>{u.likely.replace("-", "–")}</div>
               <div className="a">{u.away === team ? u.away : <a href={teamHref(u.away)}>{u.away}</a>}</div>
               <div className="pc"><div className="pb"><i style={{ width: pct(u.p_home) }} /></div>
                 <div className="pt">{oddsLine(u.home, u.away, u.p_home, u.p_draw, u.p_away)}</div></div>
-              <div className="lk pt">xG {u.xg_home.toFixed(1)}–{u.xg_away.toFixed(1)}</div>
+              <div className="lk pt" title="Goals the model expects each side to score; not shot-based xG">Expected goals {u.xg_home.toFixed(1)}–{u.xg_away.toFixed(1)}</div>
             </div>
           ))}
-          <p className="note">The most likely score, then each club's chance of winning and the chance of a draw, from the goals model.</p>
+          <p className="note">Forecasts, not results: the model's most likely score (in grey), each club's chance of winning and the
+            chance of a draw, and the goals it expects each side to score (from the goals model, not shot-based xG).</p>
         </section>
       )}
 
@@ -216,7 +220,9 @@ export function TeamPage({ data, team }: { data: AppData; team: string }) {
               </tbody>
             </table>
           </Scroll>
-          <p className="note">Champions League only, from {data.players.coverage.stats_source}. Positions are {data.players.coverage.stats_source}'s, in FBref's codes (FW forward, MF midfielder, DF defender, GK goalkeeper).</p>
+          <p className="note">Champions League only, from {players!.coverage.stats_source}
+            {through ? `, through Matchday ${through.matchday} (${fmtDate(through.date)}); later matches are not in these figures yet` : ""}.
+            {" "}Positions are {players!.coverage.stats_source}'s, in FBref's codes (FW forward, MF midfielder, DF defender, GK goalkeeper).</p>
         </section>
       )}
 

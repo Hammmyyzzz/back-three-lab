@@ -64,7 +64,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
   `formation_field`; a player's role is where he started most minutes, a second one at 25%+). Each role is rated on its
   jobs (`COMPONENTS`: a job is the mean of its stats' percentiles in the role; the rating is the jobs' weighted mean,
   `MAIN_JOBS` counting double; CM all equal). Defensive and passing-volume counts are possession-adjusted (`_padj`
-  columns: each club's pass share stands in for possession, clipped 25-75%); attacking output and keeper goals against are
+  columns: each club's pass share stands in for possession, clipped 25-75%); goals, assists, shots and keeper goals against are
   opponent-adjusted. Duel and aerial win % and dribbled past add quality to volume. Nothing is fitted to UEFA's Team of
   the Season (`data/uefa_team_of_season.csv`): it is a check only (`validation`, AUC by season and role). The jobs are
   the sub-scores (`SUBSCORES`), shown on Compare, By position and player pages. On FBref (legacy) the old position
@@ -107,7 +107,9 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `update_local.ps1` the post-matchday refresh in one command: pull, fetch new Sportmonks matches and extract,
   update_live.py (results + pipeline + copies), build, commit, push. It commits nothing from Sportmonks (consent pending)
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)
-- `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`. The Bracket page (`components/Bracket.tsx`)
+- `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`. The build splits `public/app_data.json` into
+  `core.json` (first paint) and `players.json` (`players`, `player_ratings`; fetched on player pages or 2 s after load) in
+  `vite.config.ts`; pages other than Home and Teams are lazy-loaded. Fonts are self-hosted in `web/public/fonts/` (no Google Fonts). The Bracket page (`components/Bracket.tsx`)
   uses `web/src/bracket.ts` (slots, draw decoding and share codes, mirroring bracket.py); `npm run check:bracket`
   (`web/scripts/check-bracket.mts`, run in the deploy) checks it against app_data.json. Picks are saved in localStorage
   (`btl-bracket-2026-27`, inside try/catch) and in the link (`#bracket/mine/<code>`)

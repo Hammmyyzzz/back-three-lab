@@ -2,7 +2,7 @@ import type { AppData, FeatureSelection, PosGroup, PredictorReport, TestScores }
 import { fmtDate, num, pct, plural, safeUrl } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
-import { GROUP_PLURAL, cap, groupList, population } from "./ratingUtil";
+import { CREATIVE_NOTE, GROUP_PLURAL, cap, groupList, population } from "./ratingUtil";
 import { RoleRatingTables, RoleRatingText } from "./RoleRatingMethods";
 import { DataCredit } from "./DataCredit";
 
@@ -31,6 +31,11 @@ export function Methods({ data }: { data: AppData }) {
   const SM = PR.source === "Sportmonks";
   const GROUPS = groupList(PR);
   const tsLinks = [...new Map(PR.team_of_season.map((t) => [t.season, t.source_url])).entries()];
+  // How the pre-match draw chances compare with the draws that happened (walk-forward forecasts, every match with one).
+  const pre = data.matches.filter((m) => m.pre);
+  const drawSaid = pre.reduce((t, m) => t + m.pre!.p_draw, 0) / (pre.length || 1);
+  const drawHappened = pre.filter((m) => m.hg === m.ag).length / (pre.length || 1);
+  const minDraw = pre.reduce((lo, m) => Math.min(lo, m.pre!.p_draw), 1);
 
   return (
     <section className="prose-page">
@@ -102,7 +107,7 @@ export function Methods({ data }: { data: AppData }) {
           <tbody>
             {cands.sorted.map((c) => (
               <tr key={c.model}>
-                <td className="team pin">{c.model}{c.model === P.model && <span className="pill win"> chosen</span>}</td>
+                <td className="team pin">{c.model}{c.model === P.model && <>{" "}<span className="pill win">chosen</span></>}</td>
                 <td className="n">{f4(c.tune.goals_logloss)}</td><td className="n">{f4(c.tune.rps)}</td>
                 <td className="n">{pct(c.tune.accuracy_1x2, 1)}</td><td className="n">{f3(c.tune.goals_mae)}</td>
               </tr>
@@ -224,9 +229,10 @@ export function Methods({ data }: { data: AppData }) {
           stats it uses: {Object.keys(PR.scores?.MF ?? {}).map((s) => {
             const d = PR.scores!.MF![s];
             return `${d.label} (${d.stats.map((k) => PR.stats[k].label.toLowerCase()).join(", ")})`;
-          }).join(" and ")}. Each is the average of those stats' opponent-adjusted percentiles, equally weighted, shown as a
-          percentile among midfielders, with a 90% range from the same resampling as below. The midfielder weights in the
-          table further down were still fitted and tested, but they are not used.
+          }).join(" and ")}, with assists per 90 shown beside them as a percentile of its own. Each score is the average of
+          those stats' opponent-adjusted percentiles, equally weighted, shown as a percentile among midfielders. No score is
+          given a broad name such as "attacking" or "overall", because each is built from only two stats. {CREATIVE_NOTE}{" "}
+          The midfielder weights in the table further down were still fitted and tested, but they are not used.
         </p>}
         <p>
           <b>Opponent strength.</b> The rating is built from season totals, so each player is credited with his
@@ -244,7 +250,7 @@ export function Methods({ data }: { data: AppData }) {
               that season, Elo to date for 2026/27. End-of-season Elo is used because every club starts the new format at 1500, so
               kick-off ratings early in 2024/25 tell little. Those figures are raw per-90s, not opponent-adjusted, and their
               percentile is against the same position's rated players with {PR.big_games.min_minutes}+ such minutes. They are not
-              part of the rating. {SM ? "Sportmonks statistics run" : "Match reports run"} through {Object.entries(PR.big_games.through).map(([s, d]) => `${d} (${s})`).join(", ")}.</>}
+              part of the rating. {SM ? "Sportmonks statistics run" : "Match reports run"} through {Object.entries(PR.big_games.through).map(([s, d]) => `${fmtDate(d)} (${s})`).join(", ")}.</>}
         </p>
         <p>
           <b>Weights.</b> For each position a logistic regression learned which stats separate UEFA's official Champions League
@@ -337,12 +343,15 @@ export function Methods({ data }: { data: AppData }) {
           <b>Where.</b> On the <a href="#compare">Compare</a> page every per-90 bar carries its range (a thin line with end marks),
           drawn as percentiles of the same position group, for all matches and for matches against the top-8 Elo clubs, each
           resampled from those matches only. The statistical rating gets a range too: the whole rating, opponent adjustment and
-          weights included, is redone for every resample. On the <a href="#predictor">Predictor</a>, each club's goals scored
+          weights included, is redone for every resample, and so do the midfielder scores. Ratings and scores are shown as
+          percentiles, with the range in words: &ldquo;6th percentile · likely between 1st and 12th&rdquo; means the 90% range of
+          his percentile runs from the 1st to the 12th (hover &ldquo;likely&rdquo; on a page for the detail). On the <a href="#predictor">Predictor</a>, each club's goals scored
           and conceded per match since {data.team_ranges.seasons[0]} are resampled the same way, by match.
         </p>
         <p>
           <b>The verdict.</b> &ldquo;Clear edge to X&rdquo; means the two 90% ranges do not overlap at all; anything else is
-          &ldquo;Too close to call&rdquo;, with the minutes or matches behind it. That is a cautious rule: two ranges can overlap a
+          &ldquo;Too close to call&rdquo;, with the minutes or matches behind it. The same rule gives the line under each score on
+          Compare, such as &ldquo;Defensive work: too close to call (ranges overlap)&rdquo;. That is a cautious rule: two ranges can overlap a
           little while one player is still probably better, so &ldquo;too close to call&rdquo; means the data cannot separate
           them with confidence, not that they are equal. Image cards say &ldquo;too close to call&rdquo; only when the two are also
           near each other (under 15 percentile points apart); a wider gap whose ranges still overlap is called apart (or far apart,
@@ -354,6 +363,10 @@ export function Methods({ data }: { data: AppData }) {
         <ul>
           <li><b>Knockout odds rest on assumptions.</b> Penalties are a coin flip and extra time runs at a third of the normal scoring rate, both untested for want of data, and every draw outcome is taken as equally likely. Before the league phase ends, the bracket's odds also carry all the uncertainty of the final table.</li>
           <li><b>A small test.</b> {R.holdout_matches} held-out matches is enough to rank models, not to settle small differences: the accuracy gap between this model and the Elo-only one is {Math.abs(right(H.chosen) - right(H.elo_only))} match{Math.abs(right(H.chosen) - right(H.elo_only)) === 1 ? "" : "es"}.</li>
+          {pre.length > 0 && <li><b>It expects too many draws.</b> Across the {pre.length} matches with a pre-match forecast, the
+            model gave a draw {pct(drawSaid, 1)} on average; {pct(drawHappened, 1)} of those matches were drawn, so its draw chances
+            run high and its win chances a little low. In very uneven matches the draw chance gets very small (the lowest it gave
+            was {pct(minDraw, 1)}). The Dixon-Coles adjustment above changes only the four lowest scorelines.</li>}
           <li><b>No xG model.</b> Predictions are built from goals scored, not from chance quality; the player data has no expected-goals column.</li>
           <li><b>Injuries are a manual adjustment.</b> Absences come from a hand-kept file and are shown separately in the Predictor. They are not part of the tested model, because there is no injury history to test them on.</li>
           <li><b>Hand-set Elo.</b> The rating's K and home advantage were chosen, not fitted.</li>
