@@ -146,6 +146,12 @@ def load(con: duckdb.DuckDBPyConnection, app: dict) -> None:
 
 def run_sql(con: duckdb.DuckDBPyConnection) -> list[str]:
     files = sorted(SQL.glob("*.sql"))
+    # The rating SQL is built on the Sportmonks per-match file (line-up roles, started, team defence). Without it, as
+    # in CI, the ratings are kept from the last local build and their checks are skipped: skip their SQL too.
+    started = con.execute("SELECT count(*) FROM information_schema.columns WHERE table_name = 'player_matches' "
+                          "AND column_name = 'started'").fetchone()[0]
+    if not started:
+        files = [f for f in files if f.name != "50_ratings.sql"]
     for f in files:
         con.execute(f.read_text(encoding="utf-8"))
     return [f.name for f in files]
