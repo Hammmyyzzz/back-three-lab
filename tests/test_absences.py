@@ -105,15 +105,62 @@ class KnockoutRun(unittest.TestCase):
 
 
 class Published(unittest.TestCase):
+    def test_gate_follows_coverage(self):
+        """Shown only when every club has at least limited research coverage; otherwise nothing per club is published."""
+        shown, poor = availability.published()
+        self.assertEqual(shown, "with_absences" in APP)
+        self.assertEqual(APP["availability"]["published"], shown)
+        if not shown:
+            self.assertTrue(poor)
+            self.assertEqual(APP["absences_hidden"], {"note": availability.HIDDEN_NOTE, "poor_clubs": poor})
+            self.assertEqual(APP["availability"]["teams"], {})
+            self.assertEqual(APP["availability"]["hidden_note"], availability.HIDDEN_NOTE)
+
     def test_block(self):
+        if "with_absences" not in APP:
+            self.skipTest("known absences hidden until every club has at least limited coverage")
         w = APP["with_absences"]
         self.assertIn("not part of the tested model", w["label"])
         live = {t["team"] for t in APP["simulation"]["2026/27|live"]["teams"]}
         self.assertEqual(set(w["live"]), live)
         self.assertEqual(set(w["bracket"]), {t["team"] for t in APP["bracket"]["teams"]})
         for p in w["players"]:
-            self.assertTrue(p["source_url"].startswith("https://"))
+            self.assertTrue(p["source_url"].startswith(("https://", "http://")))
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FileChecks(unittest.TestCase):
+    """The hand-kept file's checks: player_data both ways, unknown returns only for doubtful players."""
+    HEAD = ",".join(availability.FIELDS)
+
+    def load(self, *rows):
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
+            f.write(self.HEAD + "\n" + "\n".join(rows) + "\n")
+        old = availability.AVAIL
+        availability.AVAIL = Path(f.name)
+        try:
+            return availability.load_entries(set(PR["teams"]))
+        finally:
+            availability.AVAIL = old
+
+    ROW = "7,PSG,{p},{s},torn ACL,2026-11-21,{u},{d},https://example.org/a,,2026-12-10"
+
+    def test_valid_rows(self):
+        e = self.load(self.ROW.format(p="Désiré Doué", s="injured", u="2027-05-21", d="yes"),
+                      self.ROW.format(p="Someone Notinthedata", s="doubtful", u="unknown", d="no"))
+        self.assertTrue(e[0]["counted"])
+        self.assertFalse(e[1]["counted"])
+
+    def test_player_data_checked_both_ways(self):
+        with self.assertRaises(SystemExit):
+            self.load(self.ROW.format(p="Desire Doue Typo", s="injured", u="2027-05-21", d="yes"))
+        with self.assertRaises(SystemExit):
+            self.load(self.ROW.format(p="Désiré Doué", s="injured", u="2027-05-21", d="no"))
+
+    def test_unknown_return_only_when_doubtful(self):
+        with self.assertRaises(SystemExit):
+            self.load(self.ROW.format(p="Désiré Doué", s="injured", u="unknown", d="yes"))

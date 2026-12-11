@@ -51,12 +51,19 @@ import player_source
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 AVAIL = DATA / "availability_2026-27.csv"
-FIELDS = ["matchday", "team", "player", "status", "source_url", "date_checked", "out_until"]
+FIELDS = ["matchday", "team", "player", "status", "injury", "injury_date", "out_until", "player_data",
+          "source_url", "source_url_2", "date_checked"]
+UNKNOWN = "unknown"
 COUNTED = {"injured", "suspended"}
 STATUSES = COUNTED | {"doubtful"}
 # FBref club names -> the names used everywhere else in the app.
 FBREF_TEAM = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
               "Sabah FK": "Sabah", "Shakhtar D.": "Shakhtar Donetsk"}
+COVERAGE = DATA / "availability_coverage_2026-27.csv"   # how well each club's absences were researched
+COVERAGE_LEVELS = ("good", "limited", "poor")
+# Until every club is researched to at least "limited", the known-absences figures are not published:
+# otherwise researched clubs are penalised while clubs with research gaps look fully fit.
+HIDDEN_NOTE = "Known-absences view returns once injury research covers every club."
 REPLACEMENT = 0.5   # share of a missing player's output his replacement is assumed to make up
 CAP = 0.2           # the most a club's expected goals can fall, or its opponent's rise, from absences
 METHOD = ("Expected goals x (1 - missing players' share of the club's 2026/27 Champions League goals "
@@ -106,12 +113,13 @@ def club_dates():
 
 
 def covers(e, team, day, md=None):
-    """Does entry e cover the club's match on `day` (YYYY-MM-DD)? md: its league matchday, None for a knockout."""
+    """Does entry e cover the club's match on `day` (YYYY-MM-DD)? md: its league matchday, None for a knockout.
+    out_until "unknown" (doubtful players only) is open-ended."""
     if e["team"] != team:
         return False
     if not e["out_until"]:
         return md == e["md"]
-    return day <= e["out_until"] and (md is None or md >= e["md"])
+    return (e["out_until"] == UNKNOWN or day <= e["out_until"]) and (md is None or md >= e["md"])
 
 
 def factors(entries, team, day, md=None, replacement=REPLACEMENT, cap=CAP):
@@ -121,6 +129,14 @@ def factors(entries, team, day, md=None, replacement=REPLACEMENT, cap=CAP):
     keep = 1 - replacement
     return (1 - min(cap, keep * sum(e["attack_share"] for e in hit)),
             1 + min(cap, keep * sum(e["defence_share"] for e in hit)))
+
+
+def _is_date(v):
+    try:
+        date.fromisoformat(v)
+        return True
+    except ValueError:
+        return False
 
 
 def load_entries(clubs, adv=None):
@@ -140,10 +156,17 @@ def load_entries(clubs, adv=None):
             continue
         squad = adv[adv.team == r["team"]]
         match = squad[(squad.player == r["player"]) | (squad.name == r["player"])]
-        if match.empty:
+        if r["player_data"] not in ("yes", "no"):
+            problems.append(f"{where}: player_data must be yes or no")
+            continue
+        # "yes" must match the player data and "no" must not, so a misspelt name never slips through either way.
+        if r["player_data"] == "yes" and match.empty:
             near = difflib.get_close_matches(r["player"], list(squad.player), n=3, cutoff=0.5)
             problems.append(f"{where}: {r['player']!r} is not in the 2026/27 player data for {r['team']}"
-                            + (f" (did you mean {', '.join(near)}?)" if near else ""))
+                            + (f" (did you mean {', '.join(near)}?)" if near else "") + "; if so, set player_data to no")
+            continue
+        if r["player_data"] == "no" and not match.empty:
+            problems.append(f"{where}: {r['player']!r} is in the 2026/27 player data for {r['team']}; set player_data to yes")
             continue
         if match.pid.nunique() > 1:
             problems.append(f"{where}: {r['player']!r} is more than one player at {r['team']}; use one of "
@@ -151,31 +174,40 @@ def load_entries(clubs, adv=None):
             continue
         if r["status"] not in STATUSES:
             problems.append(f"{where}: status {r['status']!r} must be one of {', '.join(sorted(STATUSES))}")
-        if not r["source_url"].startswith(("https://", "http://")):
-            problems.append(f"{where}: source_url must be a web link starting with https://")
-        for col in ("date_checked", "out_until"):
-            if col == "out_until" and not r[col]:
-                continue
-            try:
-                date.fromisoformat(r[col])
-            except ValueError:
-                problems.append(f"{where}: {col} {r[col]!r} must be YYYY-MM-DD")
+        if not r["injury"]:
+            problems.append(f"{where}: injury must say what it is (an injury type, or the reason for a suspension)")
+        for col in ("source_url", "source_url_2"):
+            if (col == "source_url" or r[col]) and not r[col].startswith(("https://", "http://")):
+                problems.append(f"{where}: {col} must be a web link starting with https://")
+        if not _is_date(r["date_checked"]):
+            problems.append(f"{where}: date_checked {r['date_checked']!r} must be YYYY-MM-DD")
+        if r["injury_date"] != UNKNOWN and not _is_date(r["injury_date"]):
+            problems.append(f"{where}: injury_date {r['injury_date']!r} must be YYYY-MM-DD or unknown")
+        if r["out_until"] == UNKNOWN:
+            if r["status"] != "doubtful":
+                problems.append(f"{where}: an unknown return is only allowed for a doubtful player")
+        elif r["out_until"] and not _is_date(r["out_until"]):
+            problems.append(f"{where}: out_until {r['out_until']!r} must be YYYY-MM-DD, unknown or empty")
         day = dates.get(r["team"], {}).get(md)
-        if r["out_until"] and day and r["out_until"] < day:
+        if _is_date(r["out_until"]) and day and r["out_until"] < day:
             problems.append(f"{where}: out_until {r['out_until']} is before the club's matchday {md} match ({day})")
-        p = match.iloc[0]
+        p = match.iloc[0] if not match.empty else None
         team_ga = float(squad.ga.sum())
         team_def_min = float(squad[squad.defender].minutes.sum())
         entries.append({"line": line, "md": md, "team": r["team"], "player": r["player"], "status": r["status"],
-                        "counted": r["status"] in COUNTED, "out_until": r["out_until"],
-                        "source_url": r["source_url"], "date_checked": r["date_checked"], "p": p,
-                        "attack_share": float(p.ga) / team_ga if team_ga else 0.0,
-                        "defence_share": float(p.minutes) / team_def_min if p.defender and team_def_min else 0.0,
+                        "counted": r["status"] in COUNTED and p is not None, "out_until": r["out_until"],
+                        "injury": r["injury"], "injury_date": r["injury_date"],
+                        "source_url": r["source_url"], "source_url_2": r["source_url_2"],
+                        "date_checked": r["date_checked"], "p": p,
+                        "key": p.pid if p is not None else r["player"],
+                        "attack_share": float(p.ga) / team_ga if p is not None and team_ga else 0.0,
+                        "defence_share": float(p.minutes) / team_def_min
+                        if p is not None and p.defender and team_def_min else 0.0,
                         "team_ga": team_ga, "team_def_min": team_def_min})
     # A player listed twice for one league match (two rows covering the same matchday).
     for i, a in enumerate(entries):
         for b in entries[i + 1:]:
-            if a["team"] != b["team"] or a["p"].pid != b["p"].pid:
+            if a["team"] != b["team"] or a["key"] != b["key"]:
                 continue
             both = [m for m, d in sorted(dates.get(a["team"], {}).items())
                     if covers(a, a["team"], d, m) and covers(b, b["team"], d, m)]
@@ -187,14 +219,40 @@ def load_entries(clubs, adv=None):
     return entries
 
 
+def coverage():
+    """{club: coverage level} for this season's 36 clubs, from the coverage file; stops the pipeline if a club is
+    missing or extra, or a level is wrong."""
+    clubs = set(club_dates())
+    with COVERAGE.open(encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    got = {norm(r["team"]): norm(r["coverage"]) for r in rows}
+    problems = [f"{c}: no coverage row" for c in sorted(set(clubs) - set(got))]
+    problems += [f"{c}: not a club this season" for c in sorted(set(got) - set(clubs))]
+    problems += [f"{c}: coverage {v!r} must be one of {', '.join(COVERAGE_LEVELS)}"
+                 for c, v in sorted(got.items()) if v not in COVERAGE_LEVELS]
+    if problems:
+        sys.exit("ERROR: " + COVERAGE.name + " has problems; nothing was built:\n  " + "\n  ".join(problems))
+    return got
+
+
+def published():
+    """(True, []) when every club has at least limited coverage, else (False, the clubs still poor)."""
+    poor = sorted(c for c, v in coverage().items() if v == "poor")
+    return not poor, poor
+
+
 def player_entry(e):
     p = e["p"]
     return {"player": e["player"], "status": e["status"], "counted": e["counted"],
-            "position": p.position, "defender": bool(p.defender), "goals": int(p.goals),
-            "assists": int(p.assists), "minutes": int(p.minutes),
+            "in_player_data": p is not None,
+            "position": p.position if p is not None else None, "defender": bool(p.defender) if p is not None else False,
+            "goals": int(p.goals) if p is not None else 0, "assists": int(p.assists) if p is not None else 0,
+            "minutes": int(p.minutes) if p is not None else 0,
             "attack_share": round(e["attack_share"], 4), "defence_share": round(e["defence_share"], 4),
+            "injury": e["injury"], "injury_date": e["injury_date"],
             "from_matchday": e["md"], "out_until": e["out_until"] or None,
-            "source_url": e["source_url"], "date_checked": e["date_checked"]}
+            "source_url": e["source_url"], "source_url_2": e["source_url_2"] or None,
+            "date_checked": e["date_checked"]}
 
 
 def main():
@@ -220,7 +278,11 @@ def main():
                        "team_defender_minutes": int(rows[0]["team_def_min"]),
                        "players": [player_entry(e) for e in rows]}
 
+    shown, poor = published()
+    if not shown:
+        teams = {}   # nothing per club until every club is researched (see HIDDEN_NOTE)
     app["availability"] = {
+        "published": shown, "hidden_note": None if shown else HIDDEN_NOTE,
         "label": "Adjustment for missing players, not part of the tested model",
         "method": METHOD,
         "replacement": REPLACEMENT, "cap": CAP,

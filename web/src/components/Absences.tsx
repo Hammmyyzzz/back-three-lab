@@ -51,12 +51,15 @@ export function Absences({ w, rows, runs, minNote }: { w: WithAbsences; rows: Ab
           const url = safeUrl(p.source_url);
           return (
             <li key={`${p.team}|${p.player}`}>
-              <strong>{p.player}</strong> ({p.team}) · {p.status}{!p.counted && " (shown, not counted)"} · out from Matchday {p.from_matchday}
-              {p.out_until ? `, expected out until ${fmtDate(p.out_until)}` : " only"}
-              {" · "}{p.goals + p.assists} goals + assists ({pct(p.attack_share, 1)} of {p.team}’s)
+              <strong>{p.player}</strong> ({p.team}) · {p.status}, {p.injury}
+              {p.injury_date !== "unknown" && ` (${fmtDate(p.injury_date)})`}
+              {!p.in_player_data ? " · not in our player data, so not counted" : !p.counted && " · shown, not counted"} · out from Matchday {p.from_matchday}
+              {p.out_until === "unknown" ? ", return unknown" : p.out_until ? `, expected out until ${fmtDate(p.out_until)}` : " only"}
+              {p.in_player_data && <>{" · "}{p.goals + p.assists} goals + assists ({pct(p.attack_share, 1)} of {p.team}’s)</>}
               {p.defender && <>, {pct(p.defence_share, 1)} of its defender and goalkeeper minutes</>}
               {p.counted && p.attack_share === 0 && p.defence_share === 0 && <> (so the adjustment changes nothing for him)</>}
               {url && <> · <a href={url} target="_blank" rel="noopener noreferrer">source</a></>}
+              {safeUrl(p.source_url_2) && <> · <a href={safeUrl(p.source_url_2)} target="_blank" rel="noopener noreferrer">second source</a></>}
               <span className="muted"> · checked {fmtDate(p.date_checked)}</span>
             </li>
           );

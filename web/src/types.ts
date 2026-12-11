@@ -269,14 +269,17 @@ export interface H2HMatch { date: string; season: Season; home: string; away: st
  *  An adjustment on top of the goals model, not part of the walk-forward test. */
 export interface AvailabilityPlayer {
   player: string; status: "injured" | "suspended" | "doubtful";
-  counted: boolean;          // false for doubtful players: shown, not in the factors
-  position: string; defender: boolean;
+  counted: boolean;          // false for doubtful players and players not in the player data: shown, not in the factors
+  in_player_data: boolean;   // false: listed for the record, no stats, never counted
+  position: string | null; defender: boolean;
   goals: number; assists: number; minutes: number;
   attack_share: number;      // share of the club's 2026/27 goals + assists
   defence_share: number;     // share of the club's defender + goalkeeper minutes (0 if not a defender)
+  injury: string;            // the injury, or the reason for a suspension
+  injury_date: string;       // YYYY-MM-DD or "unknown"
   from_matchday: number;     // the first league-phase matchday the row covers
-  out_until: string | null;  // expected return (YYYY-MM-DD): the row covers every match to that day; null = one matchday
-  source_url: string; date_checked: string;
+  out_until: string | null;  // expected return (YYYY-MM-DD) or "unknown" (doubtful only): the row covers every match to then; null = one matchday
+  source_url: string; source_url_2: string | null; date_checked: string;
 }
 export interface AvailabilityTeam {
   matchday: number; date: string; opponent: string;
@@ -286,6 +289,8 @@ export interface AvailabilityTeam {
   players: AvailabilityPlayer[];
 }
 export interface Availability {
+  /** false until every club's injury research has at least "limited" coverage; then `teams` is empty. */
+  published: boolean; hidden_note: string | null;
   label: string; method: string; stats_source: string;
   replacement: number;       // share of a missing player's output his replacement is assumed to make up (0.5)
   cap: number;               // the most a club's expected goals can fall, or its opponent's rise (0.2)
@@ -413,7 +418,10 @@ export interface AppData {
   current_elo: Record<string, number>;
   predictor: Predictor;
   availability: Availability;
-  with_absences: WithAbsences;
+  /** Only when every club has at least "limited" injury-research coverage (availability.published). */
+  with_absences?: WithAbsences;
+  /** In its place until then: the note shown on the Simulator, Bracket and Predictor, and the clubs still to research. */
+  absences_hidden?: { note: string; poor_clubs: string[] };
   simulation: Record<string, Simulation>;
   bracket: Bracket;
   models: { poisson: PoissonModel; logistic: { test_accuracy: number; baseline_accuracy: number }; elo: { k: number; home_advantage: number } };

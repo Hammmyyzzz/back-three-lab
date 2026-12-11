@@ -305,6 +305,7 @@ export function Predictor({ model, availability, matches, ranges, args, generate
       {home !== away && <Detail p={p} home={home} away={away} model={model} matches={matches} />}
       {home !== away && <TeamCompare home={home} away={away} ranges={ranges} />}
 
+      {!availability.published && availability.hidden_note && <p className="note">{availability.hidden_note}</p>}
       {adj && (
         <aside className="availability" aria-label="Availability adjustment">
           <h3>Availability adjustment</h3>
@@ -325,7 +326,8 @@ export function Predictor({ model, availability, matches, ranges, args, generate
               <ul className="small">
                 {av.players.map((x) => (
                   <li key={x.player}>
-                    <PlayerLink p={x} /> · {x.status}{!x.counted && " (not counted)"} · {x.goals + x.assists} of {av.team_goals_assists} goals + assists ({pct(x.attack_share)})
+                    <PlayerLink p={x} /> · {x.status}, {x.injury}{!x.in_player_data ? " (not in our player data, so not counted)" : !x.counted && " (not counted)"}
+                    {x.in_player_data && <> · {x.goals + x.assists} of {av.team_goals_assists} goals + assists ({pct(x.attack_share)})</>}
                     {x.defender && <> · {num(x.minutes)} of {num(av.team_defender_minutes)} defender and goalkeeper minutes ({pct(x.defence_share)})</>}
                     <span className="muted"> · checked {x.date_checked}</span>
                   </li>

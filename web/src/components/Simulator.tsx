@@ -49,7 +49,7 @@ function absenceRows(sim: Simulation, wa: WithAbsences): AbsenceRow[] {
   ]);
 }
 
-export function Simulator({ sims, absences }: { sims: Record<string, Simulation>; absences?: WithAbsences }) {
+export function Simulator({ sims, absences, absencesNote }: { sims: Record<string, Simulation>; absences?: WithAbsences; absencesNote?: string }) {
   const [key, setKey] = useState<string>(VIEWS[0][0]);
   const sim = sims[key];
   const live = sim.mode === "live";
@@ -88,6 +88,7 @@ export function Simulator({ sims, absences }: { sims: Record<string, Simulation>
         </div>
       ))}
       <p className="note">{w.note} Each bar splits the simulated finishes into the three outcomes. <a href="#methods">Methods</a> explains the model.</p>
+      {live && !absences && absencesNote && <p className="note">{absencesNote}</p>}
       {live && absences && (
         <Absences w={absences} rows={absenceRows(sim, absences)} runs={`${sim.sims.toLocaleString()} league phases`}
           minNote="The bars above are the tested model. Clubs without an absence are listed here when their top-eight chance moves by a percentage point or more: they play an affected club, or are close to it in the table." />

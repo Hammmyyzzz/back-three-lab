@@ -43,7 +43,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
   A row with `out_until` covers every match from its matchday to that day, knockouts included (dated by
   `bracket_rules.KO_CALENDAR`, the last day of each leg's window). simulate.py imports `load_entries`/`factors` and runs the
   live league phase and knockouts a second time with the factors → `with_absences` (shown beside the tested figures on the
-  Simulator and Bracket). That run uses its own generator and `bracket.coupled` goal counts, so the tested numbers never
+  Simulator and Bracket). Published only when every club in `data/availability_coverage_2026-27.csv` is
+  `good` or `limited` (`availability.published()`); until then app_data carries `absences_hidden` and the pages show its note. That run uses its own generator and `bracket.coupled` goal counts, so the tested numbers never
   change and the gap is the absences only. `tests/test_absences.py`
 - `pipeline/player_source.py` the player-stats source in one place: `season_totals(src)` and `match_rows(src)` give
   FBref's columns from either FBref (committed `players_advanced.csv`, `players_matches.csv`) or Sportmonks
