@@ -34,7 +34,7 @@ class Tokens(unittest.TestCase):
     def test_root_defines_the_scale(self):
         root, _ = split_styles()
         defined = set(re.findall(r"--([\w-]+)\s*:", root))
-        for t in ["bg", "ink", "mute", "accent", "support", "display", "text", "fs-xs", "fs-sm", "fs-md", "fs-lg",
+        for t in ["bg", "ink", "mute", "accent", "support", "display", "text", "mono", "fs-xs", "fs-sm", "fs-md", "fs-lg",
                   "fs-h1", "fs-h2", "fs-h3", "w-regular", "w-bold", "radius", "control-h", "sp-1", "sp-4", "line"]:
             self.assertIn(t, defined, f"token --{t} missing from :root")
         text_sizes = [t for t in defined if re.fullmatch(r"fs-(xs|sm|md|lg)", t)]
@@ -50,12 +50,12 @@ class Tokens(unittest.TestCase):
                 continue  # alpha masks: only the alpha of the colour matters
             if COLOUR.search(val) or NAMED.search(val):
                 bad.append(f"colour literal: {prop}: {val}")
-            if prop == "font-family" and not re.fullmatch(r"var\(--(display|text)\)|inherit", val):
+            if prop == "font-family" and not re.fullmatch(r"var\(--(display|text|mono)\)|inherit", val):
                 bad.append(f"font-family: {val}")
             if prop == "font-size" and not re.fullmatch(r"var\(--fs-[\w-]+\)|inherit", val):
                 bad.append(f"font-size: {val}")
             if prop == "font":
-                if not re.search(r"var\(--(display|text)\)|^inherit$", val):
+                if not re.search(r"var\(--(display|text|mono)\)|^inherit$", val):
                     bad.append(f"font without a family token: {val}")
                 if re.search(r"\b\d00\b|\b(bold|normal)\b", re.sub(r"var\([^)]*\)", "", val)):
                     bad.append(f"font weight literal: {val}")
@@ -81,10 +81,10 @@ class Tokens(unittest.TestCase):
                     bad.append(f"{rel}:{i} SVG colour attribute (use a class)")
                 # "Inter" is also a club: a quoted club name ("Inter", "Inter Milan") is not a font family.
                 fonts = re.sub(r'"Inter( Milan)?"', "", code)
-                if re.search(r"(Barlow|Inter\b|Arial|Helvetica|monospace|sans-serif)", fonts) and f.name != "card.ts":
+                if re.search(r"(Barlow|Inter\b|Big Shoulders|Public Sans|JetBrains|Arial|Helvetica|monospace|sans-serif)", fonts) and f.name != "card.ts":
                     bad.append(f"{rel}:{i} font family named in a component")
         card = (SRC / "components" / "card.ts").read_text(encoding="utf-8")
-        self.assertNotRegex(card, r"[\"'](?:Barlow|Inter|Arial)", "card.ts names a font family instead of reading the tokens")
+        self.assertNotRegex(card, r"[\"'](?:Barlow|Inter|Big Shoulders|Public Sans|JetBrains|Arial)", "card.ts names a font family instead of reading the tokens")
         self.assertNotRegex(card, r"`[1-9]00 ", "card.ts writes a font weight instead of the weight tokens")
         self.assertEqual(bad, [], "\n".join(bad))
 

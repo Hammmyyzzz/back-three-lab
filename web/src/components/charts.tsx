@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { num, teamHref } from "../data";
+import { kitVars } from "./ui";
 
 /** Width of a container in CSS pixels, so charts are drawn at their real size and
  *  their text stays at 13px on a phone instead of being scaled down. */
@@ -53,7 +54,7 @@ export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, labelled,
   const labelW = narrow ? 104 : 150, changeW = narrow ? 42 : 64, rowH = 28, top = 34, bottom = 46;
   // Highlight mode writes values beside the highlighted dots, so leave room for them either side.
   const pad = mode === "highlight" && !narrow ? 40 : 0;
-  const plotL = labelW + 10 + pad, plotR = width - changeW - 10 - pad;
+  const plotL = labelW + 18 + pad, plotR = width - changeW - 10 - pad;
   const all = rows.flatMap((r) => [r.a, r.b]);
   const t = tickValues ? { values: tickValues } : ticks(Math.min(...all), Math.max(...all), narrow ? 4 : 6);
   const lo = Math.min(t.values[0], ...all), hi = Math.max(t.values[t.values.length - 1], ...all);
@@ -85,6 +86,10 @@ export function Dumbbell({ rows, fmt, axisTitle, mode, highlight = {}, labelled,
           return (
             <g key={r.key}>
               {r.link ? <a href={href(r.key)}>{label}</a> : label}
+              {r.link && <g style={kitVars(r.key)} aria-hidden="true">
+                <rect className="kit-r" x={labelW + 5} y={y - 6} width={8} height={12} rx={1} />
+                <rect className="kit-r2" x={labelW + 9} y={y - 6} width={4} height={12} />
+              </g>}
               <line className={c ? c : "muted-line"} x1={xa} x2={xb} y1={y} y2={y} strokeWidth={c ? 2.5 : 2} />
               <circle className="old" cx={xa} cy={y} r={5} />
               <circle className={c ?? "faint"} cx={xb} cy={y} r={6} />

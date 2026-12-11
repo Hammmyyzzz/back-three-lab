@@ -9,6 +9,7 @@ import { Jobs } from "./Jobs";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
+import { Info, Kit } from "./ui";
 
 interface BoardRow { season: Season; club: string; matches: number | null; goals: number | null; assists: number | null }
 const BOARD_COLUMNS: Column<BoardRow>[] = [
@@ -130,8 +131,8 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
     : null;
 
   const head = total
-    ? { value: total.goals, label: `Champions League goals in the new format, with ${plural(total.assists, "assist")}` }
-    : { value: fbMinutes.toLocaleString(), label: `Champions League minutes in the new format, from ${cov.stats_source}` };
+    ? { value: total.goals, label: `Goals · ${plural(total.assists, "assist")}` }
+    : { value: fbMinutes.toLocaleString(), label: `Minutes, ${cov.stats_source}` };
 
   // The card: his record as the headline, then goals, assists, minutes and his statistical rating.
   const rg = rated?.groups[rated.main];
@@ -182,41 +183,35 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
     <>
       <div className="report-head">
         <div>
-          <p className="crumb"><a href="#players">Players</a>{club && <> / <a href={teamHref(club)}>{club}</a></>}</p>
-          <p className="kicker">Scouting report</p>
+          <p className="crumb"><a href="#players">Players</a>{club && <> / <Kit team={club} /><a href={teamHref(club)}>{club}</a></>}</p>
           <h1>{player}</h1>
         </div>
-        <div className="headline-stat"><b>{head.value}</b><span>{head.label}</span></div>
+        <div className="headline-stat"><b>{head.value}</b><span>{head.label}<Info label="About this figure" end>Champions League, new format only{total ? "" : `, from ${cov.stats_source}`}.</Info></span></div>
       </div>
 
       <div className="summary">
         {total ? (
-          <p>
-            {player} has {plural(total.goals, "goal")}{total.assists ? ` and ${plural(total.assists, "assist")}` : ""} in {plural(total.matches, "Champions League match", "Champions League matches")} for {andList(clubs)} since the new format began.
-          </p>
+          <p>{plural(total.matches, "match", "matches")} for {andList(clubs)}.</p>
         ) : fb.length > 0 ? (
-          <p>
-            {player}{position ? `, a ${position},` : ""} has played {num(fbMinutes)} minutes of Champions League football for {andList(clubs)} since the new format began.
-          </p>
+          <p>{position ? `${position.charAt(0).toUpperCase()}${position.slice(1)} for` : "For"} {andList(clubs)}.</p>
         ) : board.length > 0 && (
           <p>{player} is on the {andList(board.map((x) => x.season))} leaderboard{board.length > 1 ? "s" : ""} for {andList(clubs)}.</p>
         )}
         {rated && rg && (
-          <><p>
+          <><p className="head-row"><span>
             {byJobs(data.player_ratings, rated.main) ? <>Rated as {/^[aeiou]/.test(GROUP_ONE[rated.main]) ? "an" : "a"} {GROUP_ONE[rated.main]}{rated.alt ? ` (also ${GROUP_ONE[rated.alt]})` : ""}. </> : null}
             {noOverall(data.player_ratings, rated.main) ? `${noOverall(data.player_ratings, rated.main)}. ` : null}
-            Percentiles among the {population(data.player_ratings, rated.main).length} {GROUP_PLURAL[rated.main]} with {data.player_ratings.min_minutes}+ minutes,
+            <a href={`#ratings/${rated.main}`}>All {GROUP_PLURAL[rated.main]}</a></span>
+            <Info label="About the percentiles">Percentiles among the {population(data.player_ratings, rated.main).length} {GROUP_PLURAL[rated.main]} with {data.player_ratings.min_minutes}+ minutes,
             {" "}from {data.player_ratings.source} statistics adjusted for {byJobs(data.player_ratings, rated.main) ? "possession and " : ""}opponent strength.{" "}
             {!byJobs(data.player_ratings, rated.main) && sideScores(data.player_ratings, rated.main).map((s) => {
               const v = rg.scores?.[s];
               return v == null ? null : <span key={s}>{scoreLabel(data.player_ratings, rated.main, s)}: <b>{pctOrd(v)}</b> percentile.{" "}</span>;
             })}
-            <a href={`#ratings/${rated.main}`}>All {GROUP_PLURAL[rated.main]}</a>
-          </p>
+          </Info></p>
           <Scores data={data.player_ratings} p={rated} group={rated.main} />
           {byJobs(data.player_ratings, rated.main) && <Jobs data={data.player_ratings} p={rated} group={rated.main} />}</>
         )}
-        {latest && <p>{seasonSentence(latest, current, clubs.length > 1)}</p>}
         {sources && <p className="sources">{sources}</p>}
       </div>
       <DataCredit source={data.player_ratings.source} />
@@ -224,7 +219,8 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
 
       {board.length > 0 && (
         <section>
-          <h2 className="section-rule">On the leaderboards</h2>
+          <h2 className="section-rule head-row">On the leaderboards
+            <Info label="About the leaderboards">Published scorer and assist leaderboards: MyFootballFacts for 2024/25 (the top 50 scorers, 3+ goals), ESPN for 2025/26 and 2026/27 (the top scorers and assisters, 50 or fewer each, 2026/27 through Matchday {P.coverage.leaderboards.matchday}). Each list stops part-way through the players level at its bottom count, so a dash means the player is not on that list, not that the figure is zero, and totals are “at least”.</Info></h2>
           <Scroll>
             <table>
               <thead><tr><SortHeaders columns={BOARD_COLUMNS} {...boardSort} /></tr></thead>
@@ -238,13 +234,14 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
               </tbody>
             </table>
           </Scroll>
-          <p className="note">Published scorer and assist leaderboards: MyFootballFacts for 2024/25 (the top 50 scorers, 3+ goals), ESPN for 2025/26 and 2026/27 (the top scorers and assisters, 50 or fewer each, 2026/27 through Matchday {P.coverage.leaderboards.matchday}). Each list stops part-way through the players level at its bottom count, so a dash means the player is not on that list, not that the figure is zero, and totals are “at least”.</p>
+          <p className="note">A dash: not on that list, not zero. Totals are “at least”.</p>
         </section>
       )}
 
       {fb.length > 0 && (
         <section>
-          <h2 className="section-rule">{cov.stats_source}, season by season</h2>
+          <h2 className="section-rule head-row">{cov.stats_source}, season by season
+            {latest && <Info label="Latest season in words">{seasonSentence(latest, current, clubs.length > 1)}</Info>}</h2>
           <Scroll>
             <table>
               <thead><tr><SortHeaders columns={FB_COLUMNS} {...fbSort} /></tr></thead>
@@ -263,7 +260,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
               </tbody>
             </table>
           </Scroll>
-          <p className="note">Champions League only. Two players who share a name are kept apart. If a leaderboard spells a name differently from {cov.stats_source}, the two are not joined up.</p>
+          <p className="note head-row"><span>Champions League only.</span><Info label="About names">Two players who share a name are kept apart. If a leaderboard spells a name differently from {cov.stats_source}, the two are not joined up.</Info></p>
         </section>
       )}
     </>

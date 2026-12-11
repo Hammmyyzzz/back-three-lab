@@ -33,7 +33,7 @@
 The live site is the TypeScript + React app in `web/`. Every view has its own link, down to a chosen
 comparison (`#compare/harry-kane/vinicius-junior`), and Compare, the Predictor, club and player pages have
 **Copy link** and **Download image** buttons: the image is a 1200×675 card with the verdict and key figures.
-It is styled like a newspaper sports-data desk and works at phone width in light and dark mode.
+It is styled like night-match broadcast graphics ("Floodlit"): dark by default, with a light theme, and built for phone width first.
 The original single-file prototype (`app/index.html`) still holds the all-clubs rating race and the leagues
 view, which are next to port ([roadmap](web/README.md)).
 
@@ -158,16 +158,16 @@ size or colour is written anywhere else (styles, components, the download card o
 
 | Tokens | Values |
 |---|---|
-| Fonts | `--display` Barlow Condensed, for headlines and big numbers only; `--text` Inter, for everything else, inputs and chart labels included. Tabular figures throughout. Both are self-hosted as subset WOFF2 files in `web/public/fonts/` (SIL OFL, licences alongside), so no request leaves the site |
+| Fonts | `--display` Big Shoulders Display, for headlines, tabs and big numbers; `--text` Public Sans, for text, inputs and labels; `--mono` JetBrains Mono, for stats and tables. All self-hosted as subset WOFF2 files in `web/public/fonts/` (SIL OFL, licences alongside), so no request leaves the site |
 | Text sizes | `--fs-xs` 13px (captions, table headers, chart text) · `--fs-sm` 14px (tables, controls, notes) · `--fs-md` 16px (body) · `--fs-lg` 18px (standfirsts, Methods) |
 | Display sizes | `--fs-h1`, `--fs-h2`, `--fs-h3` (24px, also scores), `--fs-num` (key figures), `--fs-num-hero` (a report's headline figure) |
-| Weights | `--w-regular` 400 and `--w-bold` 600 for Inter; `--w-display` 700 for Barlow; `--w-brand` 800 for the wordmark only |
-| Colours | `--bg`, `--ink`, `--mute`, `--rule`, `--strong-rule`, `--faint`, `--hover`, `--track`, `--control-border`, `--accent` (blue), `--support` (orange), `--on-accent`; each a `light-dark()` pair, so dark mode follows the system |
+| Weights | `--w-regular` 400 and `--w-bold` 600 for Public Sans; `--w-mono` 500 and `--w-mono-bold` 700 for stats; `--w-display` 800 for Big Shoulders; `--w-brand` 900 for the wordmark only |
+| Colours | `--bg` (pitch green-black / chalk white), `--ink`, `--mute`, `--rule`, `--strong-rule`, `--faint`, `--hover`, `--track`, `--control-border`, `--accent` and `--accent-fill` (floodlight yellow: the selected club, the favourite, upsets), `--support` (cyan, the second club), `--on-accent`, `--heat-fill` (probability heatmaps), `--rk-1` to `--rk-5` (one low-to-high scale for percentile and rating chips) and `--kit-<club>` / `--kit-<club>-2` (kit colours for club chips; colours only, no badges). Each theme colour is a `light-dark()` pair: dark is the default, the toggle stores the choice in `localStorage` (`btl-theme`) |
 | Spacing | `--sp-0` to `--sp-7`: 2, 4, 8, 12, 16, 24, 32 and 48px |
-| Borders and controls | `--line` 1px rule, `--line-strong` 2px rule, `--bw-bar` 3px, `--radius` 2px; chips, selects and inputs share `--control-h` 40px and `--control-px` 12px |
+| Borders and controls | `--line` 1px rule, `--line-strong` 2px rule, `--bw-bar` 3px, `--radius` 2px; chips, selects and inputs share `--control-h` 44px and `--control-px` 14px. Motion: `--dur` 160ms, `--dur-slow` 280ms, off under `prefers-reduced-motion` |
 
 The download cards and `og.png` read the same tokens: `card.ts` resolves them from the stylesheet when it
-draws, and `og_image.py` reads the light colours from `styles.css`.
+draws, and `og_image.py` reads the dark colours from `styles.css`.
 
 ## Run it locally
 

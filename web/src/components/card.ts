@@ -21,9 +21,9 @@ export interface CardSpec {
 }
 
 type Theme = "light" | "dark";
-type Tone = "bg" | "ink" | "mute" | "rule" | "strong" | "accent" | "support";
+type Tone = "bg" | "ink" | "mute" | "rule" | "strong" | "accent" | "fill" | "support";
 const TOKEN: Record<Tone, string> = {
-  bg: "--bg", ink: "--ink", mute: "--mute", rule: "--rule", strong: "--strong-rule", accent: "--accent", support: "--support",
+  bg: "--bg", ink: "--ink", mute: "--mute", rule: "--rule", strong: "--strong-rule", accent: "--accent", fill: "--accent-fill", support: "--support",
 };
 
 /** The design tokens at the top of styles.css, resolved for a theme: the card has no colours of its own. */
@@ -48,7 +48,8 @@ function readType() {
   W_TEXT = css("--w-regular"); W_BOLD = css("--w-bold"); W_DISPLAY = css("--w-display"); W_BRAND = css("--w-brand");
 }
 
-export const currentTheme = (): Theme => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+/** The theme the reader is viewing (set on <html data-theme>; dark is the default). */
+export const currentTheme = (): Theme => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
 
 /** Wait for the web fonts in the weights the card uses, so the canvas never falls back mid-draw. */
 async function fontsReady() {
@@ -96,7 +97,7 @@ function drawFooter(ctx: CanvasRenderingContext2D, c: Record<Tone, string>, foot
   ctx.fillStyle = c.rule; ctx.fillRect(X, footTop, W, 1);
   const fy = footTop + 52;
   ctx.font = `${W_BRAND} 30px ${DISPLAY}`;
-  const brandA = "Back Three ", brandB = "Lab", site = ` · ${SITE}`;
+  const brandA = "BACK THREE ", brandB = "LAB", site = ` · ${SITE}`;
   const wA = ctx.measureText(brandA).width, wB = ctx.measureText(brandB).width;
   ctx.font = `${W_TEXT} 20px ${TEXT}`;
   const wS = ctx.measureText(site).width;
@@ -126,12 +127,12 @@ export async function renderCard(spec: CardSpec, theme: Theme = currentTheme(), 
 
   const X = 72, W = CARD_W - 2 * X;
   ctx.fillStyle = c.bg; ctx.fillRect(0, 0, CARD_W, CARD_H);
-  // An accent band along the top edge: the card's mark when it is seen away from the site.
-  ctx.fillStyle = c.accent; ctx.fillRect(0, 0, CARD_W, 10);
+  // A floodlight band along the top edge: the card's mark when it is seen away from the site.
+  ctx.fillStyle = c.fill; ctx.fillRect(0, 0, CARD_W, 10);
 
-  // Kicker, in the accent colour like the page's.
+  // Kicker: what the card is, in the muted ink.
   let y = 88;
-  ctx.font = `${W_BOLD} 21px ${TEXT}`; ctx.fillStyle = c.accent;
+  ctx.font = `${W_BOLD} 21px ${TEXT}`; ctx.fillStyle = c.mute;
   ctx.fillText(spec.kicker, X, y);
 
   // Headline: the verdict, as large as fits in three lines, with the lines balanced (the narrowest
@@ -139,7 +140,7 @@ export async function renderCard(spec: CardSpec, theme: Theme = currentTheme(), 
   // It must also clear the rule above the figures, descenders included.
   const footTop = CARD_H - 96;
   const statTop = footTop - 186;
-  const headline = keepTogether(spec.headline);
+  const headline = keepTogether(spec.headline).toUpperCase();
   const noteH = spec.note ? 38 : 0;
   const room = statTop - 24 - noteH - (y + 22);
   const tall = (px: number, lines: number) => px * 0.8 + (lines - 1) * Math.round(px * 1.02) + px * 0.26;
@@ -208,11 +209,11 @@ export async function renderBracketCard(spec: BracketCardSpec, theme: Theme = cu
   ctx.textBaseline = "alphabetic";
   const X = 72, W = CARD_W - 2 * X;
   ctx.fillStyle = c.bg; ctx.fillRect(0, 0, CARD_W, CARD_H);
-  ctx.fillStyle = c.accent; ctx.fillRect(0, 0, CARD_W, 10);
+  ctx.fillStyle = c.fill; ctx.fillRect(0, 0, CARD_W, 10);
   let y = 80;
-  ctx.font = `${W_BOLD} 21px ${TEXT}`; ctx.fillStyle = c.accent;
+  ctx.font = `${W_BOLD} 21px ${TEXT}`; ctx.fillStyle = c.mute;
   ctx.fillText(spec.kicker, X, y);
-  const head = fit(ctx, keepTogether(spec.headline), (px) => `${W_DISPLAY} ${px}px ${DISPLAY}`, [60, 54, 48, 44, 40], W, 1);
+  const head = fit(ctx, keepTogether(spec.headline).toUpperCase(), (px) => `${W_DISPLAY} ${px}px ${DISPLAY}`, [60, 54, 48, 44, 40], W, 1);
   ctx.font = `${W_DISPLAY} ${head.px}px ${DISPLAY}`; ctx.fillStyle = c.ink;
   y += 14 + head.px * 0.8;
   ctx.fillText(head.lines[0], X, y);
