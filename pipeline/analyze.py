@@ -265,33 +265,26 @@ adv = player_source.season_totals(SRC) if player_source.available(SRC) else None
 FBREF_CLUB = player_source.FBREF_CLUB
 
 
-def leaderboard(season: str) -> pd.DataFrame:
-    lb = pd.read_csv(DATA / f"players_{season.replace('/', '-')}.csv")
-    return lb.assign(id=player_source.leaderboard_ids(lb, season, adv))
-
-
-players = {
-    "2024/25": leaderboard("2024/25").to_dict("records"),
-    "2025/26": json.loads(leaderboard("2025/26").to_json(orient="records")),
-    "2026/27": json.loads(leaderboard("2026/27").to_json(orient="records")),
-}
+# ---------- Goals and assists: every player with one, per season and over all three (UEFA, official) ----------
+# UEFA's official figures (data/players_uefa.csv, fetch_uefa_stats.py), tied to the site's ids; FBref is the check
+# (tests/test_scoring.py). The published top-50 leaderboards (data/players_*.csv) left out anyone below each cut.
+scoring = player_source.season_scoring()
+COLS = {"2024/25": ["id", "player", "club", "position", "apps", "goals", "penalties", "assists"],
+        "2025/26": ["id", "player", "club", "position", "matches", "goals", "assists"],
+        "2026/27": ["id", "player", "club", "position", "matches", "goals", "assists"]}
+players = {s_: json.loads(scoring[scoring.season == s_].rename(columns={"matches": "apps"} if s_ == "2024/25" else {})[c]
+                          .to_json(orient="records", force_ascii=False))
+           for s_, c in COLS.items()}
 
 # ---------- All three seasons combined (players) ----------
-p1 = leaderboard("2024/25").assign(season="2024/25", matches=lambda d: d.apps)
-p2 = leaderboard("2025/26").assign(season="2025/26")
-p3 = leaderboard("2026/27").assign(season="2026/27")
-pall = pd.concat([p1, p2, p3], ignore_index=True)
-pos = pall.dropna(subset=["position"]).groupby("player").position.last() if "position" in pall else {}
 combo = []
-for name, g in pall.groupby("player"):
-    ids = list(dict.fromkeys(g.id))
-    assert len(ids) == 1, f"leaderboard name {name!r} is more than one player: {ids}"
-    combo.append({"id": ids[0], "player": name, "club": g.sort_values("season").club.iloc[-1],
-                  "position": pos.get(name) if len(pos) else None,
+for pid, g in scoring.sort_values("season").groupby("id", sort=False):
+    last = g.iloc[-1]
+    combo.append({"id": pid, "player": last.player, "club": last.club, "position": last.position,
                   "seasons": int(g.season.nunique()), "matches": int(g.matches.sum()),
-                  "goals": int(g.goals.fillna(0).sum()), "assists": int(g.assists.fillna(0).sum()),
-                  "by_season": {r.season: {"g": None if pd.isna(r.goals) else int(r.goals),
-                                           "a": None if pd.isna(r.assists) else int(r.assists)} for r in g.itertuples()}})
+                  "goals": int(g.goals.sum()), "assists": int(g.assists.sum()),
+                  "by_season": {r.season: {"g": int(r.goals), "a": int(r.assists)} for r in g.itertuples()}})
+combo.sort(key=lambda x: (x["player"], x["id"]))
 players["all"] = combo
 
 # ---------- All three seasons combined (clubs) ----------
@@ -447,20 +440,19 @@ if adv is not None:
     print(f"Loaded {len(adv)} advanced player-seasons from {player_source.LABEL[SRC]}")
 
 # ---------- How far each player source runs in the season in progress ----------
-# The published leaderboards (ESPN) for 2026/27 were taken after Matchday 5; that is
-# recorded here by hand because the leaderboard file has no date of its own.
-LEADERBOARD_THROUGH = {CURRENT: "Matchday 5"}
-lm = m[(m.season == CURRENT) & (m["round"] == LEADERBOARD_THROUGH[CURRENT])]
 # The Nth match a club played gives the matchday and date its player stats run to (player_source.club_coverage).
 FBREF_CLUB = {"Manchester City": "Man City", "Manchester Utd": "Man United", "Paris SG": "PSG",
               "Sabah FK": "Sabah", "Shakhtar D.": "Shakhtar Donetsk"}
+played_now = m[(m.season == CURRENT) & m["round"].str.startswith("Matchday")]
+md_now = max((int(r.split()[-1]) for r in played_now["round"]), default=0)
 coverage = {"season": CURRENT,
-            "leaderboards": {"matchday": int(LEADERBOARD_THROUGH[CURRENT].split()[-1]), "date": lm.date.max()},
+            # UEFA's goals and assists cover every match played (fetched with the results each matchday).
+            "scoring": {"matchday": md_now, "date": played_now.date.max() if len(played_now) else None},
             "stats_source": player_source.LABEL[SRC],
             "stats": player_source.club_coverage(adv, m, CURRENT, SRC, lambda t: FBREF_CLUB.get(t, t))
             if adv is not None else {}}
 players["coverage"] = coverage
-print(f"{player_source.LABEL[SRC]} coverage:", sorted({(v["matchday"]) for v in coverage["stats"].values()}), "matchdays; leaderboards through", LEADERBOARD_THROUGH[CURRENT])
+print(f"{player_source.LABEL[SRC]} coverage:", sorted({(v["matchday"]) for v in coverage["stats"].values()}), "matchdays")
 
 out = {
     "generated": pd.Timestamp.now().strftime("%Y-%m-%d"),

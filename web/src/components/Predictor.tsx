@@ -1,17 +1,27 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Availability, AvailabilityPlayer, Match, Predictor as Model, TeamRanges } from "../types";
+import type { Availability, AvailabilityPlayer, Match, Predictor as Model, TeamRanges, Upcoming } from "../types";
 import { cardVerdict, verdict } from "./ratingUtil";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
-import { fromGoals, fromSlug, num, oddsLine, pct, predict, safeUrl, slug, type Prediction } from "../data";
+import { fmtDate, fromGoals, fromSlug, num, oddsLine, pct, plural, predict, safeUrl, slug, type Prediction } from "../data";
 import { DataCredit } from "./DataCredit";
 import { Club, HeroNum, Info, PageHead, heat } from "./ui";
 
-const fromIso = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+/** A chance as a whole number for the score grid ("12", "<1"): the grid's caption says it is a percentage. */
+const cellPct = (v: number) => pct(v).replace("%", "");
+
+/** The next fixture on the calendar; of several on that day, the biggest by combined Elo (spec round 5 C1). The data
+ *  carry dates, not kick-off times, so every match on the first date counts as kicking off together. */
+function nextFixture(upcoming: Upcoming[] | undefined, model: Model): Upcoming | undefined {
+  const known = (upcoming ?? []).filter((u) => model.teams[u.home] && model.teams[u.away]);
+  if (!known.length) return undefined;
+  const first = known.reduce((d, u) => (u.date < d ? u.date : d), known[0].date);
+  const elo = (u: Upcoming) => model.teams[u.home].elo + model.teams[u.away].elo;
+  return known.filter((u) => u.date === first).sort((a, b) => elo(b) - elo(a))[0];
+}
 
 function PlayerLink({ p }: { p: AvailabilityPlayer }) {
-  return <a href={safeUrl(p.source_url)} target="_blank" rel="noopener noreferrer" title={`${p.status}, checked ${p.date_checked}`}>{p.player}</a>;
+  return <a href={safeUrl(p.source_url)} target="_blank" rel="noopener noreferrer" title={`${p.status}, checked ${fmtDate(p.date_checked)}`}>{p.player}</a>;
 }
 
 /** "A, B and C" with each name linked to its source. */
@@ -71,7 +81,7 @@ function Form({ team, matches }: { team: string; matches: Match[] }) {
       <span className="form-team"><Club team={team} /></span>
       <span className="form" aria-label={`${team} last five: ${f.map((x) => RESULT_WORD[x.r]).join(", ")}`}>
         {f.map((x, k) => (
-          <span key={k} className={`r ${x.r}`} title={`${x.m.date}: ${x.m.home} ${x.m.hg}–${x.m.ag} ${x.m.away}`}>{x.r}</span>
+          <span key={k} className={`r ${x.r}`} title={`${fmtDate(x.m.date)}: ${x.m.home} ${x.m.hg}–${x.m.ag} ${x.m.away}`}>{x.r}</span>
         ))}
       </span>
     </div>
@@ -84,7 +94,7 @@ function Form({ team, matches }: { team: string; matches: Match[] }) {
  */
 function Detail({ p, home, away, model, matches }: { p: Prediction; home: string; away: string; model: Model; matches: Match[] }) {
   const cells = p.grid.flatMap((row, i) => row.map((v, j) => ({ i, j, v })));
-  const likely = new Set(cells.slice().sort((a, b) => b.v - a.v).slice(0, 3).map((c) => `${c.i}-${c.j}`));
+  const likely = new Set(cells.slice().sort((a, b) => b.v - a.v).slice(0, 5).map((c) => `${c.i}-${c.j}`));
   const max = Math.max(...cells.map((c) => c.v));
   const meets = model.h2h[[home, away].sort().join("|")] ?? [];
   const won = (t: string) => meets.filter((m) => (m.home === t ? m.hg - m.ag : m.ag - m.hg) > 0).length;
@@ -100,9 +110,10 @@ function Detail({ p, home, away, model, matches }: { p: Prediction; home: string
     <>
       <div className="pred-detail">
         <div>
-          <h3>Score probabilities</h3>
+          <details className="fold">
+          <summary>Every scoreline</summary>
           <table className="score-grid">
-            <caption className="caption">Rows {home}, columns {away}. % chance; top three outlined.</caption>
+            <caption className="caption">Rows {home}, columns {away}. % chance; the five most likely outlined.</caption>
             <thead><tr><th scope="col"><span className="sr-only">{home} goals</span></th>{[0, 1, 2, 3, 4, 5].map((j) => <th key={j} scope="col" className="n">{j}</th>)}</tr></thead>
             <tbody>
               {p.grid.map((row, i) => (
@@ -112,8 +123,8 @@ function Detail({ p, home, away, model, matches }: { p: Prediction; home: string
                     const hot = likely.has(`${i}-${j}`);
                     return (
                       <td key={j} {...heat(v / max, `n${hot ? " likely" : ""}`)}
-                        title={`${home} ${i}–${j} ${away}: ${(v * 100).toFixed(1)}%`}>
-                        {(v * 100).toFixed(1)}
+                        title={`${home} ${i}–${j} ${away}: ${pct(v)}`}>
+                        {cellPct(v)}
                       </td>
                     );
                   })}
@@ -121,6 +132,7 @@ function Detail({ p, home, away, model, matches }: { p: Prediction; home: string
               ))}
             </tbody>
           </table>
+          </details>
           <p className="note test-line head-row">
             <span>Tested on {model.report.holdout_matches} unseen matches. Form and head-to-head: context only.</span>
             <Info label="How the model was tested">Tested on {model.report.holdout_matches} 2026/27 matches it never saw, the model called {pct(H.accuracy_1x2, 1)} of results,
@@ -150,12 +162,15 @@ function Detail({ p, home, away, model, matches }: { p: Prediction; home: string
           <h3 className="gap-s">Head to head</h3>
           {meets.length ? (
             <>
-              <p className="h2h-sum">{home} {hw} · draws {meets.length - hw - aw} · {away} {aw}</p>
-              <ul className="h2h-list">
-                {meets.slice().reverse().map((m) => (
-                  <li key={m.date + m.home}><span className="muted">{fmtDate(m.date)} {m.date.slice(0, 4)}</span><span>{m.home} <b className="num">{m.hg}–{m.ag}</b> {m.away}</span></li>
-                ))}
-              </ul>
+              <p className="h2h-sum">{plural(meets.length, "meeting")}: {home} {hw} · draws {meets.length - hw - aw} · {away} {aw}</p>
+              <details className="fold">
+                <summary>Every meeting</summary>
+                <ul className="h2h-list">
+                  {meets.slice().reverse().map((m) => (
+                    <li key={m.date + m.home}><span className="muted">{fmtDate(m.date)}</span><span>{m.home} <b className="num">{m.hg}–{m.ag}</b> {m.away}</span></li>
+                  ))}
+                </ul>
+              </details>
             </>
           ) : <p className="muted">No meetings in the new format.</p>}
         </div>
@@ -215,20 +230,24 @@ type Venue = "home" | "away" | "neutral";
 export const predictorHref = (home: string, away: string, venue: Venue) =>
   `#predictor/${slug(home)}/${slug(away)}${venue === "home" ? "" : `/${venue}`}`;
 
-export function Predictor({ model, availability, matches, ranges, args, generated }: {
+export function Predictor({ model, availability, matches, ranges, args, generated, upcoming }: {
   model: Model; availability: Availability; matches: Match[]; ranges: TeamRanges; args: string[]; generated: string;
+  /** Fixtures still to play: the page opens on the next one. Without them it falls back to the two highest-rated clubs. */
+  upcoming?: Upcoming[];
 }) {
   const clubs = useMemo(() => Object.keys(model.teams).sort((a, b) => model.teams[b].elo - model.teams[a].elo), [model]);
-  // "#predictor/Arsenal/Real-Madrid/neutral": the clubs and venue come from the link when it names them.
-  const [home, setHome] = useState(() => fromSlug(args[0], clubs) ?? "Arsenal");
-  const [away, setAway] = useState(() => fromSlug(args[1], clubs) ?? "Real Madrid");
+  // "#predictor/Arsenal/Real-Madrid/neutral": the clubs and venue come from the link when it names them;
+  // otherwise the next fixture on the calendar.
+  const next = useMemo(() => nextFixture(upcoming, model), [upcoming, model]);
+  const [home, setHome] = useState(() => fromSlug(args[0], clubs) ?? next?.home ?? clubs[0]);
+  const [away, setAway] = useState(() => fromSlug(args[1], clubs) ?? next?.away ?? clubs[1]);
   const [venue, setVenue] = useState<Venue>(() => (args[2] === "away" || args[2] === "neutral" ? args[2] : "home"));
   useEffect(() => { history.replaceState(null, "", predictorHref(home, away, venue)); }, [home, away, venue]);
   const p = predict(model, home, away, venue);
   const top = p.grid
     .flatMap((row, i) => row.map((v, j) => ({ score: `${i}–${j}`, v })))
     .sort((a, b) => b.v - a.v)
-    .slice(0, 3);
+    .slice(0, 5);
 
   // Availability adjustment: an add-on to the tested model, shown separately.
   const avH = availability.teams[home], avA = availability.teams[away];
@@ -265,17 +284,25 @@ export function Predictor({ model, availability, matches, ranges, args, generate
         }] : []),
       ],
       sample: `walk-forward tested goals model, ${model.report.holdout_matches} held-out matches${H && A ? `; ${H.matches} v ${A.matches} club matches` : ""}`,
-      date: `data to ${fromIso(generated)}`,
+      date: `data to ${fmtDate(generated)}`,
       file: `${home} v ${away}`,
     };
   };
 
+  // With known absences the adjusted chances are the headline and the tested ones sit beside them (spec round 2 D1).
+  const m = adj ?? p;
+  const mainTop = m.grid
+    .flatMap((row, i) => row.map((v, j) => ({ score: `${i}–${j}`, v })))
+    .sort((a, b) => b.v - a.v)
+    .slice(0, 5);
+  const isNext = !!next && next.home === home && next.away === away && venue === "home";
   return (
     <section>
-      <PageHead num={home !== away && <HeroNum tone="accent" value={pct(Math.max(p.win, p.loss))} label={`${p.win >= p.loss ? home : away}, win chance`} />}>
+      <PageHead num={home !== away && <HeroNum tone="accent" value={pct(Math.max(m.win, m.loss))} label={`${m.win >= m.loss ? home : away}, win chance${adj ? " with known absences" : ""}`} />}>
       <h1>{home === away ? "Pick two different clubs" : <>{home} <span className="nowrap">v {away}</span></>}</h1>
-      <p className="lede head-row">Any two clubs, any venue.
-        <Info label="About the model">The chances come from the walk-forward tested goals model, the same one behind the simulator.</Info></p>
+      <p className="lede head-row">{isNext ? `Next fixture: ${fmtDate(next.date)}, ${next.round}.` : "Any two clubs, any venue."}
+        <Info label="About the model">The chances come from the walk-forward tested goals model, the same one behind the simulator.
+          {" "}The page opens on the next fixture on the calendar; pick any two clubs and a venue to compare others.</Info></p>
       </PageHead>
       {adj && <DataCredit source={availability.stats_source.startsWith("Sportmonks") ? "Sportmonks" : "FBref"} />}
       {home !== away && <Share card={card} />}
@@ -293,19 +320,27 @@ export function Predictor({ model, availability, matches, ranges, args, generate
           <button key={v} className="chip" aria-pressed={venue === v} onClick={() => setVenue(v)}>{label}</button>
         ))}
       </div>
+      {adj && <p className="abs-note">With known absences
+        <span className="tested-line">Tested model: {oddsLine(home, away, p.win, p.draw, p.loss, (v) => pct(v))}</span></p>}
+      {!adj && !availability.published && availability.hidden_note && <p className="abs-note">{availability.hidden_note}</p>}
       <div className="wdl">
-        <div className="h" style={{ width: pct(p.win, 1) }}>{pct(p.win)}</div>
-        <div className="d" style={{ width: pct(p.draw, 1) }}>{pct(p.draw)}</div>
-        <div className="a" style={{ width: pct(p.loss, 1) }}>{pct(p.loss)}</div>
+        <div className="h" style={{ width: pct(m.win, 1) }}>{pct(m.win)}</div>
+        <div className="d" style={{ width: pct(m.draw, 1) }}>{pct(m.draw)}</div>
+        <div className="a" style={{ width: pct(m.loss, 1) }}>{pct(m.loss)}</div>
       </div>
-      <WdlLabels home={home} away={away} drawCentre={p.win + p.draw / 2} />
-      <p className="muted">
-        Expected goals <b className="num">{p.xgHome.toFixed(2)}–{p.xgAway.toFixed(2)}</b> · Likeliest: {top.map((t) => `${t.score} (${pct(t.v)})`).join(", ")}
-      </p>
-      {home !== away && <Detail p={p} home={home} away={away} model={model} matches={matches} />}
+      <WdlLabels home={home} away={away} drawCentre={m.win + m.draw / 2} />
+      <p className="muted">Expected goals <b className="num">{m.xgHome.toFixed(2)}–{m.xgAway.toFixed(2)}</b></p>
+      {home !== away && (
+        <>
+          <h3 className="gap-s">Most likely scores</h3>
+          <ol className="top-scores">
+            {mainTop.map((t) => <li key={t.score}><b className="num">{t.score}</b><span className="num">{pct(t.v)}</span></li>)}
+          </ol>
+        </>
+      )}
+      {home !== away && <Detail p={m} home={home} away={away} model={model} matches={matches} />}
       {home !== away && <TeamCompare home={home} away={away} ranges={ranges} />}
 
-      {!availability.published && availability.hidden_note && <p className="note">{availability.hidden_note}</p>}
       {adj && (
         <aside className="availability" aria-label="Availability adjustment">
           <h3>Availability adjustment</h3>
@@ -319,7 +354,6 @@ export function Predictor({ model, availability, matches, ranges, args, generate
             </p>
           ))}
           {sides.every((s) => s.own.length === 0 && s.oppDef.length === 0) && <p>No counted absence changes the expected goals.</p>}
-          <p>Adjusted: {home} {pct(adj.win)}, draw {pct(adj.draw)}, {away} {pct(adj.loss)}.</p>
           {[{ team: home, av: avH }, { team: away, av: avA }].map(({ team, av }) => av && (
             <div key={team}>
               <p className="small"><strong>{team}</strong>, Matchday {av.matchday} v {av.opponent} ({fmtDate(av.date)}):</p>
@@ -329,7 +363,7 @@ export function Predictor({ model, availability, matches, ranges, args, generate
                     <PlayerLink p={x} /> · {x.status}, {x.injury}{!x.in_player_data ? " (not in our player data, so not counted)" : !x.counted && " (not counted)"}
                     {x.in_player_data && <> · {x.goals + x.assists} of {av.team_goals_assists} goals + assists ({pct(x.attack_share)})</>}
                     {x.defender && <> · {num(x.minutes)} of {num(av.team_defender_minutes)} defender and goalkeeper minutes ({pct(x.defence_share)})</>}
-                    <span className="muted"> · checked {x.date_checked}</span>
+                    <span className="muted"> · checked {fmtDate(x.date_checked)}</span>
                   </li>
                 ))}
               </ul>

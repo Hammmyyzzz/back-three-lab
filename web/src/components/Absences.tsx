@@ -17,19 +17,20 @@ export function absenceClubs(w: WithAbsences, change: (team: string) => number, 
   return [...own, ...others];
 }
 
-/** The tested model beside the same runs with known absences (simulate.py `with_absences`). Shown on the
- *  Simulator and the Bracket; the tested figures elsewhere on the page are never changed by it. */
-export function Absences({ w, rows, runs, minNote }: { w: WithAbsences; rows: AbsenceRow[]; runs: string; minNote: string }) {
+/** Who is missing and how the known-absences figures are made (simulate.py `with_absences`). The Simulator and
+ *  Bracket show those figures as their main column with the tested ones beside them (spec round 5 B4), so `rows`
+ *  (a tested → adjusted table) is optional. */
+export function Absences({ w, rows = [], runs, minNote }: { w: WithAbsences; rows?: AbsenceRow[]; runs: string; minNote: string }) {
   if (!w.players.length) return null;
   return (
     <aside className="availability" aria-label="With known absences">
-      <h2>With known absences</h2>
+      <h2>Known absences</h2>
       <p className="muted small">
         The same {runs} again, with every listed absence applied to each match inside it ({w.matches_adjusted} of the
         remaining league-phase matches, plus every knockout match the player would miss). This is an adjustment,
         not part of the tested model: there is no injury history to test it on. {w.method}
       </p>
-      <table className="absence-table">
+      {rows.length > 0 && <table className="absence-table">
         <thead>
           <tr><th scope="col"></th>
             <th scope="col" className="n">Model (tested) → With known absences <span className="muted">(adjustment, not part of the tested model)</span></th></tr>
@@ -44,7 +45,7 @@ export function Absences({ w, rows, runs, minNote }: { w: WithAbsences; rows: Ab
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
       <p className="small muted">{minNote}</p>
       <ul className="small">
         {w.players.map((p) => {

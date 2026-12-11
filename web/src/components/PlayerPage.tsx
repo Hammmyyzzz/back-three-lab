@@ -1,28 +1,20 @@
-import { useMemo } from "react";
-import type { AppData, PlayerAdvanced, Season } from "../types";
-import { clubName, fmtDate, fmtPos, num, playerHref, plural, teamHref } from "../data";
+import { useMemo, useState } from "react";
+import type { AppData, PlayerAdvanced, PlayerRatings, PosGroup, RatedPlayer } from "../types";
+import { clubName, fmtDate, num, playerHref, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
-import { GROUP_ONE, GROUP_PLURAL, byJobs, cardSource, likely, noOverall, pctOrd, population, scoreItems, scoreLabel, sideScores } from "./ratingUtil";
-import { Scores } from "./Scores";
+import { GROUP_ONE, GROUP_PLURAL, SEPARATE_ROLES, fmtStat, statUnit, SMALL_GROUP, asRated, byJobs, cap, cardSource, groupsOf, headlineOf, likely, pctOrd, place, population, rangeEnd } from "./ratingUtil";
 import { Jobs } from "./Jobs";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
-import { Info, Kit } from "./ui";
+import { Info, Kit, Rk } from "./ui";
 
-interface BoardRow { season: Season; club: string; matches: number | null; goals: number | null; assists: number | null }
-const BOARD_COLUMNS: Column<BoardRow>[] = [
-  { key: "season", label: "Season", value: (r) => r.season, className: "pin" },
-  { key: "club", label: "Club", value: (r) => r.club },
-  { key: "matches", label: "Matches", value: (r) => r.matches ?? -1, numeric: true },
-  { key: "goals", label: "Goals", value: (r) => r.goals ?? -1, numeric: true },
-  { key: "assists", label: "Assists", value: (r) => r.assists ?? -1, numeric: true },
-];
+/** Counts shown per 90 minutes when the switch is on; minutes, save % and the season itself stay as they are. */
+const COUNTS = ["goals", "assists", "shots", "shots_on_target", "tackles_won", "interceptions", "yellow", "red", "saves"] as const;
 const FB_COLUMNS: Column<PlayerAdvanced>[] = [
   { key: "season", label: "Season", value: (p) => p.season, className: "pin" },
   { key: "team", label: "Club", value: (p) => clubName(p.team) },
-  { key: "position", label: "Pos.", value: (p) => p.position ?? "" },
   { key: "minutes", label: "Minutes", value: (p) => p.minutes, numeric: true },
   { key: "goals", label: "Goals", value: (p) => p.goals ?? -1, numeric: true },
   { key: "assists", label: "Assists", value: (p) => p.assists ?? -1, numeric: true },
@@ -36,7 +28,6 @@ const FB_COLUMNS: Column<PlayerAdvanced>[] = [
   { key: "save_pct", label: "Save %", value: (p) => p.save_pct ?? -1, numeric: true },
 ];
 const dash = (v: number | null | undefined) => (v == null ? "–" : v);
-const POS: Record<string, string> = { FW: "forward", MF: "midfielder", DF: "defender", GK: "goalkeeper" };
 
 /** "a, b and c" */
 const andList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
@@ -72,32 +63,64 @@ function seasonSentence(f: PlayerAdvanced, current: string, withClub: boolean) {
   return `${when}: ${andList([mins, ...items])}.${rate && g + a > 0 ? ` That is ${rate} goals and assists per 90 minutes.` : ""}`;
 }
 
+/** Which ratings the page shows: every new-format season, or the season in progress on its own (spec B8, round 3). */
+type Scope = "all" | "season";
+/** One player's ratings in one scope, in the rated-player shape: the full list, a provisional rating or this season. */
+interface View {
+  p: RatedPlayer; role: PosGroup; roles: PosGroup[]; minutes: number | null; provisional: boolean;
+  /** Players in a role's group: the place "4 of 77" is out of this. */
+  n: (g: PosGroup) => number;
+}
+
+/** The views a player has: All seasons (rated, else provisional) and This season, each only where he has one. */
+function viewsOf(PR: PlayerRatings, id: string): Partial<Record<Scope, View>> {
+  const out: Partial<Record<Scope, View>> = {};
+  const full = (g: PosGroup) => PR.pop_size?.[g] ?? population(PR, g).length;
+  const rated = PR.players.find((p) => p.id === id);
+  const roles = (p: RatedPlayer) => groupsOf(p).filter((g) => p.groups[g]);
+  if (rated) out.all = { p: rated, role: headlineOf(rated), roles: roles(rated), minutes: rated.minutes, provisional: false, n: full };
+  else {
+    const prov = PR.provisional?.players.find((p) => p.id === id);
+    if (prov) {
+      const p = asRated(prov);
+      out.all = { p, role: p.main, roles: [p.main], minutes: prov.minutes, provisional: true, n: full };
+    }
+  }
+  const sp = PR.season?.players.find((p) => p.id === id);
+  if (sp && PR.season) {
+    const p = asRated(sp), sizes = PR.season.pop_size;
+    out.season = { p, role: sp.headline, roles: roles(p), minutes: sp.minutes, provisional: false, n: (g) => sizes[g] ?? 0 };
+  }
+  return out;
+}
+
 export function PlayerPage({ data, id }: { data: AppData; id: string }) {
-  const P = data.players;
+  const P = data.players, PR = data.player_ratings;
   // Every source is matched on the player's id, never his name, so two people with one name stay apart.
   const total = P.all.find((p) => p.id === id);
-  const board = useMemo<BoardRow[]>(() => {
-    const out: BoardRow[] = [];
-    const a = P["2024/25"].find((p) => p.id === id);
-    if (a) out.push({ season: "2024/25", club: a.club, matches: a.apps, goals: a.goals, assists: a.assists });
-    const b = P["2025/26"].find((p) => p.id === id);
-    if (b) out.push({ season: "2025/26", club: b.club, matches: b.matches, goals: b.goals, assists: b.assists });
-    const c = P["2026/27"].find((p) => p.id === id);
-    if (c) out.push({ season: "2026/27", club: c.club, matches: c.matches, goals: c.goals, assists: c.assists });
-    return out;
-  }, [P, id]);
+  const seasons = useMemo(() => (["2024/25", "2025/26", "2026/27"] as const).filter((s) => P[s].some((p) => p.id === id)), [P, id]);
   const fb = useMemo(() => (P.advanced ?? []).filter((p) => p.id === id), [P.advanced, id]);
-  const rated = data.player_ratings.players.find((p) => p.id === id);
+  const views = useMemo(() => viewsOf(PR, id), [PR, id]);
+  const [pick, setPick] = useState<Scope>("all");
+  const scope: Scope | null = views[pick] ? pick : views.all ? "all" : views.season ? "season" : null;
+  const view = scope ? views[scope]! : null;
+  const rated = PR.players.find((p) => p.id === id);
   // The label: his name, with his club where another player has the same name.
-  const player = rated?.player ?? fb[0]?.player ?? total?.player ?? id;
-  const boardSort = useSort(board, BOARD_COLUMNS, "season");
-  const fbSort = useSort(fb, FB_COLUMNS, "season");
+  const player = rated?.player ?? view?.p.player ?? fb[0]?.player ?? total?.player ?? id;
+  const [per90, setPer90] = useState(false);
+  const scale = (p: PlayerAdvanced, k: string) => {
+    const v = (p as unknown as Record<string, number | null>)[k];
+    return v == null || !per90 || !(COUNTS as readonly string[]).includes(k) ? v : p.minutes ? v / (p.minutes / 90) : null;
+  };
+  const columns = useMemo<Column<PlayerAdvanced>[]>(() => FB_COLUMNS.map((c) =>
+    (COUNTS as readonly string[]).includes(c.key) ? { ...c, value: (p: PlayerAdvanced) => scale(p, c.key) ?? -1 } : c), [per90]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fbSort = useSort(fb, columns, "season");
 
-  if (!total && !board.length && !fb.length) {
+  if (!total && !seasons.length && !fb.length && !view) {
     // An old link by a name two players share ("#player/Alisson"): offer both.
     const plain = (t: string) => t.replace(/ /g, "-").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const want = plain(decodeURIComponent(id));
-    const same = [...new Map([...data.player_ratings.players, ...(P.advanced ?? [])]
+    const same = [...new Map([...PR.players, ...(P.advanced ?? [])]
       .filter((p) => plain(p.player.replace(/ \([^)]*\)$/, "")) === want).map((p) => [p.id, p.player])).entries()];
     if (same.length) {
       return <section><h1>Which {same[0][1].replace(/ \([^)]*\)$/, "")}?</h1>
@@ -108,74 +131,43 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
 
   const latest = fb.slice().sort((a, b) => b.season.localeCompare(a.season))[0];
   const fbMinutes = fb.reduce((s, p) => s + p.minutes, 0);
-  const code = (latest?.position ?? "").slice(0, 2);
-  const position = total?.position?.toLowerCase() ?? POS[code];
-  const club = total?.club ?? (latest ? clubName(latest.team) : board[board.length - 1]?.club);
-
-  const clubs = [...new Set(board.length ? board.map((b) => b.club) : fb.map((f) => clubName(f.team)))];
+  const club = total?.club ?? (latest ? clubName(latest.team) : undefined);
+  const clubs = [...new Set(fb.length ? fb.map((f) => clubName(f.team)) : club ? [club] : [])];
   const current = Object.keys(data.seasons).sort().slice(-1)[0];
-  // The two sources stop at different points in the season in progress; say where, so a
-  // leaderboard total and an FBref total that disagree by a match are explained.
+  // FBref's figures for the season in progress stop at Matchday 5 or 6 depending on the club: say where.
   const cov = P.coverage;
-  const lb = board.some((b) => b.season === cov.season) ? cov.leaderboards : null;
   const fbNow = fb.find((f) => f.season === cov.season);
   const fbClub = fbNow ? clubName(fbNow.team) : null;
   const fbThrough = fbClub ? cov.stats[fbClub] : undefined;
-  const parts = [
-    lb && `the leaderboards run through Matchday ${lb.matchday} (${fmtDate(lb.date)})`,
-    fbThrough && `${cov.stats_source} runs through Matchday ${fbThrough.matchday} for ${fbClub} (${fmtDate(fbThrough.date)})`,
-  ].filter((x): x is string => !!x);
-  const differ = lb && fbThrough && lb.matchday !== fbThrough.matchday;
-  const sources = parts.length
-    ? `For ${cov.season}, ${parts.join(" and ")}${differ ? ", so the two sources’ figures for this season can differ" : ""}.`
-    : null;
+  const sources = fbThrough ? `For ${cov.season}, ${cov.stats_source} runs through Matchday ${fbThrough.matchday} for ${fbClub} (${fmtDate(fbThrough.date)}).` : null;
 
   const head = total
     ? { value: total.goals, label: `Goals · ${plural(total.assists, "assist")}` }
     : { value: fbMinutes.toLocaleString(), label: `Minutes, ${cov.stats_source}` };
 
-  // The card: his record as the headline, then goals, assists, minutes and his statistical rating.
-  const rg = rated?.groups[rated.main];
+  // The card: his record as the headline, then goals, assists, his headline rating and minutes.
   const card = (): CardSpec => {
-    const since = `since ${[...board.map((b) => b.season), ...fb.map((f) => f.season)].sort()[0] ?? "2024/25"}`;
+    const since = `since ${[...seasons, ...fb.map((f) => f.season)].sort()[0] ?? "2024/25"}`;
     const goals = total?.goals ?? fb.reduce((x, f) => x + (f.goals ?? 0), 0);
     const assists = total?.assists ?? fb.reduce((x, f) => x + (f.assists ?? 0), 0);
     const matches = total?.matches;
     const headline = matches != null
       ? `${player}: ${plural(goals, "goal")} and ${plural(assists, "assist")} in ${plural(matches, "Champions League match", "Champions League matches")} ${since}`
       : `${player}: ${fbMinutes.toLocaleString()} Champions League minutes ${since}`;
-    // No overall rating for his position (midfielders): his separate scores instead, minutes move to the sample line.
-    const none = rated ? noOverall(data.player_ratings, rated.main) : null;
-    const side = rated && rg?.rating != null && !byJobs(data.player_ratings, rated.main)
-      ? sideScores(data.player_ratings, rated.main).filter((s) => rg?.scores?.[s] != null) : [];
-    const among = rated ? `among ${population(data.player_ratings, rated.main).length} ${GROUP_PLURAL[rated.main]}` : "";
-    const stats: CardSpec["stats"] = [
-      { value: String(goals), label: "goals" },
-      { value: String(assists), label: "assists" },
-    ];
-    // His composite scores as percentiles (midfielders: Shooting, assists per 90, Defensive work).
-    const scoreCards = rated ? scoreItems(data.player_ratings, rated, rated.main).filter((i) => i.value != null) : [];
-    // Four figures fit the card: goals and assists, then the scores; minutes join them only if there is room. With
-    // three scores (midfielders) the assist count gives way: it is in the headline already.
-    if (scoreCards.length >= 3) stats.splice(1, 1);
-    if (scoreCards.length < 2) stats.push({ value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: `minutes, from ${cov.stats_source}` });
-    for (const i of scoreCards.slice(0, 4 - stats.length)) {
-      stats.push({ value: [{ text: pctOrd(i.value!), tone: "a" }],
-        label: `${i.name}${i.stats ? ` (${i.stats})` : ""}, percentile ${among}${i.range ? `, ${likely(i.range)}` : ""}` });
+    const stats: CardSpec["stats"] = [{ value: String(goals), label: "goals" }, { value: String(assists), label: "assists" }];
+    const v = view?.p.groups[view.role]?.rating, r = view?.p.ci?.rating?.[view.role];
+    if (view && v != null) {
+      stats.push({ value: [{ text: pctOrd(v), tone: "a" }],
+        label: `${GROUP_ONE[view.role]} rating${view.provisional ? " (provisional)" : ""}${scope === "season" ? `, ${PR.season?.season}` : ""}, out of 100 against ${view.n(view.role)} ${GROUP_PLURAL[view.role]}${r ? `, ${likely(r)}` : ""}` });
     }
-    for (const s of side) {
-      const v = rg?.scores?.[s];
-      if (v != null && stats.length < 4) stats.push({ value: [{ text: pctOrd(v), tone: "a" }],
-        label: `${data.player_ratings.scores![rated!.main]![s].label.toLowerCase()}, every rated stat equally weighted, percentile` });
-    }
+    stats.push({ value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: `minutes, from ${cov.stats_source}` });
     return {
-      kicker: `${cardSource(data.player_ratings).kicker}Scouting report${club ? ` · ${club}` : ""}${position ? ` · ${position}` : ""}`,
-      headline, stats, note: none ?? undefined,
-      sample: [matches != null ? plural(matches, "match", "matches") : null, (none || side.length || stats.length >= 4) && fbMinutes ? `${fbMinutes.toLocaleString()} ${cov.stats_source} minutes` : null,
-        rated?.ci ? (data.player_ratings.source === "Sportmonks" ? `${none ? "scores" : "rating"} from Sportmonks statistics`
-          : `${none ? "scores" : "rating"} from ${rated.ci.matches} FBref match reports`) : null,
+      kicker: `${cardSource(PR).kicker}Scouting report${club ? ` · ${club}` : ""}${view ? ` · ${GROUP_ONE[view.role]}` : ""}`,
+      headline, stats,
+      sample: [matches != null ? plural(matches, "match", "matches") : null,
+        view ? `rating from ${PR.source} statistics` : null,
         fb.length ? `${cov.stats_source} ${[...new Set(fb.map((f) => f.season))].sort().join(", ")}` : null].filter(Boolean).join(" · "),
-      date: `data to ${fmtDate(data.generated)}${cardSource(data.player_ratings).date}`,
+      date: `data to ${fmtDate(data.generated)}${cardSource(PR).date}`,
       file: player,
     };
   };
@@ -187,83 +179,178 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
           <p className="crumb"><a href="#players">Players</a>{club && <> / <Kit team={club} /><a href={teamHref(club)}>{club}</a></>}</p>
           <h1>{player}</h1>
         </div>
-        <div className="headline-stat"><b>{head.value}</b><span>{head.label}<Info label="About this figure" end>Champions League, new format only{total ? "" : `, from ${cov.stats_source}`}.</Info></span></div>
+        <div className="headline-stat"><b>{head.value}</b><span>{head.label}<Info label="About this figure" end>Champions League, new format only{total ? ", UEFA's official figures" : `, from ${cov.stats_source}`}.</Info></span></div>
       </div>
 
       <div className="summary">
-        {total ? (
-          <p>{plural(total.matches, "match", "matches")} for {andList(clubs)}.</p>
-        ) : fb.length > 0 ? (
-          <p>{position ? `${position.charAt(0).toUpperCase()}${position.slice(1)} for` : "For"} {andList(clubs)}.</p>
-        ) : board.length > 0 && (
-          <p>{player} is on the {andList(board.map((x) => x.season))} leaderboard{board.length > 1 ? "s" : ""} for {andList(clubs)}.</p>
-        )}
-        {rated && rg && (
-          <><p className="head-row"><span>
-            {byJobs(data.player_ratings, rated.main) ? <>Rated as {/^[aeiou]/.test(GROUP_ONE[rated.main]) ? "an" : "a"} {GROUP_ONE[rated.main]}{rated.alt ? ` (also ${GROUP_ONE[rated.alt]})` : ""}. </> : null}
-            {noOverall(data.player_ratings, rated.main) ? `${noOverall(data.player_ratings, rated.main)}. ` : null}
-            <a href={`#ratings/${rated.main}`}>All {GROUP_PLURAL[rated.main]}</a></span>
-            <Info label="About the percentiles">Percentiles among the {population(data.player_ratings, rated.main).length} {GROUP_PLURAL[rated.main]} with {data.player_ratings.min_minutes}+ minutes,
-            {" "}from {data.player_ratings.source} statistics adjusted for {byJobs(data.player_ratings, rated.main) ? "possession and " : ""}opponent strength.{" "}
-            {!byJobs(data.player_ratings, rated.main) && sideScores(data.player_ratings, rated.main).map((s) => {
-              const v = rg.scores?.[s];
-              return v == null ? null : <span key={s}>{scoreLabel(data.player_ratings, rated.main, s)}: <b>{pctOrd(v)}</b> percentile.{" "}</span>;
-            })}
-          </Info></p>
-          <Scores data={data.player_ratings} p={rated} group={rated.main} />
-          {byJobs(data.player_ratings, rated.main) && <Jobs data={data.player_ratings} p={rated} group={rated.main} />}</>
+        {total ? <p>{plural(total.matches, "match", "matches")} for {andList(clubs.length ? clubs : [total.club])}.</p>
+          : clubs.length > 0 && <p>For {andList(clubs)}.</p>}
+        {view && (
+          <>
+            <RatingHead PR={PR} view={view} scope={scope!} views={views} onPick={setPick} />
+            <RoleRatings view={view} />
+            {byJobs(PR, view.role) && (
+              <details className="worked-out">
+                <summary>How this is worked out</summary>
+                <p className="note">The rating is the weighted mean of these jobs, each out of 100 against the {GROUP_PLURAL[view.role]}. <a href="#methods">Methods</a></p>
+                <Jobs data={PR} p={view.p} group={view.role} />
+              </details>
+            )}
+          </>
         )}
         {sources && <p className="sources">{sources}</p>}
       </div>
-      <DataCredit source={data.player_ratings.source} minutes={data.player_ratings.samples?.minutes} />
+      <DataCredit source={PR.source} minutes={PR.samples?.minutes} />
       <Share card={card} />
 
-      {board.length > 0 && (
-        <section>
-          <h2 className="section-rule head-row">On the leaderboards
-            <Info label="About the leaderboards">Published scorer and assist leaderboards: MyFootballFacts for 2024/25 (the top 50 scorers, 3+ goals), ESPN for 2025/26 and 2026/27 (the top scorers and assisters, 50 or fewer each, 2026/27 through Matchday {P.coverage.leaderboards.matchday}). Each list stops part-way through the players level at its bottom count, so a dash means the player is not on that list, not that the figure is zero, and totals are “at least”.</Info></h2>
-          <Scroll>
-            <table>
-              <thead><tr><SortHeaders columns={BOARD_COLUMNS} {...boardSort} /></tr></thead>
-              <tbody>
-                {boardSort.sorted.map((r) => (
-                  <tr key={r.season}>
-                    <td className="team pin">{r.season}</td><td className="team"><a href={teamHref(r.club)}>{r.club}</a></td>
-                    <td className="n">{dash(r.matches)}</td><td className="n">{dash(r.goals)}</td><td className="n">{dash(r.assists)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Scroll>
-          <p className="note">A dash: not on that list, not zero. Totals are “at least”.</p>
-        </section>
-      )}
+      {view && <PlayerStats PR={PR} view={view} />}
 
       {fb.length > 0 && (
         <section>
           <h2 className="section-rule head-row">{cov.stats_source}, season by season
             {latest && <Info label="Latest season in words">{seasonSentence(latest, current, clubs.length > 1)}</Info>}</h2>
+          <div className="controls" role="group" aria-label="Figures">
+            <button className="chip" aria-pressed={!per90} onClick={() => setPer90(false)}>Totals</button>
+            <button className="chip" aria-pressed={per90} onClick={() => setPer90(true)}>Per 90</button>
+          </div>
           <Scroll>
             <table>
-              <thead><tr><SortHeaders columns={FB_COLUMNS} {...fbSort} /></tr></thead>
+              <thead><tr><SortHeaders columns={columns} {...fbSort} /></tr></thead>
               <tbody>
                 {fbSort.sorted.map((p) => (
                   <tr key={p.season + p.team}>
                     <td className="team pin">{p.season}</td><td className="team"><a href={teamHref(clubName(p.team))}>{clubName(p.team)}</a></td>
-                    <td>{fmtPos(p.position)}</td><td className="n">{num(p.minutes)}</td>
-                    <td className="n">{dash(p.goals)}</td><td className="n">{dash(p.assists)}</td>
-                    <td className="n">{dash(p.shots)}</td><td className="n">{dash(p.shots_on_target)}</td>
-                    <td className="n">{dash(p.tackles_won)}</td><td className="n">{dash(p.interceptions)}</td>
-                    <td className="n">{dash(p.yellow)}</td><td className="n">{dash(p.red)}</td>
-                    <td className="n">{dash(p.saves)}</td><td className="n">{dash(p.save_pct)}</td>
+                    <td className="n">{num(p.minutes)}</td>
+                    {(["goals", "assists", "shots", "shots_on_target", "tackles_won", "interceptions", "yellow", "red", "saves"] as const).map((k) => {
+                      const v = scale(p, k);
+                      return <td key={k} className="n">{v == null ? "–" : per90 ? v.toFixed(2) : v}</td>;
+                    })}
+                    <td className="n">{dash(p.save_pct)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </Scroll>
-          <p className="note head-row"><span>Champions League only.</span><Info label="About names">Two players who share a name are kept apart. If a leaderboard spells a name differently from {cov.stats_source}, the two are not joined up.</Info></p>
+          <p className="note head-row"><span>Champions League only; a dash means no figure.</span><Info label="About names">Two players who share a name are kept apart.</Info></p>
         </section>
       )}
     </>
+  );
+}
+
+
+/** The headline: "Central midfielder · 91", the likely range and the group under it, and the All seasons / This
+ *  season switch (spec B2, B8 round 3; A4 round 4 for a provisional rating). */
+function RatingHead({ PR, view, scope, views, onPick }: { PR: PlayerRatings; view: View; scope: Scope;
+  views: Partial<Record<Scope, View>>; onPick: (s: Scope) => void }) {
+  const g = view.role, v = view.p.groups[g]?.rating, r = view.p.ci?.rating?.[g], n = view.n(g);
+  const range = r ? `likely ${rangeEnd(r[0])}–${rangeEnd(r[1])}` : null;
+  const under = view.provisional
+    ? [`small sample: ${view.minutes != null ? `${view.minutes.toLocaleString()} minutes` : "under 900 minutes"}`, range].filter(Boolean).join(", ")
+    : [range, `against ${n} ${GROUP_PLURAL[g]}`].filter(Boolean).join(", ");
+  const season = PR.season;
+  return (
+    <div className="rating-head">
+      {views.all && views.season && (
+        <div className="controls" role="group" aria-label="Which matches">
+          <button className="chip" aria-pressed={scope === "all"} onClick={() => onPick("all")}>All seasons</button>
+          <button className="chip" aria-pressed={scope === "season"} onClick={() => onPick("season")}>This season</button>
+        </div>
+      )}
+      <p className="rating-big">
+        <a href={`#ratings/${g}`}>{cap(GROUP_ONE[g])}</a> · <b>{v == null ? "–" : pctOrd(v)}</b>
+        {view.provisional && <span className="muted"> (provisional)</span>}
+      </p>
+      <p className="rating-under head-row"><span>{under}{n < SMALL_GROUP ? " (a small group)" : ""}</span>
+        <Info label="About this rating">
+          {v == null ? "No figure for this role in Sportmonks. " : ""}
+          Out of 100 against the {GROUP_PLURAL[g]} with {scope === "season" ? `${season?.min_minutes}+ minutes in ${season?.season}` : `${PR.min_minutes}+ minutes`};
+          {" "}the likely range is where 90% of resamples of his matches put it.
+          {view.provisional ? ` Provisional: under ${PR.min_minutes} minutes, so it is measured against the rated players without joining them.` : ""}
+          {g !== view.p.main ? ` Shown in his best-rated role; his main role by minutes is ${GROUP_ONE[view.p.main]}.` : ""}
+        </Info></p>
+    </div>
+  );
+}
+
+
+/** Every role he is rated in, each linking to that role's list: "Attacking midfielder 69 (main role) · Central
+ *  midfielder 81 (second role)". Each is worked out separately (SEPARATE_ROLES). */
+function RoleRatings({ view }: { view: View }) {
+  if (!view.roles.length) return null;
+  return (
+    <div className="role-ratings">
+      <p className="head-row"><b>Ratings by role</b>
+        <Info label="About ratings by role">{SEPARATE_ROLES} A second role is one he started at least a quarter of his
+        {" "}starting minutes in.</Info></p>
+      <ul>
+        {view.roles.map((g) => {
+          const v = view.p.groups[g]!.rating, r = view.p.ci?.rating?.[g], n = view.n(g);
+          return (
+            <li key={g}>
+              <a href={`#ratings/${g}`}>{cap(GROUP_ONE[g])}</a>{" "}
+              <b>{v == null ? "–" : pctOrd(v)}</b>
+              {r && <small className="muted"> {rangeEnd(r[0])}–{rangeEnd(r[1])} likely</small>}
+              <small className="muted"> ({g === view.p.main ? "main role" : "second role"}, of {n}{n < SMALL_GROUP ? ", a small group" : ""})</small>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+
+/** His stats per 90, each with his place among the role ("4 of 77"): the rated stats under the job they belong to,
+ *  then the rest folded away (spec B4, B5 round 3). The numbers the rating is built from, in one readable table. */
+function PlayerStats({ PR, view }: { PR: PlayerRatings; view: View }) {
+  const g = view.role, grp = view.p.groups[g], p = view.p;
+  if (!grp) return null;
+  const jobs = Object.entries(PR.scores?.[g] ?? {});
+  const inJobs = new Set(jobs.flatMap(([, j]) => j.stats));
+  const keeper = g === "GK";
+  // the rest: what a reader expects for the role, skipping keeper stats for outfielders and figures he has none of
+  const rest = Object.keys(PR.stats).filter((k) => !inJobs.has(k) && p.per90[k] != null
+    && (keeper || !["save_pct", "goals_against", "clean_sheets"].includes(k)));
+  const n = view.n(g);
+  const row = (k: string) => {
+    const pc = grp.pct[k], st = PR.stats[k];
+    return (
+      <tr key={k}>
+        <td className="pin">{st.label}{(statUnit(k) !== "per 90" || st.lower_is_better) &&
+          <small className="muted"> {[statUnit(k) !== "per 90" ? statUnit(k) : "", st.lower_is_better ? "lower is better" : ""].filter(Boolean).join(", ")}</small>}</td>
+        <td className="n">{fmtStat(k, p.per90[k])}</td>
+        <td className="n"><Rk v={pc ?? null}>{place(grp.rank?.[k], n)}</Rk></td>
+      </tr>
+    );
+  };
+  const headRow = <thead><tr><th scope="col">Stat</th><th scope="col" className="n">Per 90</th><th scope="col" className="n">Place</th></tr></thead>;
+  return (
+    <section>
+      <h2 className="section-rule head-row">Stats per 90
+        <Info label="About these stats">Per 90 minutes over
+        {" "}the matches this rating uses, from {PR.source} statistics, as recorded (before the adjustments the rating makes);
+        {" "}percentages are rates. The place is among the {n} {GROUP_PLURAL[g]}, 1 being the best, already turned round
+        {" "}where lower is better.{view.provisional ? " He is not in that group, so the place is where he would stand." : ""}</Info></h2>
+      <Scroll>
+        <table className="player-stats">
+          {headRow}
+          {jobs.filter(([, j]) => j.stats.length).map(([key, j]) => (
+            <tbody key={key}>
+              <tr className="group-row"><th colSpan={3} scope="rowgroup">{j.label}</th></tr>
+              {j.stats.map(row)}
+            </tbody>
+          ))}
+        </table>
+      </Scroll>
+      {rest.length > 0 && (
+        <details className="more-stats">
+          <summary>Other stats, not in the rating ({rest.length})</summary>
+          <Scroll>
+            <table className="player-stats">{headRow}<tbody>{rest.map(row)}</tbody></table>
+          </Scroll>
+        </details>
+      )}
+    </section>
   );
 }

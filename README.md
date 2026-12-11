@@ -100,7 +100,7 @@ Both models picked the right result in 67 of 108 matches; the clearer gain is in
 | 2026/27 results and fixtures | UEFA.com fixtures and results page, cross-checked against Wikipedia (Matchdays 1-3) | Facts only; Wikipedia text is CC BY-SA 4.0 |
 | 2026/27 automatic updates | [football-data.org](https://www.football-data.org) API, free tier | Used under football-data.org's terms |
 | Player statistics on the site: minutes, goals, shots, tackles, interceptions, crosses, saves | [FBref](https://fbref.com) | Used under Sports Reference's terms; no open licence |
-| Scorer and assist leaderboards | MyFootballFacts (2024/25), ESPN (2025/26, 2026/27) | Facts only; no open licence |
+| Goals, assists and appearances | UEFA's official statistics (public stats feed, every player; checked against FBref in `tests/test_scoring.py`) | Facts only; no open licence |
 
 Sportmonks player data is used only in local development while its consent to publish is pending; nothing from it is
 in this repository or on the site.

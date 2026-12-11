@@ -103,7 +103,9 @@ export function fromGoals(xgHome: number, xgAway: number, rho: number): Predicti
   return { xgHome, xgAway, win, draw, loss, grid, btts, over15, over25, over35, csHome, csAway };
 }
 
-export const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
+/** A share as a percentage. Whole numbers never round a real chance to 0% or 100%: "<1%" and ">99%" (spec F1, round 5). */
+export const pct = (v: number, digits = 0) =>
+  digits === 0 && v > 0 && v < 0.005 ? "<1%" : digits === 0 && v < 1 && v > 0.995 ? ">99%" : `${(v * 100).toFixed(digits)}%`;
 /** A percentile as an ordinal; under 1 reads "<1st", never "0th". */
 export const pctile = (p: number) => (p < 1 ? "<1st" : ordinal(Math.round(p)));
 export const ordinal = (n: number) =>
@@ -132,7 +134,13 @@ export const FBREF_TEAM: Record<string, string> = {
 };
 export const clubName = (fbref: string) => FBREF_TEAM[fbref] ?? fbref;
 /** Full club names for running text, where the data uses a short form. */
-const FULL_NAME: Record<string, string> = { "Man City": "Manchester City", "Man United": "Manchester United" };
+/** Full club names for running text and hover titles, where the data uses a short form (spec F2, round 5). */
+const FULL_NAME: Record<string, string> = {
+  "Man City": "Manchester City", "Man United": "Manchester United", PSG: "Paris Saint-Germain", "Inter": "Inter Milan",
+  Dortmund: "Borussia Dortmund", Leverkusen: "Bayer Leverkusen", PSV: "PSV Eindhoven", Newcastle: "Newcastle United",
+  Tottenham: "Tottenham Hotspur", Salzburg: "Red Bull Salzburg", LASK: "LASK Linz", Sabah: "Sabah FK",
+  Copenhagen: "FC Copenhagen", Pafos: "Pafos FC", Kairat: "Kairat Almaty",
+};
 export const fullName = (team: string) => FULL_NAME[team] ?? team;
 /** Other spellings a club link may carry (older links, UEFA.com and full names), to the name the data uses. */
 export const TEAM_ALIASES: Record<string, string> = {

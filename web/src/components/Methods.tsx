@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AppData, FeatureSelection, PosGroup, PredictorReport, TestScores } from "../types";
 import { fmtDate, num, pct, plural, safeUrl } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
@@ -18,6 +19,24 @@ const CANDIDATE_COLUMNS: Column<Candidate>[] = [
   { key: "acc", label: "Correct result", value: (c) => c.tune.accuracy_1x2, numeric: true },
   { key: "mae", label: "Goals MAE", value: (c) => c.tune.goals_mae, numeric: true, ascending: true },
 ];
+
+const SECTIONS = [["elo", "Elo ratings"], ["poisson", "The goals model"], ["dc", "Dixon-Coles"], ["walk", "Walk-forward testing"],
+  ["results", "Test results"], ["upsets", "Upsets"], ["mc", "Monte Carlo"], ["bracket", "Bracket"], ["absences", "Known absences"],
+  ["rating", "Player rating"], ["ranges", "Confidence ranges"], ["limits", "Limitations"]] as const;
+
+/** One Methods section (spec round 5 E2): its heading, one plain sentence, and the working folded under "Details". */
+function Sec({ id, title, lead, children }: { id: string; title: string; lead: string; children: ReactNode }) {
+  return (
+    <div className="m-sec" id={`m-${id}`}>
+      <h3>{title}</h3>
+      <p className="m-lead">{lead}</p>
+      <details className="fold m-details">
+        <summary>Details</summary>
+        {children}
+      </details>
+    </div>
+  );
+}
 
 export function Methods({ data }: { data: AppData }) {
   const P = data.predictor, R = P.report, E = data.models.elo, WA = data.with_absences, AV = data.availability;
@@ -49,14 +68,13 @@ export function Methods({ data }: { data: AppData }) {
       </PageHead>
       <DataCredit source={PR.source} minutes={PR.samples?.minutes} />
       <ul className="toc">
-        {[["elo", "Elo ratings"], ["poisson", "The goals model"], ["dc", "Dixon-Coles"], ["walk", "Walk-forward testing"],
-          ["results", "Test results"], ["mc", "Monte Carlo"], ["rating", "Statistical player rating"], ["ranges", "Confidence ranges"], ["limits", "Limitations"]].map(([id, t]) => (
-          <li key={id}><a href={`#methods`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView(); }}>{t}</a></li>
+        {SECTIONS.map(([id, t]) => (
+          <li key={id}><a href="#methods" onClick={(e) => { e.preventDefault(); document.getElementById(`m-${id}`)?.scrollIntoView(); }}>{t}</a></li>
         ))}
       </ul>
 
-      <div className="prose">
-        <h3 id="elo">Elo ratings</h3>
+      <Sec id="elo" title="Elo ratings" lead="Every club has a rating that rises when it does better than expected and falls when it does worse.">
+        <div className="prose">
         <p>
           Every club starts at 1500. Before each match the two ratings give an expected result: a club 200 points
           stronger is expected to take about three-quarters of the points, and the home side gets a {E.home_advantage}-point
@@ -66,8 +84,10 @@ export function Methods({ data }: { data: AppData }) {
         </p>
         <p className="formula">change = {E.k} × (ln(margin + 1) + 1) × (result − expected)</p>
         <p>K and the home advantage were set by hand, not tuned, and the ratings carry over from season to season.</p>
-
-        <h3 id="poisson">The goals model</h3>
+        </div>
+      </Sec>
+      <Sec id="poisson" title="The goals model" lead="The predictor estimates how many goals each side will score, then turns that into a chance for every scoreline.">
+        <div className="prose">
         <p>
           The predictor works in goals, not results. For each side it estimates expected goals from four things: the
           club's attacking strength, the opponent's defensive strength, the Elo gap before kick-off and a country
@@ -81,8 +101,10 @@ export function Methods({ data }: { data: AppData }) {
           with few matches towards average. In the current fit, playing at home multiplies a side's expected goals by
           {" "}{homeX.toFixed(2)}, and each 100 points of Elo advantage by {eloX.toFixed(2)}.
         </p>
-
-        <h3 id="dc">Dixon-Coles</h3>
+        </div>
+      </Sec>
+      <Sec id="dc" title="Dixon-Coles" lead="A small correction makes the lowest scores come out at the rate real matches produce them.">
+        <div className="prose">
         <p>
           Two independent Poisson counts get the low scores slightly wrong: real matches end 0–0 and 1–1 at a different
           rate than the plain model expects. The Dixon-Coles correction adjusts just those four scorelines (0–0, 1–0, 0–1,
@@ -90,8 +112,10 @@ export function Methods({ data }: { data: AppData }) {
           {P.rho < 0 ? ", which makes 0–0 and 1–1 a little more likely and 1–0 and 0–1 a little less likely" : P.rho > 0 ? ", which makes 0–0 and 1–1 a little less likely and 1–0 and 0–1 a little more likely" : ", so no adjustment"}.
           {chosen && <> On 2025/26 it moved the exact-score log loss from {f4(chosen.tune.exact_score_logloss)} to {f4(R.tune_with_dc.exact_score_logloss)}: a small gain.</>}
         </p>
-
-        <h3 id="walk">Walk-forward testing</h3>
+        </div>
+      </Sec>
+      <Sec id="walk" title="Walk-forward testing" lead="Every candidate model was tested only on matches it had not seen, the way it is used.">
+        <div className="prose">
         <p>
           Every candidate model was tested the way it would be used. For each matchday of 2025/26 it was fitted only on
           matches played before that day, then asked to predict that day's goals; nothing was scored on data the model
@@ -100,8 +124,7 @@ export function Methods({ data }: { data: AppData }) {
           preferred. Head-to-head records, recent form and the old-format record were tried this way and left out
           because they did not help enough.
         </p>
-      </div>
-
+        </div>
       <div className="scroll gap">
         <table>
           <thead><tr><SortHeaders columns={CANDIDATE_COLUMNS} {...cands} /></tr></thead>
@@ -117,9 +140,9 @@ export function Methods({ data }: { data: AppData }) {
         </table>
       </div>
       <p className="caption">Tuning season, 2025/26: {R.tune_matches} matches, each predicted walk-forward. Lower is better for log loss, RPS and MAE.</p>
-
-      <div className="prose">
-        <h3 id="results">Test results</h3>
+      </Sec>
+      <Sec id="results" title="Test results" lead={`On ${num(R.holdout_matches)} matches it never saw, the chosen model called ${right(H.chosen)} results right, against ${right(H.elo_only)} for Elo alone.`}>
+        <div className="prose">
         <p>
           The chosen model ({P.model}) was then run the same way over the {R.holdout_matches} matches of 2026/27 so far,
           which played no part in choosing it. It called {right(H.chosen)} results correctly, against {right(H.elo_only)} for a
@@ -127,8 +150,9 @@ export function Methods({ data }: { data: AppData }) {
           {H.chosen.rps < H.elo_only.rps
             ? " Its clearer gain is in the ranked probability score (RPS), which grades the whole win/draw/loss forecast rather than just the most likely outcome."
             : " On the ranked probability score (RPS), which grades the whole win/draw/loss forecast, it does not beat the Elo-only model on this sample."}
+          {" "}The <a href="#record">Track record</a> page calls the RPS &ldquo;forecast error&rdquo;: 0 is perfect, lower is better.
         </p>
-      </div>
+        </div>
       <Scroll>
         <table>
           <thead><tr><th scope="col" className="pin">Model</th><th scope="col" className="n">Correct result</th><th scope="col" className="n">RPS</th><th scope="col" className="n">Result log loss</th><th scope="col" className="n">Goals MAE</th></tr></thead>
@@ -143,9 +167,9 @@ export function Methods({ data }: { data: AppData }) {
         </table>
       </Scroll>
       <p className="caption">Held-out check: {R.holdout_matches} matches of 2026/27, through {fmtDate(data.seasons["2026/27"].last_date)}. Lower is better except for correct results.</p>
-
-      <div className="prose">
-        <h3 id="upsets">Upsets</h3>
+      </Sec>
+      <Sec id="upsets" title="Upsets" lead="An upset is a win for a side that had less than a 1-in-5 chance before kick-off.">
+        <div className="prose">
         <p>
           The Matches and team pages call a result an upset when the winner had less than a 1‑in‑5 chance before kick-off
           (under 20%), at home or away. That chance comes from the goals model above, fitted only on matches played
@@ -156,8 +180,10 @@ export function Methods({ data }: { data: AppData }) {
           upset. By this rule {data.matches.filter((m) => m.upset).length} of {data.matches.length} results are upsets.
           The model's settings were chosen on 2025/26, so only 2026/27 forecasts are fully held out.
         </p>
-
-        <h3 id="mc">Monte Carlo</h3>
+        </div>
+      </Sec>
+      <Sec id="mc" title="Monte Carlo" lead={`Table odds come from playing the remaining fixtures ${live?.sims.toLocaleString() ?? "10,000"} times.`}>
+        <div className="prose">
         <p>
           To turn match odds into table odds, the remaining league-phase fixtures are played out {live?.sims.toLocaleString() ?? "10,000"} times.
           In each run every fixture's goals are drawn at random from the model's expected goals, added to the real table,
@@ -169,8 +195,10 @@ export function Methods({ data }: { data: AppData }) {
           {" "}The completed seasons are replayed with a simpler goals model driven only by the Elo gap, using each club's
           end-of-season rating, to show who finished above or below where their strength suggested.
         </p>
-
-        <h3 id="bracket">Bracket</h3>
+        </div>
+      </Sec>
+      <Sec id="bracket" title="Bracket" lead="The same runs carry on through the knockouts, under UEFA's rules.">
+        <div className="prose">
         <p>
           The <a href="#bracket">Bracket</a> carries the same {live?.sims.toLocaleString() ?? "10,000"} runs on through the
           knockouts, so a club's top-eight chance there is the Simulator's. The rules come from UEFA's competition
@@ -194,11 +222,13 @@ export function Methods({ data }: { data: AppData }) {
           multiplied together, for the table and draw shown. League positions use UEFA's full tiebreak order. Ratings stay
           fixed through each run, and injuries are not included in these figures (see the next section).
         </p>
-
-        <h3 id="absences">Known absences: a second set of figures</h3>
+        </div>
+      </Sec>
+      <Sec id="absences" title="Known absences" lead="Listed injuries and suspensions give a second set of figures: an adjustment, not part of the tested model.">
+        <div className="prose">
         <p>
-          {WA ? <>The Simulator and the Bracket also show each affected figure a second time, labelled "With known absences
-          (adjustment, not part of the tested model)", beside the tested one: for example {(() => {
+          {WA ? <>The Simulator and the Bracket show the figures with known absences as their main column, labelled "with known
+          absences", with the tested figure in a smaller column beside it: for example {(() => {
             const c = WA.players.find((p) => p.counted)?.team;
             const t = c && data.bracket.teams.find((x) => x.team === c);
             return t ? `${c} to win: ${pct(t.win, 1)} → ${pct(WA.bracket[c].win, 1)}` : "a club's chance to win, before and after";
@@ -231,7 +261,12 @@ export function Methods({ data }: { data: AppData }) {
           the absence is counted twice (or, if the club did well without him, the rating has moved the other way); and
           the result depends on the replacement factor, so treat the second figure as a rough guide.
         </p>
-
+        </div>
+      </Sec>
+      <Sec id="rating" title={PR.roles ? "Player rating" : "Statistical player rating"} lead={PR.roles
+        ? "Each player is rated against others in the same role, on the jobs that role does."
+        : "Each player is rated against others in the same position, from his per-90 figures."}>
+        <div className="prose">
         {PR.roles ? <RoleRatingText data={data} /> : <>
         <h3 id="rating">Statistical player rating</h3>
         <p>
@@ -325,7 +360,7 @@ export function Methods({ data }: { data: AppData }) {
           </p>
         )))}
         </>}
-      </div>
+        </div>
       {PR.roles ? <RoleRatingTables data={data} /> : <>
       <Scroll>
         <table>
@@ -363,8 +398,9 @@ export function Methods({ data }: { data: AppData }) {
       <p className="caption">Weights in bold are the ones used. Trained weights apply to percentiles on a 0-to-1 scale; a negative weight means that, with the other stats held level, more of it went with fewer UEFA picks. With so few picks some of these signs are likely to be noise.</p>
 
       </>}
-      <div className="prose">
-        <h3 id="ranges">Confidence ranges</h3>
+      </Sec>
+      <Sec id="ranges" title="Confidence ranges" lead="Every comparison carries a 90% range, showing how far a figure could move by chance.">
+        <div className="prose">
         <p>
           A per-90 figure from 30 matches could easily have come out a bit higher or lower: a couple of goals either way
           changes it a lot. To show how much, every comparison carries a <b>90% range</b>, worked out by resampling.
@@ -396,8 +432,10 @@ export function Methods({ data }: { data: AppData }) {
           40+ points) but not settled. Card headlines use only clear edges, the biggest first. Ranges come only from the match reports already downloaded; a stat FBref
           does not record still has no figure and no range.
         </p>
-
-        <h3 id="limits">Limitations</h3>
+        </div>
+      </Sec>
+      <Sec id="limits" title="Limitations" lead="What these numbers cannot tell you.">
+        <div className="prose">
         <ul>
           <li><b>Knockout odds rest on assumptions.</b> Penalties are a coin flip and extra time runs at a third of the normal scoring rate, both untested for want of data, and every draw outcome is taken as equally likely. Before the league phase ends, the bracket's odds also carry all the uncertainty of the final table.</li>
           <li><b>A small test.</b> {R.holdout_matches} held-out matches is enough to rank models, not to settle small differences: the accuracy gap between this model and the Elo-only one is {Math.abs(right(H.chosen) - right(H.elo_only))} match{Math.abs(right(H.chosen) - right(H.elo_only)) === 1 ? "" : "es"}.</li>
@@ -418,7 +456,8 @@ export function Methods({ data }: { data: AppData }) {
           <li><b>Club-level opponent strength.</b> A player who missed the hardest games is credited with his club's full schedule; keeper goals against and clean sheets depend heavily on the defence in front of him.</li>
           <li><b>Highlight links are searches.</b> Each match links to a video search, not to a specific clip.</li>
         </ul>
-      </div>
+        </div>
+      </Sec>
     </section>
   );
 }

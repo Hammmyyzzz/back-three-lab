@@ -3,7 +3,7 @@ import { CREATIVE_NOTE, GROUP_PLURAL, likelyTip, rangeEnd, noOverall, pctOrd, po
 
 /**
  * A player's composite scores (and, for midfielders, assists per 90) as percentiles:
- * "Percentile of 135 midfielders" once, then each score as "6th" with "1st–12th likely" under it (the 90% detail in a tooltip).
+ * "Out of 100, against 135 midfielders" once, then each score as "6" with "1–12 likely" under it (the 90% detail in a tooltip).
  * `note` false where the page shows the creative-play note once for two players (Compare).
  */
 export function Scores({ data, p, group, note = true }: { data: PlayerRatings; p: RatedPlayer; group: PosGroup; note?: boolean }) {
@@ -11,7 +11,7 @@ export function Scores({ data, p, group, note = true }: { data: PlayerRatings; p
   const items = scoreItems(data, p, group);
   return (
     <div className="scores">
-      <p className="score-of">Percentile of {n} {GROUP_PLURAL[group]}</p>
+      <p className="score-of">Out of 100, against {n} {GROUP_PLURAL[group]}</p>
       {items.map((s) => (
         <div key={s.key} className="score">
           <p className="score-name">{s.name}{s.stats && <span className="muted"> ({s.stats})</span>}</p>

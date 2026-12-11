@@ -159,7 +159,7 @@ export default function App() {
             {route.page === "teams" && <TeamTable teams={data.teams} />}
             {route.page === "simulator" && <Simulator sims={data.simulation} absences={data.with_absences} absencesNote={data.absences_hidden?.note} />}
             {route.page === "bracket" && <Bracket b={data.bracket} args={"args" in route ? route.args ?? [] : []} absences={data.with_absences} absencesNote={data.absences_hidden?.note} />}
-            {route.page === "predictor" && <Predictor generated={data.generated} args={"args" in route ? route.args ?? [] : []} model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} />}
+            {route.page === "predictor" && <Predictor generated={data.generated} args={"args" in route ? route.args ?? [] : []} model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} upcoming={data.upcoming} />}
             {route.page === "record" && <TrackRecord data={data.track_record} />}
             {route.page === "matches" && <Matches matches={data.matches} upcoming={data.upcoming} />}
             {route.page === "team" && <TeamPage data={data} players={full?.players} team={teamName(route.name)} />}
@@ -190,10 +190,10 @@ export default function App() {
               Matches 2021/22 to 2025/26: <a href="https://github.com/openfootball/champions-league">openfootball</a> (public domain).{" "}
               2026/27 results and fixtures: UEFA.com, updated through the <a href="https://www.football-data.org">football-data.org</a> API.{" "}
               {full?.player_ratings.source === "Sportmonks"
-                ? <>Player ratings, per-90s and percentiles: <a href="https://www.sportmonks.com">Sportmonks</a>. Player
-                  minutes, totals and match counts: <a href="https://fbref.com">FBref</a>.{" "}</>
+                ? <>Player ratings, per-90s and ranks: <a href="https://www.sportmonks.com">Sportmonks</a>. Player
+                  minutes and other totals: <a href="https://fbref.com">FBref</a>.{" "}</>
                 : <>Player minutes, shots, tackles and saves: <a href="https://fbref.com">FBref</a>.{" "}</>}
-              Scorer and assist leaderboards: MyFootballFacts (2024/25) and ESPN (2025/26, 2026/27).
+              Goals, assists and appearances: UEFA's official statistics.{" "}
             </p>
             <p><a href="#methods">How the numbers are made</a></p>
           </div>

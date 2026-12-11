@@ -5,7 +5,7 @@ import { Bars } from "./Bars";
 import { Dumbbell, Figure } from "./charts";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
-import { HeroNum, Info, PageHead } from "./ui";
+import { Club, HeroNum, Info, PageHead } from "./ui";
 
 const signed = (v: number, d = 2) => `${v > 0 ? "+" : ""}${v.toFixed(d)}`;
 const COUNTRY_COLUMNS: Column<FormatCountry>[] = [
@@ -14,6 +14,18 @@ const COUNTRY_COLUMNS: Column<FormatCountry>[] = [
   { key: "new", label: "New", value: (c) => c.new_ppg, numeric: true },
   { key: "change", label: "Change", value: (c) => c.change, numeric: true },
   { key: "clubs", label: "Clubs a season", value: (c) => c.new_clubs_per_season, numeric: true, className: "hide-s" },
+];
+
+const one = (v: number | null) => (v == null ? "–" : v.toFixed(1));
+/** Every club with 12+ matches in each format (spec round 5 E1): the figures behind the chart, sortable. */
+const CLUB_COLUMNS: Column<FormatClub>[] = [
+  { key: "team", label: "Club", value: (c) => c.team, className: "pin" },
+  { key: "old_ppg", label: "Old pts a match", value: (c) => c.old_ppg, numeric: true },
+  { key: "new_ppg", label: "New pts a match", value: (c) => c.new_ppg, numeric: true },
+  { key: "ppg_change", label: "Change", value: (c) => c.new_ppg - c.old_ppg, numeric: true },
+  { key: "old_depth", label: "Old rounds", value: (c) => c.old_depth ?? -1, numeric: true, className: "hide-s" },
+  { key: "new_depth", label: "New rounds", value: (c) => c.new_depth ?? -1, numeric: true, className: "hide-s" },
+  { key: "matches", label: "Matches old / new", value: (c) => c.new_matches, numeric: true, className: "hide-s" },
 ];
 
 interface EraRow { label: string; old: number; now: number; fmt: (v: number) => string; note?: string }
@@ -72,6 +84,8 @@ function Story({ steps }: { steps: { title: string; text: React.ReactNode; chart
 export function Benefit({ effect, players }: { effect: FormatEffect; players: PlayerAll[] }) {
   const [depth, setDepth] = useState(false);
   const countries = useSort(effect.countries, COUNTRY_COLUMNS, "change");
+  const eligible = effect.clubs.filter((c) => c.old_matches >= 12 && c.new_matches >= 12);
+  const clubSort = useSort(eligible, CLUB_COLUMNS, "ppg_change");
   const o = effect.old_group, nw = effect.new_league;
   const val = (c: FormatClub): [number | null, number | null] => (depth ? [c.old_depth, c.new_depth] : [c.old_ppg, c.new_ppg]);
   const rows = effect.clubs
@@ -79,6 +93,8 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
     .flatMap((c) => { const [a, b] = val(c); return a != null && b != null ? [{ ...c, a, b, d: b - a }] : []; })
     .sort((x, y) => y.d - x.d);
   const top = rows[0], bot = rows[rows.length - 1];
+  // The chart shows the eight biggest risers and five biggest fallers; the table under it has every club.
+  const chartRows = rows.length > 13 ? [...rows.slice(0, 8), ...rows.slice(-5)] : rows;
   const scorers = players.slice().sort((a, b) => b.goals - a.goals).slice(0, 8);
 
   const p1 = (v: number) => `${v.toFixed(1)}%`;
@@ -124,15 +140,41 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
         <button className="chip" aria-pressed={!depth} onClick={() => setDepth(false)}>Points per match</button>
         <button className="chip" aria-pressed={depth} onClick={() => setDepth(true)}>Rounds reached</button>
       </div>
-      <Figure caption={<>Hollow: old format. Solid: new. Fallers in cyan. Clubs with 12+ matches in both.</>}>
+      <Figure caption={<>Hollow: old format. Solid: new. Fallers in cyan. {chartRows.length < rows.length ? "The eight biggest risers and five biggest fallers; every club is in the table below." : "Clubs with 12+ matches in both."}</>}>
         <Dumbbell
-          rows={rows.map((c) => ({ key: c.team, label: c.team, a: c.a, b: c.b, link: true }))}
+          rows={chartRows.map((c) => ({ key: c.team, label: c.team, a: c.a, b: c.b, link: true }))}
+          gapAfter={chartRows.length < rows.length ? 7 : undefined}
           fmt={(v) => v.toFixed(depth ? 1 : 2)}
           axisTitle={depth ? "Average round reached per season" : "Points per match"}
           mode="direction" oldLabel="Old format" newLabel="New format"
           changeFmt={(d) => `${d >= 0 ? "+" : ""}${d.toFixed(2)}`}
         />
       </Figure>
+
+      <h3 className="gap head-row">All {eligible.length} clubs
+        <Info label="About the table">Every club with 12+ Champions League matches in each format. Points per match in all its matches;
+          rounds reached is the average stage per season (1 = out before the last 16 ... 6 = winners), completed seasons only.</Info></h3>
+      <Scroll>
+        <table className="benefit-clubs">
+          <thead><tr><SortHeaders columns={CLUB_COLUMNS} {...clubSort} /></tr></thead>
+          <tbody>
+            {clubSort.sorted.map((c) => {
+              const d = c.new_ppg - c.old_ppg;
+              return (
+                <tr key={c.team}>
+                  <td className="team pin"><Club team={c.team} /></td>
+                  <td className="n">{c.old_ppg.toFixed(2)}</td>
+                  <td className="n">{c.new_ppg.toFixed(2)}</td>
+                  <td className={`n strong ${d >= 0 ? "up2" : "dn2"}`}>{signed(d)}</td>
+                  <td className="n hide-s">{one(c.old_depth)}</td>
+                  <td className="n hide-s">{one(c.new_depth)}</td>
+                  <td className="n hide-s">{c.old_matches} / {c.new_matches}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </Scroll>
 
       <div className="two gap">
         <div>
@@ -157,7 +199,7 @@ export function Benefit({ effect, players }: { effect: FormatEffect; players: Pl
         </div>
         <div>
           <h2 className="section-rule">Players</h2>
-          {scorers[0] && <p className="caption">Goals, three new-format seasons: eight league games, not six. Totals are “at least”.</p>}
+          {scorers[0] && <p className="caption">Goals, three new-format seasons: eight league games, not six. UEFA’s official figures.</p>}
           <Bars items={scorers.map((p) => ({ key: p.id, id: p.id, player: p.player, club: p.club, value: p.goals }))} metric="Goals" />
         </div>
       </div>

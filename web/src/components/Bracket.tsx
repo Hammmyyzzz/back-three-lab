@@ -8,10 +8,10 @@ import {
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { downloadBracketCard } from "./card";
-import { Absences, absenceClubs, type AbsenceRow } from "./Absences";
+import { Absences } from "./Absences";
 import { Club, HeroNum, Info, Kit, PageHead, heat, kitVars } from "./ui";
 
-const VIEWS = [["odds", "Odds"], ["likely", "Most likely"], ["mine", "Make your own"]] as const;
+const VIEWS = [["odds", "Chance of reaching each round"], ["likely", "Most likely bracket"], ["mine", "Make your own"]] as const;
 type View = (typeof VIEWS)[number][0];
 const STORE = "btl-bracket-2026-27";
 
@@ -36,25 +36,16 @@ function legsBetween(legs: KnockoutLeg[], round: KnockoutRound, a: string, b: st
 const legText = (l: KnockoutLeg) =>
   `${l.home} ${l.home_goals}–${l.away_goals} ${l.away}${l.decided === "AET" ? " (a.e.t.)" : l.decided.startsWith("PEN") ? ` (pens ${l.decided.slice(4)})` : ""}`;
 
-/** Win chance (and, for the clubs with an absence, reaching the final) in the tested model and with known absences. */
-function absenceRows(b: BracketData, wa: WithAbsences): AbsenceRow[] {
-  const by = Object.fromEntries(b.teams.map((t) => [t.team, t]));
-  const own = new Set(wa.players.filter((p) => p.counted).map((p) => p.team));
-  const clubs = absenceClubs(wa, (c) => wa.bracket[c].win - by[c].win, 0.005, b.teams.map((t) => t.team));
-  return clubs.flatMap((c) => [
-    { key: `${c}|win`, what: `${c} to win`, tested: pct(by[c].win, 1), adjusted: pct(wa.bracket[c].win, 1) },
-    ...(own.has(c) ? [{ key: `${c}|final`, what: `${c} to reach the final`, tested: pct(by[c].final, 1), adjusted: pct(wa.bracket[c].final, 1) }] : []),
-  ]);
-}
-
 export function Bracket({ b, args, absences, absencesNote }: { b: BracketData; args: string[]; absences?: WithAbsences; absencesNote?: string }) {
   const [view, setView] = useState<View>(() => (VIEWS.some(([v]) => v === args[0]) ? args[0] as View : "odds"));
   useEffect(() => { if (view !== "mine") history.replaceState(null, "", view === "odds" ? "#bracket" : `#bracket/${view}`); }, [view]);
-  const fav = b.teams[0];
+  // With known absences the favourite is the club most likely to win in those runs (spec round 5 B4).
+  const winOf = (t: BracketTeam) => (absences?.bracket[t.team] ?? t).win;
+  const fav = b.teams.slice().sort((x, y) => winOf(y) - winOf(x))[0];
   const anyLegs = b.legs.length > 0;
   return (
     <section>
-      <PageHead num={<HeroNum tone="accent" value={pct(fav.win)} label={`${fav.team}, win chance`} />}>
+      <PageHead num={<HeroNum tone="accent" value={pct(winOf(fav))} label={`${fav.team}, win chance${absences ? " with known absences" : ""}`} />}>
       <h1>{fav.team} the favourites</h1>
       <p className="lede head-row">Model estimates from {num(b.sims)} simulated seasons.
         <Info label="How the bracket is simulated">
@@ -74,11 +65,10 @@ export function Bracket({ b, args, absences, absencesNote }: { b: BracketData; a
           <button key={v} className="chip" aria-pressed={v === view} onClick={() => setView(v)}>{label}</button>
         ))}
       </div>
-      {view === "odds" && <Odds b={b} absences={absences} />}
-      {view === "odds" && !absences && absencesNote && <p className="note">{absencesNote}</p>}
+      {view === "odds" && <Odds b={b} absences={absences} absencesNote={absencesNote} />}
       {view === "odds" && absences && (
-        <Absences w={absences} rows={absenceRows(b, absences)} runs={`${num(b.sims)} seasons`}
-          minNote="Every other figure on this page is the tested model. Clubs without an absence are listed here when their chance to win moves by half a percentage point or more: an affected club is less likely to knock them out." />
+        <Absences w={absences} runs={`${num(b.sims)} seasons`}
+          minNote="The main figures in the round-by-round table include these absences, with the tested model in small type beside each; every other figure on this page is the tested model." />
       )}
       {view === "likely" && <Likely b={b} />}
       {view === "mine" && <Mine b={b} code={args[0] === "mine" ? args[1] : undefined} />}
@@ -94,22 +84,24 @@ export function Bracket({ b, args, absences, absencesNote }: { b: BracketData; a
 }
 
 // ---------- 1. Odds by round ----------
-function Odds({ b, absences }: { b: BracketData; absences?: WithAbsences }) {
+function Odds({ b, absences, absencesNote }: { b: BracketData; absences?: WithAbsences; absencesNote?: string }) {
   const [all, setAll] = useState(false);
-  const hasAbs = !!absences && absences.players.some((p) => p.counted);
-  const [showAbs, setShowAbs] = useState(true);
   type R = Exclude<keyof BracketTeam, "team">;
-  /** The tested share, and under it the share with known absences where the two read differently. */
+  /** The headline figure: with known absences when they are published, else the tested one. */
+  const main = (r: BracketTeam, k: R) => (absences?.bracket[r.team]?.[k] ?? r[k]);
+  const columns: Column<BracketTeam>[] = COLUMNS.map((c) => (c.key === "team" ? c : { ...c, value: (t: BracketTeam) => main(t, c.key as R) }));
+  const topTeam = b.teams.slice().sort((x, y) => main(y, "win") - main(x, "win"))[0].team;
+  /** The main share, and beside it the tested share in small type (only with known absences). */
   const cell = (r: BracketTeam, k: R, strong = false) => {
-    const t = share(r[k]), a = hasAbs && showAbs ? share(absences!.bracket[r.team][k]) : t;
+    const v = main(r, k);
     return (
-      <td {...heat(r[k], `${strong ? "n strong" : "n"}${k === "win" && r.team === b.teams[0].team ? " top" : ""}`)}>
-        {t}{a !== t && <span className="abs-val" title="With known absences (adjustment, not part of the tested model)">{a}</span>}
+      <td {...heat(v, `${strong ? "n strong" : "n"}${k === "win" && r.team === topTeam ? " top" : ""}`)}>
+        {share(v)}{absences && <span className="tested-val" title="Tested model, without the absences">{share(r[k])}</span>}
       </td>
     );
   };
   const rows = useMemo(() => (all ? b.teams : b.teams.filter((t) => t.r16 >= 0.005)), [b.teams, all]);
-  const sort = useSort(rows, COLUMNS, "win");
+  const sort = useSort(rows, columns, "win");
   const [club, setClub] = useState(b.teams[0].team);
   const opp = b.opponents[club] ?? {};
   const t = b.teams.find((x) => x.team === club)!;
@@ -120,16 +112,13 @@ function Odds({ b, absences }: { b: BracketData; absences?: WithAbsences }) {
   return (
     <>
       <h2 className="gap head-row">Chance of reaching each round
-        <Info label="About the columns">"Knockouts" is a top-24 finish; "Top 8" goes straight to the round of 16 (the same runs as the Simulator).</Info></h2>
-      {hasAbs && (
-        <div className="controls" role="group" aria-label="Known absences">
-          <button className="chip" aria-pressed={showAbs} onClick={() => setShowAbs((v) => !v)}>Show with known absences</button>
-          {showAbs && <span className="muted small">Second figure, in orange: with known absences (adjustment, not part of the tested model), shown where it differs.</span>}
-        </div>
-      )}
+        <Info label="About the columns">"Knockouts" is a top-24 finish; "Top 8" goes straight to the round of 16 (the same runs as the Simulator).
+          {absences && " The large figures include every listed absence (an adjustment, not part of the tested model); the small one beside each is the tested model."}</Info></h2>
+      {absences ? <p className="abs-note">With known absences; the tested model in small type.</p>
+        : absencesNote && <p className="abs-note">{absencesNote}</p>}
       <Scroll>
         <table className="bk-odds">
-          <thead><tr><SortHeaders columns={COLUMNS} {...sort} /></tr></thead>
+          <thead><tr><SortHeaders columns={columns} {...sort} /></tr></thead>
           <tbody>
             {sort.sorted.map((r) => (
               <tr key={r.team}>

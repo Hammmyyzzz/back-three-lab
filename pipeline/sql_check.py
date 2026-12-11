@@ -61,7 +61,7 @@ def format_eras(con, app):
 
 
 def player_leaderboard(con, app):
-    return rows(con, "SELECT * FROM player_leaderboard ORDER BY player"), app["players"]["all"]
+    return rows(con, "SELECT * FROM player_leaderboard ORDER BY player, id"), app["players"]["all"]
 
 
 def position_ratings(con, app):
@@ -102,8 +102,9 @@ def position_ratings(con, app):
         keys.remove("minutes")
     # pandas gives a percentile for every stat; SQL for the rated ones (the rating's inputs): compare those.
     want = [{k: p[k] for k in keys} for p in pr["players"]]
-    for p in want:
-        p["groups"] = {g: {**v, "pct": {k: v["pct"][k] for k in feats[g]}} for g, v in p["groups"].items()}
+    for p in want:   # (places, "rank", are a count over the same percentiles: not mirrored)
+        p["groups"] = {g: {**{k: x for k, x in v.items() if k != "rank"}, "pct": {k: v["pct"][k] for k in feats[g]}}
+                       for g, v in p["groups"].items()}
     return got, want
 
 

@@ -17,7 +17,8 @@
    written if the pairings or hosts break UEFA's rules (bracket.check_knockout,
    rules in bracket_rules.py), a knockout fixture appears before the league phase is
    complete, or anything disagrees with what the file already holds.
-4. Reruns the full pipeline (parse_matches, analyze, predictor, simulate,
+4. Refreshes this season's official goals and assists (fetch_uefa_stats.py --current; a failure there only
+   warns), then reruns the full pipeline (parse_matches, analyze, predictor, simulate,
    availability, ratings, ratings --preview (the local Sportmonks preview; a no-op
    without local Sportmonks data), team_ranges, track_record, readme_results, og_image) and
    copies data/app_data.json to app/ and web/public/. With --log-predictions
@@ -447,6 +448,16 @@ def run_pipeline(log_predictions: bool = False):
     print("Copied data/app_data.json to app/ and web/public/")
 
 
+def refresh_scoring():
+    """This season's official goals and assists (fetch_uefa_stats.py --current). If UEFA's feed fails, the
+    results update still goes ahead on the goals and assists already in data/players_uefa.csv."""
+    try:
+        subprocess.run([sys.executable, str(ROOT / "pipeline" / "fetch_uefa_stats.py"), "--current"], cwd=ROOT,
+                       check=True, timeout=600)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+        print(f"WARNING: UEFA goals and assists not refreshed ({e}); keeping data/players_uefa.csv as it is")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--dry-run", action="store_true", help="fetch and check only; write nothing")
@@ -497,6 +508,7 @@ def main():
         print(f"Updated {KO_PATH.relative_to(ROOT)}")
     changes = changes + ko_changes
     if not args.no_pipeline:
+        refresh_scoring()
         run_pipeline(args.log_predictions)
 
 

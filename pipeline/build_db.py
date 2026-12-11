@@ -2,7 +2,7 @@
 
 Tables loaded (one row per CSV row, with file_row keeping the file's order):
   matches, fixtures, matches_old_format   from parse_matches.py
-  leaderboards                            the three per-season player leaderboards (data/players_*.csv)
+  leaderboards                            every player's goals and assists per season (UEFA, official)
   player_seasons, player_matches          what the ratings are built from (player_source.ratings_source():
                                           Sportmonks, read from the local files; without them, as in CI, FBref,
                                           and the rating checks are skipped). In memory and gitignored only.
@@ -83,20 +83,10 @@ def player_seasons() -> pd.DataFrame:
 
 
 def leaderboards() -> pd.DataFrame:
-    """The three per-season leaderboards stacked (2024/25 calls matches 'apps'; 2026/27 has no position), each
-    player with the id of the stats player he is (player_source.leaderboard_ids, as analyze.py gives it)."""
-    adv = player_source.season_totals(player_source.source())
-    parts = []
-    for season in ["2024/25", "2025/26", "2026/27"]:
-        d = pd.read_csv(DATA / f"players_{season.replace('/', '-')}.csv")
-        d["id"] = player_source.leaderboard_ids(d, season, adv)
-        if "apps" in d:
-            d = d.rename(columns={"apps": "matches"})
-        if "position" not in d:
-            d["position"] = None
-        parts.append(d.assign(season=season)[["season", "id", "player", "club", "position", "matches", "goals", "assists"]])
-    out = with_row(pd.concat(parts, ignore_index=True))
-    return out.rename(columns={"file_row": "ord"})
+    """Every player's goals, assists and matches per season (player_source.season_scoring, UEFA), as analyze.py
+    builds players.all from them."""
+    d = player_source.season_scoring()[["season", "id", "player", "club", "position", "matches", "goals", "assists"]]
+    return with_row(d).rename(columns={"file_row": "ord"})
 
 
 def rating_params(app: dict) -> dict[str, pd.DataFrame]:
@@ -119,7 +109,11 @@ def rating_params(app: dict) -> dict[str, pd.DataFrame]:
     jobs = pd.DataFrame([{"grp": g, "score": c, "ord": i, "weight": float(w)}
                          for g, v in pr["weights"].items() for i, (c, w) in enumerate((v.get("components") or {}).items())],
                         columns=["grp", "score", "ord", "weight"])
+    # Each season's top-8 clubs (their matches count big_weight times in the ratings).
+    top = pd.DataFrame([{"season": s_, "club": c} for s_, cs in ((pr.get("big_games") or {}).get("clubs") or {}).items() for c in cs],
+                       columns=["season", "club"], dtype="object")
     return {"rating_stats": stats, "rating_features": feats, "rating_scores": scores, "rating_no_overall": no_overall,
+            "rating_top_clubs": top,
             "rating_roles": roles.astype({"grp": "object", "ord": "int64"}),
             "rating_jobs": jobs.astype({"grp": "object", "score": "object", "ord": "int64", "weight": "float64"})}
 
@@ -135,6 +129,8 @@ def load(con: duckdb.DuckDBPyConnection, app: dict) -> None:
         "uefa_team_of_season": with_row(pd.read_csv(DATA / "uefa_team_of_season.csv")),
         "params": pd.DataFrame([{"current_season": CURRENT, "min_rated": MIN_RATED,
                                  "seasonal_min": float(player_source.SEASONAL_MIN_MINUTES),
+                                 "big_weight": float(app["player_ratings"].get("big_weight") or 1.0),
+                                 "halfway": float(app["player_ratings"].get("halfway_minutes") or 0.0),
                                  "elo_coef": float(app["predictor"]["coef"]["elo"])}]),
         "club_names": pd.DataFrame({"source_name": list(CLUB_NAMES), "club": list(CLUB_NAMES.values())}),
         **rating_params(app),

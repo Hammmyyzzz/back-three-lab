@@ -24,10 +24,42 @@ FROM player_seasons p
 LEFT JOIN club_names n ON n.source_name = p.team
 JOIN club_opp o ON o.season = p.season AND o.club = coalesce(n.club, p.team);
 
--- Every count, one row per player-season and stat; attacking counts scaled up against stronger
--- opponents and goals against scaled down (the opponent adjustment).
+-- Every count, one row per match row and stat (ratings.py section 4): value is the count as recorded (raw per 90s);
+-- adj_value the rated count: possession-adjusted where the stat is (its _padj column), opponent-adjusted (scaled up
+-- against stronger opponents, a lower-is-better count down), and weighted: matches against the season's top 8 clubs
+-- count big_weight times. w_minutes are the weighted minutes.
+CREATE OR REPLACE TABLE rating_club_factor AS
+WITH club_opp AS (SELECT season, club, avg(opp_elo) AS opp_elo FROM rating_opponents GROUP BY ALL)
+SELECT season, club, exp((SELECT elo_coef FROM params) * (opp_elo - (SELECT mean_opp FROM rating_mean_opponent)) / 100) AS factor
+FROM club_opp;
+
+CREATE OR REPLACE TABLE rating_match_rows AS
+WITH r AS (
+    SELECT m.file_row, m.season, m.game_id, m.pid, m.minutes,
+           coalesce(n.club, m.team) AS club,
+           coalesce(nh.club, m.home_team) AS home, coalesce(na.club, m.away_team) AS away
+    FROM player_matches m
+    LEFT JOIN club_names n ON n.source_name = m.team
+    LEFT JOIN club_names nh ON nh.source_name = m.home_team
+    LEFT JOIN club_names na ON na.source_name = m.away_team
+    WHERE m.minutes > 0
+)
+SELECT r.*, CASE WHEN r.club = r.home THEN r.away ELSE r.home END AS opp, f.factor,
+       CASE WHEN EXISTS (SELECT 1 FROM rating_top_clubs t WHERE t.season = r.season
+                         AND t.club = CASE WHEN r.club = r.home THEN r.away ELSE r.home END)
+            THEN (SELECT big_weight FROM params) ELSE 1.0 END AS w
+FROM r JOIN rating_club_factor f ON f.season = r.season AND f.club = r.club;
+
+-- Keepers' clean sheets as FBref counts them (every keeper who played in a match his club did not concede in), and
+-- non-penalty goals.
 CREATE OR REPLACE VIEW rating_count_columns AS
-SELECT file_row, * EXCLUDE (file_row, season, team, pid, player, position), goals - penalties AS np_goals FROM player_seasons;
+WITH team_ga AS (SELECT game_id, team, sum(goals_against) AS ga FROM player_matches GROUP BY ALL)
+SELECT m.file_row, m.* EXCLUDE (file_row, season, game, game_id, team, pid, name, player, position, started, date,
+                                home_team, away_team, fbref_name, role),
+       m.goals - m.penalties AS np_goals,
+       CASE WHEN m.goals_against IS NOT NULL THEN CASE WHEN t.ga = 0 THEN 1.0 ELSE 0.0 END END AS clean_sheets
+FROM player_matches m LEFT JOIN team_ga t ON t.game_id = m.game_id AND t.team = m.team
+WHERE m.minutes > 0;
 
 CREATE OR REPLACE TABLE rating_counts AS
 WITH long AS (
@@ -43,14 +75,16 @@ wanted AS (   -- per-90 stats, plus the numerators and denominators of the rate 
     -- later-season stats' minutes columns (Sportmonks: minutes in the matches that record them)
     UNION SELECT CAST(minutes_col AS VARCHAR), 1, FALSE, FALSE FROM rating_stats WHERE minutes_col IS NOT NULL
 )
--- Possession-adjusted stats (Sportmonks) are rated on their _padj column, summed from each match scaled to an even
--- share of the ball (player_source.py).
-SELECT ps.pid, ps.season, ps.file_row, w.stat, l.value,
-       CASE WHEN w.possession THEN lp.value
-            WHEN NOT w.adjusted THEN l.value
-            WHEN w.direction > 0 THEN l.value * ps.factor ELSE l.value / ps.factor END AS adj_value
-FROM long l JOIN wanted w USING (stat) JOIN rating_player_seasons ps USING (file_row)
+SELECT r.pid, r.season, r.file_row, w.stat, l.value, r.w * l.value AS w_value,
+       -- (a rate is rated on its parts' weighted raw counts, w_value)
+       r.w * CASE WHEN NOT w.adjusted THEN coalesce(CASE WHEN w.possession THEN lp.value END, l.value)
+                  WHEN w.direction > 0 THEN coalesce(CASE WHEN w.possession THEN lp.value END, l.value) * r.factor
+                  ELSE coalesce(CASE WHEN w.possession THEN lp.value END, l.value) / r.factor END AS adj_value
+FROM long l JOIN wanted w USING (stat) JOIN rating_match_rows r USING (file_row)
 LEFT JOIN long lp ON lp.file_row = l.file_row AND lp.stat = w.stat || '_padj';
+
+CREATE OR REPLACE TABLE rating_minutes AS
+SELECT pid, sum(minutes) AS minutes, kahan_sum(w * minutes) AS w_minutes FROM rating_match_rows GROUP BY pid;
 
 -- Line-up roles (Sportmonks): minutes started in each role over all seasons; the busiest is his group (level: the
 -- first in rating_roles order) and a second one if it has a quarter of them. None of this on FBref (no roles).
@@ -92,23 +126,28 @@ HAVING sum(p.minutes) >= (SELECT min_rated FROM params)
    AND CASE WHEN (SELECT count(*) FROM rating_roles) > 0 THEN coalesce(any_value(rp.role_main), '')
             ELSE arg_max(p.main, (p.minutes, p.file_row)) END IN (SELECT DISTINCT grp FROM rating_features);
 
--- Per-90 figures (raw) and opponent-adjusted per-90 (rated); a stat he never has a figure for stays null.
+-- Per-90 figures (raw: as recorded, unweighted) and rated per 90 (adjusted and weighted, over weighted minutes);
+-- wmin: the weighted minutes a rated figure rests on (its pull towards the average). A stat he never has stays null.
 CREATE OR REPLACE TABLE rating_values AS
 WITH t AS (
-    SELECT c.pid, c.stat, kahan_sum(c.value) AS total, kahan_sum(c.adj_value) AS adj_total, count(c.value) > 0 AS present
-    FROM rating_counts c JOIN rating_players USING (pid) GROUP BY ALL
-)
+    SELECT c.pid, c.stat, kahan_sum(c.value) AS total, kahan_sum(c.w_value) AS w_total, kahan_sum(c.adj_value) AS adj_total,
+           count(c.value) > 0 AS present
+    FROM rating_counts c GROUP BY ALL
+),
+pl AS (SELECT p.pid, m.minutes, m.w_minutes FROM rating_minutes m JOIN (SELECT pid FROM rating_players) p USING (pid))
 -- A later-season stat is per 90 of its own minutes, and only with seasonal_min of them.
+-- Rounded to 9 places, as ratings.py does, so equal figures stay equal whatever the summing order.
 SELECT p.pid, s.stat, s.direction,
-       CASE WHEN s.ratio_num IS NOT NULL THEN CASE WHEN d.total > 0 THEN 100 * n.total / d.total END
+       round_even(CASE WHEN s.ratio_num IS NOT NULL THEN CASE WHEN d.total > 0 THEN 100 * n.total / d.total END
             WHEN s.minutes_col IS NOT NULL THEN CASE WHEN t.present AND mc.total >= (SELECT seasonal_min FROM params)
                                                      THEN t.total / (mc.total / 90) END
-            WHEN t.present THEN t.total / (p.minutes / 90) END AS raw,
-       CASE WHEN s.ratio_num IS NOT NULL THEN CASE WHEN d.total > 0 THEN 100 * n.total / d.total END
+            WHEN t.present THEN t.total / (p.minutes / 90) END, 9) AS raw,
+       round_even(CASE WHEN s.ratio_num IS NOT NULL THEN CASE WHEN d.w_total > 0 THEN 100 * n.w_total / d.w_total END
             WHEN s.minutes_col IS NOT NULL THEN CASE WHEN t.present AND mc.total >= (SELECT seasonal_min FROM params)
-                                                     THEN t.adj_total / (mc.total / 90) END
-            WHEN t.present THEN t.adj_total / (p.minutes / 90) END AS rated
-FROM rating_players p
+                                                     THEN t.adj_total / (mc.w_total / 90) END
+            WHEN t.present THEN t.adj_total / (p.w_minutes / 90) END, 9) AS rated,
+       CASE WHEN s.minutes_col IS NOT NULL THEN mc.w_total ELSE p.w_minutes END AS wmin
+FROM pl p
 CROSS JOIN rating_stats s
 LEFT JOIN t ON t.pid = p.pid AND t.stat = s.stat
 LEFT JOIN t n ON n.pid = p.pid AND n.stat = s.ratio_num
@@ -121,19 +160,32 @@ SELECT pid, main AS grp FROM rating_players
 UNION
 SELECT pid, alt FROM rating_players WHERE alt <> main AND alt IN (SELECT DISTINCT grp FROM rating_features);
 
--- Share of the position's players below each value, ties counting half (0-100), both for the
--- raw per-90 (shown) and the adjusted per-90 (used by the rating). Population: players whose main position it is.
+-- Each role's rated figures pulled towards that role's average (the mean over its own players), trusted halfway at
+-- params.halfway weighted minutes: (wmin x rated + halfway x mean) / (wmin + halfway).
+CREATE OR REPLACE TABLE rating_role_mean AS
+SELECT p.main AS grp, v.stat, avg(v.rated) AS mu
+FROM rating_players p JOIN rating_values v USING (pid) GROUP BY ALL;
+
+CREATE OR REPLACE TABLE rating_pulled AS
+SELECT g.grp, v.pid, v.stat, v.direction, v.raw,
+       round_even((v.wmin * v.rated + (SELECT halfway FROM params) * mu.mu) / (v.wmin + (SELECT halfway FROM params)), 9) AS rated
+FROM (SELECT DISTINCT grp FROM rating_features) g
+JOIN rating_values v ON TRUE
+JOIN rating_role_mean mu ON mu.grp = g.grp AND mu.stat = v.stat;
+
+-- Share of the role's players below each value, ties counting half (0-100), both for the raw per-90 (shown) and the
+-- pulled rated figure (used by the rating). Population: players whose main role it is.
 CREATE OR REPLACE TABLE rating_percentiles AS
 WITH pop AS (
     SELECT p.main AS grp, v.stat, v.raw * v.direction AS raw, v.rated * v.direction AS rated
-    FROM rating_players p JOIN rating_values v USING (pid)
+    FROM rating_players p JOIN rating_pulled v ON v.pid = p.pid AND v.grp = p.main
 )
 SELECT g.pid, g.grp, f.stat, f.ord, f.weight,
        CASE WHEN v.raw IS NOT NULL AND x.n_raw > 0 THEN 100 * (x.raw_lt + x.raw_le) / 2 / x.n_raw END AS pct_raw,
        CASE WHEN v.rated IS NOT NULL AND x.n_rated > 0 THEN 100 * (x.rated_lt + x.rated_le) / 2 / x.n_rated END AS pct_rated
 FROM rating_groups g
 JOIN rating_features f ON f.grp = g.grp
-JOIN rating_values v ON v.pid = g.pid AND v.stat = f.stat
+JOIN rating_pulled v ON v.pid = g.pid AND v.stat = f.stat AND v.grp = g.grp
 CROSS JOIN LATERAL (
     SELECT count(pop.raw) AS n_raw, count(pop.rated) AS n_rated,
            count(*) FILTER (WHERE pop.raw < v.raw * v.direction) AS raw_lt,

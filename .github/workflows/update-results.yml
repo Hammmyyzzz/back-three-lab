@@ -52,7 +52,7 @@ jobs:
           git add data/raw/cl_2026-27_uefa.csv data/raw/cl_2026-27_knockout.csv data/knockout_2026-27.csv \
                   data/matches.csv data/fixtures.csv \
                   data/app_data.json data/predictor.json app/app_data.json web/public/app_data.json \
-                  data/predictions_log.csv README.md web/public/og.png
+                  data/predictions_log.csv README.md web/public/og.png data/players_uefa.csv
           if git diff --cached --quiet -- data/raw/cl_2026-27_uefa.csv data/raw/cl_2026-27_knockout.csv; then
             git commit -m "Log forecasts for new fixtures"
           else

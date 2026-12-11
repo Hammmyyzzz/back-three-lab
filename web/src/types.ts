@@ -44,7 +44,7 @@ export interface TeamSeason {
   performance_index: number;
 }
 
-export type Position = "Forward" | "Midfielder" | "Defender";
+export type Position = "Forward" | "Midfielder" | "Defender" | "Goalkeeper";
 
 export interface Player2425 {
   /** The player's id (player_source pid): his Sportmonks ID, or FBref's name split where two people share it. */
@@ -57,13 +57,13 @@ export interface Player2526 {
   player: string; club: string; position: Position;
   matches: number; goals: number | null; assists: number | null;
 }
-/** 2026/27 leaderboard (ESPN); no positions yet. */
+/** 2026/27 so far (UEFA's official figures, every match played). */
 export interface Player2627 {
   id: string;
-  player: string; club: string;
+  player: string; club: string; position: Position;
   matches: number; goals: number | null; assists: number | null;
 }
-/** The three seasons summed; a season below that list's cut adds nothing, so totals are "at least". */
+/** The three seasons summed: UEFA's official figures, every player with a goal or an assist. */
 export interface PlayerAll {
   id: string;
   player: string; club: string; position: Position | null;
@@ -75,7 +75,7 @@ export interface PlayerAll {
 export interface Through { matchday: number; date: string }
 export interface SourceCoverage {
   season: Season;
-  leaderboards: Through;
+  scoring: { matchday: number; date: string | null };       // UEFA's official goals and assists: every match played
   stats_source: "FBref" | "Sportmonks";                   // where the per-player stats come from
   stats: Record<string, Through & { matches: number }>;   // by club, app names
 }
@@ -96,7 +96,7 @@ export interface PlayerAdvanced {
 /** From pipeline/ratings.py: per-90 percentiles by FBref position and the statistical rating. */
 /** Sportmonks: line-up roles (GK, CB centre-back, FB full-back or wing-back, CM central or defensive midfielder,
  *  AM attacking midfielder, FW forward or winger). FBref: its four positions (GK, DF, MF, FW). */
-export type PosGroup = "GK" | "CB" | "FB" | "CM" | "AM" | "DF" | "MF" | "FW";
+export type PosGroup = "GK" | "CB" | "FB" | "CM" | "AM" | "ST" | "W" | "DF" | "MF" | "FW";
 export interface RatingStat {
   label: string; lower_is_better: boolean; opponent_adjusted: boolean;
   possession_adjusted?: boolean;          // rated on counts scaled to an even share of the ball
@@ -123,13 +123,19 @@ export interface RatingValidation {
 }
 /** rating is null where the position has no overall rating (no_overall); scores holds that position's
  *  separate scores (midfielders: "attack", "defence"), 0 to 100 among the position. */
-export interface RatedGroup { pct: Record<string, number | null>; rating: number | null; scores?: Record<string, number | null> }
+export interface RatedGroup {
+  pct: Record<string, number | null>; rating: number | null; scores?: Record<string, number | null>;
+  /** Each stat's place among the role's rated players (1 = best; raw per 90), shown as "4 of 77" with pop_size. */
+  rank?: Record<string, number | null>;
+}
 export interface RatedPlayer {
   id: string; player: string;  // player: the display label, unique (club added where two players share a name)
   clubs: string[]; seasons: Season[];
   /** FBref's minutes (samples.minutes), not the rated source's: null when FBref has no row for him. */
   minutes: number | null;
   main: PosGroup; alt: PosGroup | null; opp_elo: number;
+  /** The role he rates best in (of main and alt): shown first. Each role's group is still "main role by minutes". */
+  headline?: PosGroup;
   per90: Record<string, number | null>;               // raw per-90 (save_pct is a percentage)
   groups: Partial<Record<PosGroup, RatedGroup>>;      // main group, plus the second role if any
   // Against each season's top-8 Elo clubs, from FBref match reports; null when those were not fetched.
@@ -210,6 +216,24 @@ export interface PlayerRatings {
   possession_adjusted?: string[];
   validation?: RatingValidation | null;
   players: RatedPlayer[];
+  /** Top-8 matches count big_weight times in the ratings; rated figures are pulled towards the role's average,
+   *  trusted halfway at halfway_minutes (weighted). pop_size: rated players per role (main role). */
+  big_weight?: number; halfway_minutes?: number;
+  pop_size?: Partial<Record<PosGroup, number>>;
+  /** 450-899 minutes: a provisional rating in his main role, measured against the rated players (player pages only). */
+  provisional?: { min_minutes: number; players: ProvisionalPlayer[] };
+  /** The season in progress on its own (min_minutes+, pulled halfway at halfway_minutes). Minutes: FBref's, this season. */
+  season?: { season: Season; min_minutes: number; halfway_minutes: number; pop_size: Partial<Record<PosGroup, number>>;
+             players: SeasonPlayer[] };
+}
+export interface ProvisionalPlayer {
+  id: string; player: string; clubs: string[]; minutes: number | null; main: PosGroup;
+  rating: number | null; range: Range;
+  per90: Record<string, number | null>; groups: Partial<Record<PosGroup, RatedGroup>>; ci: PlayerCI;
+}
+export interface SeasonPlayer {
+  id: string; player: string; clubs: string[]; minutes: number | null; main: PosGroup; alt: PosGroup | null; headline: PosGroup;
+  per90: Record<string, number | null>; groups: Partial<Record<PosGroup, RatedGroup>>; ci: PlayerCI;
 }
 
 export interface SimTeam {
