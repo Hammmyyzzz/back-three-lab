@@ -287,6 +287,8 @@ export interface AvailabilityTeam {
 }
 export interface Availability {
   label: string; method: string; stats_source: string;
+  replacement: number;       // share of a missing player's output his replacement is assumed to make up (0.5)
+  cap: number;               // the most a club's expected goals can fall, or its opponent's rise (0.2)
   teams: Record<string, AvailabilityTeam>;
 }
 
@@ -294,7 +296,7 @@ export interface Availability {
  *  to the matches inside it (the Predictor's factors). An adjustment, not part of the tested model; the runs are
  *  coupled to the tested ones, so the differences come from the absences, not from fresh random noise. */
 export interface WithAbsences {
-  label: string; method: string; stats_source: string;
+  label: string; method: string; stats_source: string; replacement: number; cap: number;
   players: (AvailabilityPlayer & { team: string })[];
   /** Each knockout round's leg dates as the adjustment uses them: the last day of each leg's window. */
   ko_dates: Record<KnockoutRound, string[]>;

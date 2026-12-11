@@ -246,6 +246,7 @@ live_by = {t["team"]: t for t in live}
 app["with_absences"] = {
     "label": "With known absences (adjustment, not part of the tested model)",
     "method": availability.METHOD,
+    "replacement": availability.REPLACEMENT, "cap": availability.CAP,
     "stats_source": f"{availability.player_source.LABEL[availability.player_source.source()]} (2026/27 Champions League)",
     "players": [{"team": e["team"], **availability.player_entry(e)} for e in absences],
     "ko_dates": {r: list(d) for r, d in bracket_rules.KO_CALENDAR["2026/27"].items()},

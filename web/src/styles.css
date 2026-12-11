@@ -505,3 +505,5 @@ tr.group th:first-child { text-align: left; }
 .absence-table thead th { font-weight: var(--w-bold); }
 .absence-table thead .n { white-space: normal; }
 .absence-table thead .muted { font-weight: var(--w-regular); display: block; }
+/* The figure with known absences under the tested one (Bracket odds table) */
+.abs-val { display: block; color: var(--support); font-weight: var(--w-regular); font-size: var(--fs-xs); }

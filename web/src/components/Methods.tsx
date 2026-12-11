@@ -207,9 +207,12 @@ export function Methods({ data }: { data: AppData }) {
           counts as missing only if he is expected out for the whole window.
         </p>
         <p>
-          Every simulated match inside an absence gets the adjustment the Predictor uses: the club's expected goals are
-          multiplied by one minus the missing players' share of its 2026/27 Champions League goals plus assists, and its
-          opponent's by one plus the missing defenders' and goalkeepers' share of its defender and goalkeeper minutes. A player
+          Every simulated match inside an absence gets the adjustment the Predictor uses. A missing player's share is his
+          part of the club's 2026/27 Champions League goals plus assists (and, for defenders and goalkeepers, of its
+          defender and goalkeeper minutes). Someone plays instead of him, so we assume the replacement produces {pct(WA.replacement)} of
+          what he did ("replacement factor") and count only the other {pct(1 - WA.replacement)}: the club's expected goals are multiplied by one
+          minus {pct(1 - WA.replacement)} of the missing attacking share, and its opponent's by one plus {pct(1 - WA.replacement)} of the missing defensive share.
+          However many players are out, neither change goes beyond {pct(WA.cap)}. Both figures are assumptions, not fitted. A player
           with no goals, assists or defender minutes this season changes nothing, however important he is; the method sees
           only what the data record. Doubtful players are listed but not counted.
         </p>
@@ -220,6 +223,9 @@ export function Methods({ data }: { data: AppData }) {
           figures is therefore the absences, not fresh random noise; a club that never plays an affected one can still move a
           little through the table and the bracket. The tested figures, the fixture forecasts and the forecasts logged
           for the track record never use the adjustment. It is not tested: there is no injury history to test it on.
+          Two more limits: the club's rating already includes the matches it has played without the player, so part of
+          the absence is counted twice (or, if the club did well without him, the rating has moved the other way); and
+          the result depends on the replacement factor, so treat the second figure as a rough guide.
         </p>
 
         {PR.roles ? <RoleRatingText data={data} /> : <>
