@@ -76,10 +76,12 @@ export interface Through { matchday: number; date: string }
 export interface SourceCoverage {
   season: Season;
   scoring: { matchday: number; date: string | null };       // UEFA's official goals and assists: every match played
-  stats_source: "FBref" | "Sportmonks";                   // where the per-player stats come from
+  stats_source: "FBref" | "Sportmonks" | "UEFA";          // where this season's per-player stats come from
   stats: Record<string, Through & { matches: number }>;   // by club, app names
 }
-/** FBref stats from data/players_advanced.csv. Position is FBref's code, e.g. "FW", "MFDF". */
+/** Season stats in FBref's columns (data/players_advanced.csv); the season in progress from UEFA's feed
+ *  (player_source.uefa_season_stats: no tackles won, interceptions, penalties, starts, own goals or keepers' shots and
+ *  penalties faced). Position is FBref's code, e.g. "FW", "MFDF" (UEFA's broad one where FBref has none). */
 export interface PlayerAdvanced {
   id: string;                     // player is the display label: the name, with the club where two players share it
   season: Season; team: string; player: string; position: string | null;
@@ -91,6 +93,7 @@ export interface PlayerAdvanced {
   games?: number | null; starts?: number | null; fouled?: number | null; crosses?: number | null;
   offsides?: number | null; own_goals?: number | null; goals_against?: number | null;
   shots_on_target_against?: number | null; pens_faced?: number | null; pens_saved?: number | null;
+  source?: "FBref" | "Sportmonks" | "UEFA";                // where this row's figures come from
 }
 
 /** From pipeline/ratings.py: per-90 percentiles by FBref position and the statistical rating. */

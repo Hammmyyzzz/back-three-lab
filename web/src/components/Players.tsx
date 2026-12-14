@@ -28,16 +28,23 @@ type PosKey = "All" | "FW" | "MF" | "DF" | "GK";
 const POSITIONS: [PosKey, string][] = [["All", "All"], ["FW", "Forwards"], ["MF", "Midfielders"], ["DF", "Defenders"], ["GK", "Keepers"]];
 const UEFA_POS: Record<Position, PosKey> = { Forward: "FW", Midfielder: "MF", Defender: "DF", Goalkeeper: "GK" };
 
-/** One player's FBref season(s) summed: counts add up, save % is worked out again from saves and shots faced. */
+/** One player's season(s) summed (FBref; the season in progress from UEFA's feed): counts add up, save % is worked
+ *  out again from saves and shots faced. */
 interface Line {
   id: string; player: string; club: string; position: string | null; minutes: number; games: number;
   vals: Partial<Record<Stat, number | null>>;
 }
 const isUefa = (s: Stat): s is "goals" | "assists" | "ga" => s in UEFA_STATS;
 
+/** Not in UEFA's feed (tackles won: UEFA's count is another definition), so left out of any view with a UEFA season. */
+const UEFA_LACKS: AdvKey[] = ["tackles_won", "interceptions"];
+/** Shots on target faced: FBref's figure, else (UEFA) saves plus goals conceded, as FBref's save % works it out. */
+const faced = (r: PlayerAdvanced) => r.shots_on_target_against ?? (r.saves != null && r.goals_against != null ? r.saves + r.goals_against : null);
+
 function fbrefLines(adv: PlayerAdvanced[], seasons: Season[]): Line[] {
   const by = new Map<string, { rows: PlayerAdvanced[] }>();
   for (const p of adv) if (seasons.includes(p.season)) (by.get(p.id) ?? by.set(p.id, { rows: [] }).get(p.id)!).rows.push(p);
+  const lacks = adv.some((p) => seasons.includes(p.season) && p.source === "UEFA") ? UEFA_LACKS : [];
   return [...by.entries()].map(([id, { rows }]) => {
     const latest = rows.slice().sort((a, b) => b.season.localeCompare(a.season))[0];
     const sum = (k: keyof PlayerAdvanced) => {
@@ -45,10 +52,10 @@ function fbrefLines(adv: PlayerAdvanced[], seasons: Season[]): Line[] {
       return vs.length ? vs.reduce((x, y) => x + y, 0) : null;
     };
     const vals: Line["vals"] = {};
-    for (const k of Object.keys(ADV) as AdvKey[]) if (k !== "save_pct") vals[k] = sum(k);
+    for (const k of Object.keys(ADV) as AdvKey[]) if (k !== "save_pct") vals[k] = lacks.includes(k) ? null : sum(k);
     vals.goals = sum("goals"); vals.assists = sum("assists");
     vals.ga = vals.goals == null && vals.assists == null ? null : (vals.goals ?? 0) + (vals.assists ?? 0);
-    const sv = sum("saves"), sot = sum("shots_on_target_against");
+    const sv = sum("saves"), fs = rows.map(faced).filter((v): v is number => v != null), sot = fs.length ? fs.reduce((x, y) => x + y, 0) : null;
     vals.save_pct = rows.length === 1 ? latest.save_pct : sv != null && sot ? (100 * sv) / sot : null;
     return { id, player: latest.player, club: clubName(latest.team), position: latest.position, minutes: sum("minutes") ?? 0, games: sum("games") ?? 0, vals };
   });
@@ -85,8 +92,14 @@ export function Players({ players }: { players: AppData["players"] }) {
   const sc = players.coverage.scoring;
   const throughText = sc.date ? `Matchday ${sc.matchday} (${fmtDate(sc.date)})` : "the latest matchday";
   const md = [...new Set(Object.values(players.coverage.stats).map((c) => c.matchday))].sort((x, y) => x - y);
-  const fbrefThrough = view === players.coverage.season && md.length ? `FBref's ${view} figures run to Matchday ${md.join(" or ")}, depending on the club.` : "";
-  const src = players.coverage.stats_source;
+  const live = players.coverage.season, liveSrc = players.coverage.stats_source;
+  const has = (v: View) => v === live || v === "all";
+  const fbrefThrough = has(view) && md.length
+    ? `${liveSrc === "UEFA" ? "UEFA's" : `${liveSrc}'s`} ${live} figures run to Matchday ${md.join(" or ")}${md.length > 1 ? ", depending on the club" : ""}.` : "";
+  // The source of the figures on show: the season in progress may come from UEFA's feed, earlier ones from FBref.
+  const src: "FBref" | "Sportmonks" | "UEFA" = view === live ? liveSrc : "FBref";
+  const both = view === "all" && liveSrc !== "FBref";
+  const SRC_TEXT = { FBref: "FBref, via the soccerdata package", Sportmonks: "Sportmonks' match statistics", UEFA: "UEFA's official match statistics" };
 
   let rows: Row[];
   if (fromFbref) {
@@ -123,7 +136,7 @@ export function Players({ players }: { players: AppData["players"] }) {
     : rate ? `${lead.player} leads, over ${lead.title}.`
     : isUefa(k) && view !== "all" ? `${lead.player} leads, in ${lead.tie} matches.` : `${lead.player} leads.`;
   const note = fromFbref
-    ? `${src === "FBref" ? "FBref, via the soccerdata package" : "Sportmonks' match statistics"}.${rate ? ` Per 90 needs ${PER90_MIN}+ minutes.` : ""}${k === "save_pct" ? ` Save % needs ${SAVE_PCT_MIN}+ minutes.` : ""} ${fbrefThrough}`.trim()
+    ? `${both ? `${SRC_TEXT.FBref} for earlier seasons; ${SRC_TEXT[liveSrc]} for ${live}` : SRC_TEXT[src]}.${liveSrc === "UEFA" && has(view) ? " UEFA's feed has no interceptions, and counts tackles won another way, so neither is listed." : ""}${rate ? ` Per 90 needs ${PER90_MIN}+ minutes.` : ""}${k === "save_pct" ? ` Save % needs ${SAVE_PCT_MIN}+ minutes.` : ""} ${fbrefThrough}`.trim()
     : `UEFA's official figures, every player with a goal or an assist${view === "2026/27" || view === "all" ? `, through ${throughText}` : ""}.${rate ? ` Per 90 uses UEFA's official minutes and needs ${PER90_MIN}+ of them.` : ""} Positions are UEFA's${view === "all" ? ", from his latest season" : ""}. Tied players share a place, ${rate ? "fewer minutes" : "fewer matches"} first.`;
   const max = Math.max(...shown.map((r) => r.value), rate ? 0.01 : 1);
 
@@ -135,7 +148,7 @@ export function Players({ players }: { players: AppData["players"] }) {
         <h1>{title}</h1>
         <p className="lede head-row">{lede}<Info label="About these figures">{note}</Info></p>
       </PageHead>
-      {fromFbref && <DataCredit source={src} />}
+      {fromFbref && <DataCredit source={src} also={both ? liveSrc : null} />}
       <div className="controls">
         {VIEWS.map(([v, l]) => <button key={v} className="chip" aria-pressed={v === view} onClick={() => pickView(v)}>{l}</button>)}
       </div>

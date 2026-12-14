@@ -139,11 +139,14 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
   const fbNow = fb.find((f) => f.season === cov.season);
   const fbClub = fbNow ? clubName(fbNow.team) : null;
   const fbThrough = fbClub ? cov.stats[fbClub] : undefined;
-  const sources = fbThrough ? `For ${cov.season}, ${cov.stats_source} runs through Matchday ${fbThrough.matchday} for ${fbClub} (${fmtDate(fbThrough.date)}).` : null;
+  // Each season's row names its source: FBref for finished seasons, UEFA's feed for the one in progress.
+  const srcOf = (f: { source?: string }) => f.source ?? "FBref";
+  const fbSrc = [...new Set(fb.map(srcOf))].join(" and ") || cov.stats_source;
+  const sources = fbThrough ? `For ${cov.season}, ${fbNow ? srcOf(fbNow) : cov.stats_source} runs through Matchday ${fbThrough.matchday} for ${fbClub} (${fmtDate(fbThrough.date)}).` : null;
 
   const head = total
     ? { value: total.goals, label: `Goals · ${plural(total.assists, "assist")}` }
-    : { value: fbMinutes.toLocaleString(), label: `Minutes, ${cov.stats_source}` };
+    : { value: fbMinutes.toLocaleString(), label: `Minutes, ${fbSrc}` };
 
   // The card: his record as the headline, then goals, assists, his headline rating and minutes.
   const card = (): CardSpec => {
@@ -160,13 +163,13 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
       stats.push({ value: [{ text: pctOrd(v), tone: "a" }],
         label: `${GROUP_ONE[view.role]} rating${view.provisional ? " (provisional)" : ""}${scope === "season" ? `, ${PR.season?.season}` : ""}, out of 100 against ${view.n(view.role)} ${GROUP_PLURAL[view.role]}${r ? `, ${likely(r)}` : ""}` });
     }
-    stats.push({ value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: `minutes, from ${cov.stats_source}` });
+    stats.push({ value: fbMinutes ? fbMinutes.toLocaleString() : "–", label: `minutes, from ${fbSrc}` });
     return {
       kicker: `${cardSource(PR).kicker}Scouting report${club ? ` · ${club}` : ""}${view ? ` · ${GROUP_ONE[view.role]}` : ""}`,
       headline, stats,
       sample: [matches != null ? plural(matches, "match", "matches") : null,
         view ? `rating from ${PR.source} statistics` : null,
-        fb.length ? `${cov.stats_source} ${[...new Set(fb.map((f) => f.season))].sort().join(", ")}` : null].filter(Boolean).join(" · "),
+        fb.length ? [...new Set(fb.map(srcOf))].map((src) => `${src} ${[...new Set(fb.filter((f) => srcOf(f) === src).map((f) => f.season))].sort().join(", ")}`).join(" · ") : null].filter(Boolean).join(" · "),
       date: `data to ${fmtDate(data.generated)}${cardSource(PR).date}`,
       file: player,
     };
@@ -179,7 +182,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
           <p className="crumb"><a href="#players">Players</a>{club && <> / <Kit team={club} /><a href={teamHref(club)}>{club}</a></>}</p>
           <h1>{player}</h1>
         </div>
-        <div className="headline-stat"><b>{head.value}</b><span>{head.label}<Info label="About this figure" end>Champions League, new format only{total ? ", UEFA's official figures" : `, from ${cov.stats_source}`}.</Info></span></div>
+        <div className="headline-stat"><b>{head.value}</b><span>{head.label}<Info label="About this figure" end>Champions League, new format only{total ? ", UEFA's official figures" : `, from ${fbSrc}`}.</Info></span></div>
       </div>
 
       <div className="summary">
@@ -207,7 +210,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
 
       {fb.length > 0 && (
         <section>
-          <h2 className="section-rule head-row">{cov.stats_source}, season by season
+          <h2 className="section-rule head-row">Season by season
             {latest && <Info label="Latest season in words">{seasonSentence(latest, current, clubs.length > 1)}</Info>}</h2>
           <div className="controls" role="group" aria-label="Figures">
             <button className="chip" aria-pressed={!per90} onClick={() => setPer90(false)}>Totals</button>
@@ -231,7 +234,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
               </tbody>
             </table>
           </Scroll>
-          <p className="note head-row"><span>Champions League only; a dash means no figure.</span><Info label="About names">Two players who share a name are kept apart.</Info></p>
+          <p className="note head-row"><span>Champions League only. {[...new Set(fb.map(srcOf))].map((src) => `${src}: ${[...new Set(fb.filter((f) => srcOf(f) === src).map((f) => f.season))].sort().join(", ")}`).join("; ")}. A dash means no figure{fb.some((f) => srcOf(f) === "UEFA") ? " (UEFA's feed has no tackles won in FBref's sense or interceptions)" : ""}.</span><Info label="About names">Two players who share a name are kept apart.</Info></p>
         </section>
       )}
     </>

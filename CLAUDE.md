@@ -10,7 +10,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/parse_matches.py` → `data/matches.csv`, `data/fixtures.csv`, `data/matches_old_format.csv`
   (asserts 189 matches per complete season; 2026/27 checked against published tables)
 - `pipeline/analyze.py` → `data/app_data.json` (team tables, Elo, regressions, all-seasons, format effect)
-  and `players.coverage` (how far FBref runs in 2026/27, worked out from minutes; `scoring`: UEFA's matchday). Goals,
+  and `players.coverage` (how far this season's stats run, worked out from minutes; `stats_source` UEFA; `scoring`: UEFA's matchday). Goals,
   assists and matches (players' season lists and `all`) are UEFA's official figures for every player (11 Dec 2026, the
   user: the published top-50 leaderboards left Raphinha and others short). `pipeline/fetch_uefa_stats.py` reads UEFA's
   public stats feed (compstats.uefa.com, the one behind uefa.com's statistics pages; it sorts by the first stat asked
@@ -18,7 +18,16 @@ is parsed only as a baseline for the "Who benefits" comparison.
   and minutes come from one source; save % keeps 450) → `data/players_uefa.csv` (facts only, committed); update_live.py refreshes the current season before each
   rebuild (a feed failure only warns). `player_source.season_scoring` ties each UEFA player to the site's id (name
   words, then same club, then `UEFA_IDS` by hand). `tests/test_scoring.py` checks it against FBref (finished seasons'
-  goals equal player by player, known cases listed; assists differ by definition). `data/players_*.csv`
+  goals equal player by player, known cases listed; assists differ by definition). The same fetch writes
+  `data/players_uefa_stats.csv` (every player who played: minutes, matches, shots, shots on target, fouls, fouls won,
+  crosses attempted, offsides, cards, saves, clean sheets, goals conceded, goals, assists; committed, facts only).
+  `player_source.uefa_season_stats` turns the season in progress into FBref's columns (`UEFA_AS_FBREF`, `KEEPER_ONLY`,
+  save % = saves / (saves + goals conceded)), ids from the same matching (`_match_uefa`) as season_scoring, and analyze.py
+  publishes it as 2026/27's `players.advanced` rows (each row has `source`: FBref for finished seasons, UEFA for the
+  current one; 13 Dec 2026, the user: the most recent stats). Not taken from UEFA: tackles won (about 40% fewer than
+  FBref's: another definition) and interceptions (not in the feed), so both are empty for 2026/27 and left out of any
+  Players view that includes it. `tests/test_uefa_stats.py` (totals within 3% of FBref on finished seasons, ids agree with
+  the goals list, published rows). `data/players_*.csv`
   (MyFootballFacts, ESPN) are no longer used
 - `pipeline/predictor.py` → `data/predictor.json` (goals model chosen by walk-forward testing) and `prematch`: every played
   match's pre-kick-off home/draw/away chances (the chosen model fitted only on earlier matches, or the logged forecast)
@@ -65,8 +74,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
      raw Sportmonks count. Minutes and sample sizes shown come from FBref, not Sportmonks.
   4. The repo never contains raw Sportmonks data or the API token.
   5. Pages using it credit "Data: Sportmonks" with a link (`DataCredit`).
-  So two sources: `source()` (every raw count the site shows: leaderboards, season tables, squads, advanced lists,
-  availability) is always FBref; `ratings_source()` (ratings.py) is Sportmonks. ratings.py's `published_view` gives
+  So two sources: `source()` (raw counts: finished seasons' advanced lists, availability) is always FBref (the season
+  in progress's lists and squads come from UEFA's feed); `ratings_source()` (ratings.py) is Sportmonks. ratings.py's `published_view` gives
   each rated player his FBref id (`published_ids`: season, club and FBref name; `FBREF_SPELLING` for three names the
   extractor missed; a name slug if FBref has no row, never a Sportmonks ID) and FBref minutes and match counts
   (`samples` in player_ratings). `data/player_ratings.json` (derived only) is the one Sportmonks file committed; CI has no
@@ -138,8 +147,9 @@ is parsed only as a baseline for the "Who benefits" comparison.
   scores not whole numbers 0-15; `tests/test_update_validation.py`), stops on any conflict with `cl_2026-27_uefa.csv`, writes new results, reruns the pipeline and copies `app_data.json`
 - FBref is no longer fetched (the fetch scripts were removed once Sportmonks matched it). `data/players_advanced.csv`,
   `data/players_matches.csv` and `players_matches_fetched.json` stay committed as the published source (FBref's own
-  consent from Sports Reference): every raw count and the minutes on the site are FBref's (2026/27 through Matchday
-  5-6), the ratings Sportmonks-derived
+  consent from Sports Reference): finished seasons' raw counts and minutes on the site are FBref's, 2026/27's are UEFA's
+  (above); the ratings are Sportmonks-derived, with FBref minutes and match counts as their sample sizes (FBref's 2026/27
+  runs only through Matchday 5-6)
 - `update_local.ps1` the post-matchday refresh in one command: pull, fetch new Sportmonks matches and extract,
   update_live.py (results + pipeline + copies), build, commit, push. From Sportmonks it commits only `data/player_ratings.json` (derived)
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)

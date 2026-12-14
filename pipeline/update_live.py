@@ -17,7 +17,7 @@
    written if the pairings or hosts break UEFA's rules (bracket.check_knockout,
    rules in bracket_rules.py), a knockout fixture appears before the league phase is
    complete, or anything disagrees with what the file already holds.
-4. Refreshes this season's official goals and assists (fetch_uefa_stats.py --current; a failure there only
+4. Refreshes this season's official goals, assists and player stats (fetch_uefa_stats.py --current; a failure there only
    warns), then reruns the full pipeline (parse_matches, analyze, predictor, simulate,
    availability, ratings, ratings --preview (the local Sportmonks preview; a no-op
    without local Sportmonks data), team_ranges, track_record, readme_results, og_image) and
@@ -449,8 +449,8 @@ def run_pipeline(log_predictions: bool = False):
 
 
 def refresh_scoring():
-    """This season's official goals and assists (fetch_uefa_stats.py --current). If UEFA's feed fails, the
-    results update still goes ahead on the goals and assists already in data/players_uefa.csv."""
+    """This season's official goals, assists and player stats (fetch_uefa_stats.py --current). If UEFA's feed fails,
+    the results update still goes ahead on the figures already in data/players_uefa.csv and players_uefa_stats.csv."""
     try:
         subprocess.run([sys.executable, str(ROOT / "pipeline" / "fetch_uefa_stats.py"), "--current"], cwd=ROOT,
                        check=True, timeout=600)

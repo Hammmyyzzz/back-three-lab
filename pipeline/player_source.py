@@ -459,7 +459,11 @@ def club_coverage(adv: pd.DataFrame, m: pd.DataFrame, season: str, src: str, clu
         n_by = cur.groupby("team").club_games.max()   # matches with Sportmonks statistics, per club
     for club, mins in cur.groupby("club").minutes.sum().items():
         played = mc[(mc.home == club) | (mc.away == club)].sort_values("date")
-        if src == "fbref":
+        if src == "uefa":
+            # UEFA's feed also gives season totals; it is updated after every match. Extra time and red cards move
+            # the total off whole matches, so only the nearest whole number of matches is taken.
+            n = min(max(int(round(mins / 990)), 1), len(played))
+        elif src == "fbref":
             # FBref only publishes season totals, so the matches it covers are worked out from the club's total
             # minutes: eleven players times 90 minutes a match (no extra time in the league phase).
             n = int(round(mins / 990))
@@ -504,6 +508,23 @@ def season_scoring() -> pd.DataFrame:
     """
     u = pd.read_csv(UEFA_FILE, dtype={"uefa_id": str, "uefa_team_id": str})
     adv = season_totals("fbref")
+    d = _match_uefa(u, adv)
+    out = []
+    for (season, pid), g in d.groupby(["season", "id"], sort=False):
+        lastclub = g.sort_values(["when", "matches"]).iloc[-1]
+        out.append({"season": season, "id": pid, "player": lastclub.player, "club": lastclub.club,
+                    "position": lastclub.position, "matches": int(g.matches.sum()), "goals": int(g.goals.sum()),
+                    "assists": int(g.assists.sum()), "minutes": int(g.minutes.sum())})
+    out = pd.DataFrame(out)
+    pens = adv.groupby(["season", "pid"]).penalties.sum()
+    out["penalties"] = [int(pens.get((s_, i), 0)) for s_, i in zip(out.season, out.id)]
+    return out.sort_values(["season", "goals", "assists", "player"], ascending=[True, False, False, True]).reset_index(drop=True)
+
+
+def _match_uefa(u: pd.DataFrame, adv: pd.DataFrame) -> pd.DataFrame:
+    """Ties each row of a UEFA feed file to the site's player id (FBref's, as season_scoring describes). Returns the
+    rows with id, player (label), club (app name), team (FBref's club name, or None), when (his last FBref match date
+    there) and position (UEFA's, in words), plus every count column of the file."""
     adv = adv.assign(tok=[_tokens(n) for n in adv.player], tok2=[_tokens(n) for n in adv.fbref_name.fillna(adv.player)])
     pm = pd.read_csv(DATA / "players_matches.csv", usecols=["season", "team", "player", "date"])
     pm["team"] = pm.team.map(lambda t: MATCH_TEAM.get(t, t))
@@ -549,6 +570,7 @@ def season_scoring() -> pd.DataFrame:
                 break
             if hit.pid.nunique() > 1:
                 break
+    counts = [c for c in u.columns if c not in ("season", "uefa_id", "name", "uefa_club", "uefa_team_id", "position", "tok")]
     rows = []
     for r in u.itertuples():
         if r.Index in match:
@@ -560,17 +582,51 @@ def season_scoring() -> pd.DataFrame:
             pid = next(iter(ids)) if len(ids) == 1 else slug(r.name)
             team = team_of.get(r.uefa_team_id)
             club, label, when = (FBREF_CLUB.get(team, team) if team else r.uefa_club), r.name, ""
-        rows.append({"season": r.season, "id": pid, "player": label, "club": club, "when": when,
-                     "position": UEFA_POSITION.get(r.position), "matches": int(r.matches), "goals": int(r.goals),
-                     "assists": int(r.assists), "minutes": int(r.minutes)})
-    d = pd.DataFrame(rows)
-    out = []
-    for (season, pid), g in d.groupby(["season", "id"], sort=False):
-        lastclub = g.sort_values(["when", "matches"]).iloc[-1]
-        out.append({"season": season, "id": pid, "player": lastclub.player, "club": lastclub.club,
-                    "position": lastclub.position, "matches": int(g.matches.sum()), "goals": int(g.goals.sum()),
-                    "assists": int(g.assists.sum()), "minutes": int(g.minutes.sum())})
-    out = pd.DataFrame(out)
-    pens = adv.groupby(["season", "pid"]).penalties.sum()
-    out["penalties"] = [int(pens.get((s_, i), 0)) for s_, i in zip(out.season, out.id)]
-    return out.sort_values(["season", "goals", "assists", "player"], ascending=[True, False, False, True]).reset_index(drop=True)
+        rows.append({"season": r.season, "uefa_id": r.uefa_id, "id": pid, "player": label, "club": club, "team": team,
+                     "when": when, "position": UEFA_POSITION.get(r.position), "uefa_position": r.position,
+                     **{c: int(getattr(r, c)) for c in counts}})
+    return pd.DataFrame(rows)
+
+
+UEFA_STATS_FILE = DATA / "players_uefa_stats.csv"
+FBREF_CODE = {"FORWARD": "FW", "MIDFIELDER": "MF", "DEFENDER": "DF", "GOALKEEPER": "GK"}
+# UEFA's feed column -> FBref's (players_advanced.csv). Season totals agree within about 3% for every one of these
+# (tests/test_uefa_stats.py). Not taken: tackles won (UEFA counts about 40% fewer than FBref: another definition) and
+# interceptions, penalties, starts, own goals and the keepers' shots and penalties faced (not in the feed).
+UEFA_AS_FBREF = {"minutes": "minutes", "matches": "games", "goals": "goals", "assists": "assists",
+                 "attempts": "shots", "attempts_on_target": "shots_on_target", "fouls_committed": "fouls",
+                 "fouls_suffered": "fouled", "cross_attempted": "crosses", "offsides": "offsides",
+                 "yellow_cards": "yellow", "red_cards": "red"}
+KEEPER_ONLY = {"saves": "saves", "clean_sheet": "clean_sheets", "goals_conceded": "goals_against"}
+
+
+def uefa_available(season: str) -> bool:
+    return UEFA_STATS_FILE.exists() and (pd.read_csv(UEFA_STATS_FILE, usecols=["season"]).season == season).any()
+
+
+def uefa_season_stats(season: str) -> pd.DataFrame:
+    """A season's player stats from UEFA's feed (data/players_uefa_stats.csv, fetch_uefa_stats.py) in FBref's columns
+    (players_advanced.csv), keyed by the site's player id (pid), one row per player and club. Used for the season in
+    progress: the feed runs to the latest match, FBref (no longer fetched) stops at Matchday 5 or 6. Columns the feed
+    lacks are empty; keeper columns are filled for goalkeepers only, as on FBref. save_pct is FBref's formula,
+    saves over shots on target faced (saves plus goals conceded), one decimal. Position: FBref's code for him where
+    FBref has one (his latest), else UEFA's."""
+    u = pd.read_csv(UEFA_STATS_FILE, dtype={"uefa_id": str, "uefa_team_id": str})
+    u = u[u.season == season].reset_index(drop=True)
+    fb = season_totals("fbref")
+    d = _match_uefa(u, fb)
+    assert not d.team.isna().any(), f"UEFA clubs with no FBref name: {sorted(set(d[d.team.isna()].club))}"
+    fbpos = fb.sort_values("season").groupby("pid").position.last()
+    out = pd.DataFrame({"pid": d.id, "season": season, "team": d.team, "player": d.player,
+                        "position": [fbpos.get(i) if isinstance(fbpos.get(i), str) else FBREF_CODE.get(p)
+                                     for i, p in zip(d.id, d.uefa_position)]})
+    for a, b in UEFA_AS_FBREF.items():
+        out[b] = d[a]
+    gk = d.uefa_position == "GOALKEEPER"
+    for a, b in KEEPER_ONLY.items():
+        out[b] = d[a].where(gk)
+    faced = out.saves + out.goals_against
+    out["save_pct"] = (100 * out.saves / faced.where(faced > 0)).round(1)
+    dup = out[out.duplicated(["pid", "team"], keep=False)]
+    assert dup.empty, f"two UEFA players tied to one site id at one club: {dup[['pid', 'team', 'player']].values.tolist()}"
+    return out.reset_index(drop=True)

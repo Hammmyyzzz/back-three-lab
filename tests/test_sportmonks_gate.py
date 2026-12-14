@@ -42,8 +42,9 @@ class SportmonksTerms(unittest.TestCase):
         for f in APPS:
             app = json.loads((ROOT / f).read_text(encoding="utf-8"))
             self.assertEqual(app["player_ratings"]["source"], want, f)
-            # every raw count the site shows is FBref's, whatever the ratings come from
-            self.assertEqual(app["players"]["coverage"]["stats_source"], "FBref", f)
+            # every raw count the site shows is FBref's or UEFA's (the season in progress), never Sportmonks'
+            self.assertIn(app["players"]["coverage"]["stats_source"], {"FBref", "UEFA"}, f)
+            self.assertEqual({r.get("source") for r in app["players"]["advanced"]} - {"FBref", "UEFA"}, set(), f)
             self.assertNotIn("preview", app["player_ratings"], f"{f} carries a preview flag")
 
     def test_no_raw_sportmonks_file_is_committed(self):

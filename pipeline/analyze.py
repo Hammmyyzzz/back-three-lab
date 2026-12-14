@@ -434,10 +434,17 @@ for nat, g in nd.groupby("nation"):
                     "ga_pg": round(g.ga.mean(), 2), "best": ORDER[best.get(nat, 0)]})
 nations.sort(key=lambda x: -x["win_pct"])
 
+# The published stat lists: FBref for finished seasons; the season in progress from UEFA's feed, which runs to the
+# latest match (FBref is no longer fetched and stops at Matchday 5 or 6). Each row names its source.
+live_src = "UEFA" if player_source.uefa_available(CURRENT) else player_source.LABEL[SRC]
 if adv is not None:
-    adv_out = adv[adv.season.isin(["2024/25", "2025/26", "2026/27"])][["pid"] + ADV_COLS].rename(columns={"pid": "id"})
+    pub = adv[adv.season.isin(["2024/25", "2025/26", "2026/27"])].assign(source=player_source.LABEL[SRC])
+    if live_src == "UEFA":
+        pub = pd.concat([pub[pub.season != CURRENT], player_source.uefa_season_stats(CURRENT).assign(source="UEFA")],
+                        ignore_index=True)
+    adv_out = pub[["pid"] + ADV_COLS + ["source"]].rename(columns={"pid": "id"})
     players["advanced"] = json.loads(adv_out.to_json(orient="records"))
-    print(f"Loaded {len(adv)} advanced player-seasons from {player_source.LABEL[SRC]}")
+    print(f"Loaded {len(adv_out)} advanced player-seasons; {CURRENT} from {live_src}")
 
 # ---------- How far each player source runs in the season in progress ----------
 # The Nth match a club played gives the matchday and date its player stats run to (player_source.club_coverage).
@@ -448,11 +455,12 @@ md_now = max((int(r.split()[-1]) for r in played_now["round"]), default=0)
 coverage = {"season": CURRENT,
             # UEFA's goals and assists cover every match played (fetched with the results each matchday).
             "scoring": {"matchday": md_now, "date": played_now.date.max() if len(played_now) else None},
-            "stats_source": player_source.LABEL[SRC],
-            "stats": player_source.club_coverage(adv, m, CURRENT, SRC, lambda t: FBREF_CLUB.get(t, t))
+            "stats_source": live_src,
+            "stats": player_source.club_coverage(pub if live_src == "UEFA" else adv, m, CURRENT,
+                                                 "uefa" if live_src == "UEFA" else SRC, lambda t: FBREF_CLUB.get(t, t))
             if adv is not None else {}}
 players["coverage"] = coverage
-print(f"{player_source.LABEL[SRC]} coverage:", sorted({(v["matchday"]) for v in coverage["stats"].values()}), "matchdays")
+print(f"{live_src} coverage:", sorted({(v["matchday"]) for v in coverage["stats"].values()}), "matchdays")
 
 out = {
     "generated": pd.Timestamp.now().strftime("%Y-%m-%d"),

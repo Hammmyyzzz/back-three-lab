@@ -60,7 +60,7 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
       return { id, player, minutes, goals: u?.goals ?? 0, assists: u?.assists ?? 0, role: g, rating: g ? r!.groups[g]?.rating ?? null : null };
     };
     const rows = (players.advanced ?? []).filter((p) => p.season === "2026/27" && clubName(p.team) === team).map((p) => row(p.id, p.player, p.minutes));
-    // A scorer FBref has no row for yet (its figures run a matchday behind for some clubs).
+    // A scorer with no stats row yet (UEFA's feed and the results can be a few hours apart).
     const seen = new Set(rows.map((r) => r.id));
     for (const u of players["2026/27"]) if (u.club === team && !seen.has(u.id)) rows.push(row(u.id, u.player, null));
     return rows;
@@ -137,7 +137,7 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
         )}
       </div>
       {squad.length > 0 && players && (ratings?.source === "Sportmonks"
-        ? <DataCredit source="Sportmonks" minutes="FBref" />
+        ? <DataCredit source="Sportmonks" minutes={players.coverage.stats_source} />
         : <DataCredit source={players.coverage.stats_source} />)}
       <Share card={card} />
 
