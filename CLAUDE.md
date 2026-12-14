@@ -14,7 +14,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
   assists and matches (players' season lists and `all`) are UEFA's official figures for every player (11 Dec 2026, the
   user: the published top-50 leaderboards left Raphinha and others short). `pipeline/fetch_uefa_stats.py` reads UEFA's
   public stats feed (compstats.uefa.com, the one behind uefa.com's statistics pages; it sorts by the first stat asked
-  for) → `data/players_uefa.csv` (facts only, committed); update_live.py refreshes the current season before each
+  for; it also gives UEFA's official minutes, which the Players page's goals/assists per 90 use, 270+ minutes, so count
+  and minutes come from one source; save % keeps 450) → `data/players_uefa.csv` (facts only, committed); update_live.py refreshes the current season before each
   rebuild (a feed failure only warns). `player_source.season_scoring` ties each UEFA player to the site's id (name
   words, then same club, then `UEFA_IDS` by hand). `tests/test_scoring.py` checks it against FBref (finished seasons'
   goals equal player by player, known cases listed; assists differ by definition). `data/players_*.csv`

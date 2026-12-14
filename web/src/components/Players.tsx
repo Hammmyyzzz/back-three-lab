@@ -5,7 +5,7 @@ import { DataCredit } from "./DataCredit";
 import { HeroNum, Info, Kit, PageHead } from "./ui";
 
 /** Spec round 4, C1-C6: one stat picker (UEFA's goals and assists first, then FBref's stats), This season first,
- *  top 20 with "Show 50", per 90 at 450+ minutes, tied players share a place ("=3"), fewer matches first. */
+ *  top 20 with "Show 50", per 90 at 270+ minutes (UEFA's goals and assists over UEFA's minutes), tied players share a place ("=3"), fewer matches first. */
 type View = Season | "all";
 type AdvKey = "shots" | "shots_on_target" | "tackles_won" | "interceptions" | "crosses" | "fouled" | "fouls" | "offsides"
   | "yellow" | "red" | "saves" | "clean_sheets" | "save_pct" | "minutes";
@@ -21,7 +21,8 @@ const ADV: Record<AdvKey, string> = {
 };
 /** Neither has a per-90 form: minutes are the base, save % is already a rate. */
 const NO_RATE: Stat[] = ["minutes", "save_pct"];
-const PER90_MIN = 450;
+const PER90_MIN = 270;
+const SAVE_PCT_MIN = 450;   // save % stays at 450: a rate over few shots swings too far
 
 type PosKey = "All" | "FW" | "MF" | "DF" | "GK";
 const POSITIONS: [PosKey, string][] = [["All", "All"], ["FW", "Forwards"], ["MF", "Midfielders"], ["DF", "Defenders"], ["GK", "Keepers"]];
@@ -77,7 +78,9 @@ export function Players({ players }: { players: AppData["players"] }) {
   const advKeys = useMemo(() => (Object.keys(ADV) as AdvKey[]).filter((k) => lines.some((l) => l.vals[k] != null)), [lines]);
   const k: Stat = isUefa(stat) || advKeys.includes(stat) ? stat : "goals";
   const rate = per90 && !NO_RATE.includes(k);
-  const fromFbref = !isUefa(k) || rate;   // per 90 uses FBref's own goals and assists, over the same matches as its minutes
+  // Goals and assists come from UEFA, per 90 too (UEFA's minutes, so count and minutes cover the same matches);
+  // FBref's lag a matchday behind for some clubs this season.
+  const fromFbref = !isUefa(k);
 
   const sc = players.coverage.scoring;
   const throughText = sc.date ? `Matchday ${sc.matchday} (${fmtDate(sc.date)})` : "the latest matchday";
@@ -94,18 +97,20 @@ export function Players({ players }: { players: AppData["players"] }) {
     };
     rows = rank(lines
       .filter((l) => l.vals[k] != null && (pos === "All" || (l.position ?? "").startsWith(pos))
-        && (!rate || l.minutes >= PER90_MIN) && (k !== "save_pct" || l.minutes >= PER90_MIN))
+        && (!rate || l.minutes >= PER90_MIN) && (k !== "save_pct" || l.minutes >= SAVE_PCT_MIN))
       .map((l) => ({ id: l.id, player: l.player, club: l.club, value: val(l)!, tie: rate ? l.minutes : l.games, title: `${num(l.minutes)} minutes` })));
   } else {
     const val = (g: number | null, a: number | null) => (k === "ga" ? (g ?? 0) + (a ?? 0) : k === "goals" ? g ?? 0 : a ?? 0);
     const list = view === "all"
-      ? players.all.map((p) => ({ id: p.id, player: p.player, club: p.club, position: p.position, matches: p.matches, value: val(p.goals, p.assists),
+      ? players.all.map((p) => ({ id: p.id, player: p.player, club: p.club, position: p.position, matches: p.matches, minutes: p.minutes, value: val(p.goals, p.assists),
           title: Object.entries(p.by_season).map(([s, v]) => `${s}: ${v?.g ?? "–"} g, ${v?.a ?? "–"} a`).join(" · ") }))
-      : (players[view] as { id: string; player: string; club: string; position: Position; goals: number | null; assists: number | null; matches?: number; apps?: number }[])
-          .map((p) => ({ id: p.id, player: p.player, club: p.club, position: p.position, matches: p.matches ?? p.apps ?? 0, value: val(p.goals, p.assists),
+      : (players[view] as { id: string; player: string; club: string; position: Position; goals: number | null; assists: number | null; matches?: number; apps?: number; minutes: number }[])
+          .map((p) => ({ id: p.id, player: p.player, club: p.club, position: p.position, matches: p.matches ?? p.apps ?? 0, minutes: p.minutes, value: val(p.goals, p.assists),
             title: `${p.matches ?? p.apps ?? 0} matches` }));
-    rows = rank(list.filter((p) => p.value > 0 && (pos === "All" || (p.position && UEFA_POS[p.position] === pos)))
-      .map((p) => ({ id: p.id, player: p.player, club: p.club, value: p.value, tie: p.matches, title: p.title })));
+    rows = rank(list.filter((p) => p.value > 0 && (pos === "All" || (p.position && UEFA_POS[p.position] === pos)) && (!rate || p.minutes >= PER90_MIN))
+      .map((p) => rate
+        ? { id: p.id, player: p.player, club: p.club, value: Math.round((100 * p.value) / (p.minutes / 90)) / 100, tie: p.minutes, title: `${num(p.minutes)} minutes` }
+        : { id: p.id, player: p.player, club: p.club, value: p.value, tie: p.matches, title: p.title }));
   }
   const shown = rows.slice(0, many ? 50 : 20);
 
@@ -118,8 +123,8 @@ export function Players({ players }: { players: AppData["players"] }) {
     : rate ? `${lead.player} leads, over ${lead.title}.`
     : isUefa(k) && view !== "all" ? `${lead.player} leads, in ${lead.tie} matches.` : `${lead.player} leads.`;
   const note = fromFbref
-    ? `${src === "FBref" ? "FBref, via the soccerdata package" : "Sportmonks' match statistics"}.${rate ? ` Per 90 needs ${PER90_MIN}+ minutes and uses FBref's own figures, so the count and the minutes cover the same matches; FBref's assists can differ from UEFA's.` : ""}${k === "save_pct" ? ` Save % needs ${PER90_MIN}+ minutes.` : ""} ${fbrefThrough}`.trim()
-    : `UEFA's official figures, every player with a goal or an assist${view === "2026/27" || view === "all" ? `, through ${throughText}` : ""}. Positions are UEFA's${view === "all" ? ", from his latest season" : ""}. Tied players share a place, fewer matches first.`;
+    ? `${src === "FBref" ? "FBref, via the soccerdata package" : "Sportmonks' match statistics"}.${rate ? ` Per 90 needs ${PER90_MIN}+ minutes.` : ""}${k === "save_pct" ? ` Save % needs ${SAVE_PCT_MIN}+ minutes.` : ""} ${fbrefThrough}`.trim()
+    : `UEFA's official figures, every player with a goal or an assist${view === "2026/27" || view === "all" ? `, through ${throughText}` : ""}.${rate ? ` Per 90 uses UEFA's official minutes and needs ${PER90_MIN}+ of them.` : ""} Positions are UEFA's${view === "all" ? ", from his latest season" : ""}. Tied players share a place, ${rate ? "fewer minutes" : "fewer matches"} first.`;
   const max = Math.max(...shown.map((r) => r.value), rate ? 0.01 : 1);
 
   const pickView = (v: View) => { setView(v); setMany(false); };
@@ -161,7 +166,7 @@ export function Players({ players }: { players: AppData["players"] }) {
       {rows.length > 20 && (
         <button className="chip more" onClick={() => setMany(!many)}>{many ? "Show 20" : "Show 50"}</button>
       )}
-      <p className="note">{fromFbref ? `${src}.${rate ? ` Per 90 needs ${PER90_MIN}+ minutes.` : ""}` : view === "2026/27" || view === "all" ? `UEFA, official, through ${throughText}.` : "UEFA, official."}</p>
+      <p className="note">{fromFbref ? `${src}.${rate ? ` Per 90 needs ${PER90_MIN}+ minutes.` : ""}` : `UEFA, official${view === "2026/27" || view === "all" ? `, through ${throughText}` : ""}.${rate ? ` Per 90 needs ${PER90_MIN}+ minutes.` : ""}`}</p>
     </section>
   );
 }

@@ -83,9 +83,9 @@ def player_seasons() -> pd.DataFrame:
 
 
 def leaderboards() -> pd.DataFrame:
-    """Every player's goals, assists and matches per season (player_source.season_scoring, UEFA), as analyze.py
+    """Every player's goals, assists, matches and minutes per season (player_source.season_scoring, UEFA), as analyze.py
     builds players.all from them."""
-    d = player_source.season_scoring()[["season", "id", "player", "club", "position", "matches", "goals", "assists"]]
+    d = player_source.season_scoring()[["season", "id", "player", "club", "position", "matches", "minutes", "goals", "assists"]]
     return with_row(d).rename(columns={"file_row": "ord"})
 
 

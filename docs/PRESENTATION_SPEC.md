@@ -295,3 +295,10 @@ Answered by the user. These override anything above that disagrees. Open follow-
 - **F1.** Whole-number percentages; "<1%" and ">99%" instead of 0% and 100%.
 - **F2.** Short club names everywhere, the full name on hover.
 - **F3.** Dates as "9 Dec 2026".
+
+# Decision, 11 Dec 2026: job weights tested, kept as they are
+
+Three weightings were compared, each season rated on its own: as now, central midfielders equal, everything equal. They
+were scored on UEFA's Team of the Season (outfield AUC 0.873 / 0.878 / 0.875) and season-to-season stability (0.380 /
+0.378 / 0.386). Central midfielders equal scored a little better on both, but the samples are tiny (2-5 picks per role).
+**The user kept the current weights.** Attacking midfielders could not be tested (no UEFA picks, too few repeat players).

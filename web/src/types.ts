@@ -50,24 +50,24 @@ export interface Player2425 {
   /** The player's id (player_source pid): his Sportmonks ID, or FBref's name split where two people share it. */
   id: string;
   player: string; club: string; position: Position;
-  apps: number; goals: number; penalties: number; assists: number;
+  apps: number; minutes: number; goals: number; penalties: number; assists: number;   // minutes: UEFA's official
 }
 export interface Player2526 {
   id: string;
   player: string; club: string; position: Position;
-  matches: number; goals: number | null; assists: number | null;
+  matches: number; minutes: number; goals: number | null; assists: number | null;   // minutes: UEFA's official
 }
 /** 2026/27 so far (UEFA's official figures, every match played). */
 export interface Player2627 {
   id: string;
   player: string; club: string; position: Position;
-  matches: number; goals: number | null; assists: number | null;
+  matches: number; minutes: number; goals: number | null; assists: number | null;   // minutes: UEFA's official
 }
 /** The three seasons summed: UEFA's official figures, every player with a goal or an assist. */
 export interface PlayerAll {
   id: string;
   player: string; club: string; position: Position | null;
-  seasons: number; matches: number; goals: number; assists: number;
+  seasons: number; matches: number; minutes: number; goals: number; assists: number;
   by_season: Partial<Record<Season, { g: number | null; a: number | null }>>;
 }
 /** How far each player source runs in the season in progress (completed seasons are complete

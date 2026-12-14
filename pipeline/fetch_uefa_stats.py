@@ -1,10 +1,10 @@
-"""Official goals, assists and matches played for every Champions League player, from UEFA's public stats feed.
+"""Official goals, assists, matches and minutes played for every Champions League player, from UEFA's public stats feed.
 
 UEFA's statistics pages (uefa.com/uefachampionsleague/statistics) load their tables from compstats.uefa.com. This
 reads the same feed: the main competition only (league phase, knockout play-offs and knockouts, no qualifying), each
 season ranked by goals and then by assists (the feed sorts by the first stat asked for), page by page until the counts reach zero, one request a second.
 
-→ data/players_uefa.csv: season, uefa_id, name, uefa_club, uefa_team_id, position, goals, assists, matches; one row
+→ data/players_uefa.csv: season, uefa_id, name, uefa_club, uefa_team_id, position, goals, assists, matches, minutes; one row
 per player, club and season with a goal or an assist. Facts only: no images, logos or other UEFA material are kept.
 player_source.season_scoring() gives every row the site's player id and club name.
 
@@ -22,11 +22,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "players_uefa.csv"
-FIELDS = ["season", "uefa_id", "name", "uefa_club", "uefa_team_id", "position", "goals", "assists", "matches"]
+FIELDS = ["season", "uefa_id", "name", "uefa_club", "uefa_team_id", "position", "goals", "assists", "matches", "minutes"]
 URL = ("https://compstats.uefa.com/v1/player-ranking?competitionId=1&limit=100&offset={offset}"
        "&optionalFields=PLAYER%2CTEAM&order=DESC&phase=TOURNAMENT&seasonYear={year}&stats={stats}")
 # The feed sorts by the first stat listed (it ignores sortBy).
-STATS = {"goals": "goals,assists,matches_appearance", "assists": "assists,goals,matches_appearance"}
+# minutes_played_official is UEFA's own minutes, so per-90 figures use one source for the count and the minutes.
+STATS = {"goals": "goals,assists,matches_appearance,minutes_played_official",
+         "assists": "assists,goals,matches_appearance,minutes_played_official"}
 SEASONS = {"2024/25": 2025, "2025/26": 2026, "2026/27": 2027}   # the feed names a season by the year it ends
 CURRENT = "2026/27"
 PAGE = 100
@@ -58,7 +60,8 @@ def rows_of(season: str) -> dict:
                     "season": season, "uefa_id": x["playerId"], "name": p.get("internationalName", ""),
                     "uefa_club": t.get("internationalName", ""), "uefa_team_id": x["teamId"],
                     "position": p.get("fieldPosition", ""), "goals": v.get("goals", 0),
-                    "assists": v.get("assists", 0), "matches": v.get("matches_appearance", 0)}
+                    "assists": v.get("assists", 0), "matches": v.get("matches_appearance", 0),
+                    "minutes": v.get("minutes_played_official", 0)}
             # Sorted by this count, so the first zero means every later row is zero too.
             if len(page) < PAGE or any(int(next(s["value"] for s in x["statistics"] if s["name"] == by)) == 0 for x in page):
                 break

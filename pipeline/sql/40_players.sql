@@ -7,6 +7,7 @@ SELECT id,
        arg_max(position, season) AS position,                                 -- position in his latest season
        count(DISTINCT season) AS seasons,
        sum(matches)::INTEGER AS matches,
+       sum(minutes)::INTEGER AS minutes,
        sum(goals)::INTEGER AS goals,
        sum(assists)::INTEGER AS assists,
        map(list(season ORDER BY season), list({'g': goals::INTEGER, 'a': assists::INTEGER} ORDER BY season)) AS by_season

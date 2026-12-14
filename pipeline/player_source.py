@@ -492,7 +492,7 @@ def _tokens(name: str) -> frozenset:
 
 
 def season_scoring() -> pd.DataFrame:
-    """Every player's official goals, assists and matches per season (UEFA, data/players_uefa.csv, from
+    """Every player's official goals, assists, matches and minutes per season (UEFA, data/players_uefa.csv, from
     fetch_uefa_stats.py), with the site's player id and club name.
 
     One row per season and player id. Each UEFA player is matched to FBref's row for that season (whose id the
@@ -562,14 +562,14 @@ def season_scoring() -> pd.DataFrame:
             club, label, when = (FBREF_CLUB.get(team, team) if team else r.uefa_club), r.name, ""
         rows.append({"season": r.season, "id": pid, "player": label, "club": club, "when": when,
                      "position": UEFA_POSITION.get(r.position), "matches": int(r.matches), "goals": int(r.goals),
-                     "assists": int(r.assists)})
+                     "assists": int(r.assists), "minutes": int(r.minutes)})
     d = pd.DataFrame(rows)
     out = []
     for (season, pid), g in d.groupby(["season", "id"], sort=False):
         lastclub = g.sort_values(["when", "matches"]).iloc[-1]
         out.append({"season": season, "id": pid, "player": lastclub.player, "club": lastclub.club,
                     "position": lastclub.position, "matches": int(g.matches.sum()), "goals": int(g.goals.sum()),
-                    "assists": int(g.assists.sum())})
+                    "assists": int(g.assists.sum()), "minutes": int(g.minutes.sum())})
     out = pd.DataFrame(out)
     pens = adv.groupby(["season", "pid"]).penalties.sum()
     out["penalties"] = [int(pens.get((s_, i), 0)) for s_, i in zip(out.season, out.id)]

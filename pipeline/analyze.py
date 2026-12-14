@@ -269,9 +269,9 @@ FBREF_CLUB = player_source.FBREF_CLUB
 # UEFA's official figures (data/players_uefa.csv, fetch_uefa_stats.py), tied to the site's ids; FBref is the check
 # (tests/test_scoring.py). The published top-50 leaderboards (data/players_*.csv) left out anyone below each cut.
 scoring = player_source.season_scoring()
-COLS = {"2024/25": ["id", "player", "club", "position", "apps", "goals", "penalties", "assists"],
-        "2025/26": ["id", "player", "club", "position", "matches", "goals", "assists"],
-        "2026/27": ["id", "player", "club", "position", "matches", "goals", "assists"]}
+COLS = {"2024/25": ["id", "player", "club", "position", "apps", "minutes", "goals", "penalties", "assists"],
+        "2025/26": ["id", "player", "club", "position", "matches", "minutes", "goals", "assists"],
+        "2026/27": ["id", "player", "club", "position", "matches", "minutes", "goals", "assists"]}
 players = {s_: json.loads(scoring[scoring.season == s_].rename(columns={"matches": "apps"} if s_ == "2024/25" else {})[c]
                           .to_json(orient="records", force_ascii=False))
            for s_, c in COLS.items()}
@@ -281,7 +281,7 @@ combo = []
 for pid, g in scoring.sort_values("season").groupby("id", sort=False):
     last = g.iloc[-1]
     combo.append({"id": pid, "player": last.player, "club": last.club, "position": last.position,
-                  "seasons": int(g.season.nunique()), "matches": int(g.matches.sum()),
+                  "seasons": int(g.season.nunique()), "matches": int(g.matches.sum()), "minutes": int(g.minutes.sum()),
                   "goals": int(g.goals.sum()), "assists": int(g.assists.sum()),
                   "by_season": {r.season: {"g": int(r.goals), "a": int(r.assists)} for r in g.itertuples()}})
 combo.sort(key=lambda x: (x["player"], x["id"]))
