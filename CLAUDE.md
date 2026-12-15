@@ -83,9 +83,12 @@ is parsed only as a baseline for the "Who benefits" comparison.
   `data/sportmonks/` and `data/players_sportmonks.csv` (season totals: raw) are gitignored and never committed.
   `tests/test_sportmonks_gate.py` enforces it (raw files untracked and ignored, the token in no tracked file, published
   players carry only derived fields with FBref minutes and match counts, the advanced lists FBref columns only).
-  History (11 Dec audit, not rewritten; the user decides): the four commits of 10 Dec 2026 made before consent
-  (21b1382, 6c4963e, e2c1c06, f9cc316; switched off in 5ee582b) hold raw Sportmonks season totals: `data/players_sportmonks.csv`
-  (2,567 rows) and, in all three app_data.json copies, `players.advanced` plus Sportmonks minutes in `player_ratings`. No
+  History: purged 14 Dec 2026 (the user, Sportmonks condition 4) with git filter-repo. The six commits of 10 Dec 2026
+  made before consent (now 94d6dde "Publish the Sportmonks player stats" to the one before "Take the Sportmonks player
+  stats off the live site") lost `data/players_sportmonks.csv`; in their app_data.json copies the `players` section is
+  the FBref one of the commit before, and in `player_ratings` (and data/player_ratings.json) minutes and match counts
+  are null and Sportmonks IDs are name slugs, every derived figure unchanged. main and the Dependabot branches holding
+  them were force-pushed; GitHub Support was asked to purge cached views of the old commits and PR refs. No
   per-match file, raw response or token was ever committed. `ratings.py --preview` is a no-op now (it deletes any old `web/preview/` file).
   analyze, availability and ratings read player stats only through it. Players are keyed by `pid`, never by name:
   the Sportmonks player ID, or on FBref (no IDs) the name's slug, split by hand in `data/player_identities.csv` where two
