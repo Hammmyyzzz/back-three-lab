@@ -34,6 +34,7 @@ which is kept as a check (validation). Sportmonks' terms allow derived numbers o
 percentiles, ratings, ranges and roles, while each player's id, minutes and match counts come from FBref
 (published_view): no raw Sportmonks count is written.
 """
+import copy
 import json
 import math
 import sys
@@ -47,6 +48,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
 import player_source
+import rating_spec
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 MIN_RATED = 900      # new-format minutes to be compared and rated
@@ -90,15 +92,7 @@ if not PREVIEW and SRC == "sportmonks" and (NO_ACCESS or player_source.match_row
     sys.exit(0)
 
 # key, label, direction (+1 higher is better, -1 lower is better), opponent-adjusted
-STATS = {
-    "np_goals": ("Non-penalty goals", 1, True), "assists": ("Assists", 1, True),
-    "shots": ("Shots", 1, True), "shots_on_target": ("Shots on target", 1, True),
-    "fouled": ("Fouls drawn", 1, False), "crosses": ("Crosses", 1, False),
-    "tackles_won": ("Tackles won", 1, False), "interceptions": ("Interceptions", 1, False),
-    "fouls": ("Fouls committed", -1, False),
-    "save_pct": ("Save %", 1, False), "goals_against": ("Goals against", -1, True),
-    "clean_sheets": ("Clean sheets", 1, False),
-}
+STATS = dict(rating_spec.BASE_STATS)
 FEATURES = {
     "FW": ["np_goals", "assists", "shots_on_target", "shots", "fouled"],
     "MF": ["np_goals", "assists", "shots", "tackles_won", "interceptions", "fouled", "crosses"],
@@ -106,7 +100,7 @@ FEATURES = {
     "GK": ["save_pct", "goals_against", "clean_sheets"],
 }
 # Rates, not divided by minutes: numerator and denominator counts.
-RATIO = {"save_pct": ("saves", "shots_on_target_against"), "pass_pct": ("accurate_passes", "passes")}
+RATIO = dict(rating_spec.BASE_RATIO)
 # No overall rating where our sources miss the core of the role: a midfielder's passing, progressive
 # play and key passes are not in FBref's published CL stats for all three seasons. Instead, separate
 # scores built only from what we have, each named with the stats it uses (equal weights, the same
@@ -118,25 +112,8 @@ SUBSCORES = {"MF": {"attack": ("Shooting", ["np_goals", "shots"]),
 if SRC == "sportmonks":
     # Sportmonks records every player's passing, chance creation, dribbles, duels and clearances in every match,
     # so each position is rated on the core of its role and midfielders get an overall rating again.
-    STATS.update({
-        "key_passes": ("Key passes", 1, True), "passes": ("Passes", 1, False), "pass_pct": ("Pass accuracy %", 1, False),
-        "final_third_passes": ("Passes in the final third", 1, False), "dribbles": ("Successful dribbles", 1, False),
-        "duels_won": ("Duels won", 1, False), "aerials_won": ("Aerial duels won", 1, False),
-        "clearances": ("Clearances", 1, False), "recoveries": ("Ball recoveries", 1, False),
-        # Recorded in every match of all three seasons too (10 Dec 2026, coverage.csv), for all-round players.
-        "touches": ("Touches", 1, False), "long_balls_won": ("Accurate long balls", 1, False),
-        "blocks": ("Blocks", 1, False), "dispossessed": ("Dispossessed", -1, False),
-        "duels_lost": ("Duels lost", -1, False), "accurate_crosses": ("Accurate crosses", 1, False),
-        # Quality rather than volume: success rates (won over won plus lost) and how often he is dribbled past.
-        "duel_pct": ("Duels won %", 1, False), "aerial_pct": ("Aerial duels won %", 1, False),
-        "dribbled_past": ("Dribbled past", -1, False),
-        # Recorded from 2025/26 only (player_source.SEASONAL): per 90 over the matches that record them.
-        "chances_created": ("Chances created", 1, True), "big_chances_created": ("Big chances created", 1, True),
-        # Team defence (centre-backs and full-backs, 11 Dec 2026): what his club conceded while he was on the pitch.
-        "team_ga_on": ("Team goals conceded while on the pitch", -1, True),
-        "team_sot_on": ("Team shots on target conceded while on the pitch", -1, True),
-    })
-    RATIO.update({"duel_pct": ("duels_won", "duels_contested"), "aerial_pct": ("aerials_won", "aerials_contested")})
+    STATS.update(rating_spec.SM_STATS)
+    RATIO.update(rating_spec.SM_RATIO)
     # Every count is opponent-adjusted (11 Dec 2026, the user: "all the stats"), the lower-is-better ones the other
     # way; rates (a share of what happened) are left as they are.
     STATS = {k: (lab, d, k not in RATIO) for k, (lab, d, _) in STATS.items()}
@@ -145,49 +122,12 @@ if SRC == "sportmonks":
     # of the role's components, every component counting the same. Nothing is fitted to UEFA's Team of the Season:
     # it is kept as a check (section 3).
     GROUPS = list(player_source.ROLES)
-    COMPONENTS = {
-        "GK": {"shot_stopping": ("Shot stopping", ["save_pct", "goals_against"]),
-               "distribution": ("Distribution", ["pass_pct", "long_balls_won"])},
-        "CB": {"defending": ("Defensive actions", ["tackles_won", "interceptions", "clearances", "blocks"]),
-               "duels": ("Duels", ["duel_pct", "aerial_pct", "dribbled_past"]),
-               "passing": ("Passing", ["passes", "pass_pct", "long_balls_won"]),
-               "team_defence": ("Team defence", ["team_ga_on", "team_sot_on"])},
-        "FB": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct", "dribbled_past"]),
-               "passing": ("Passing", ["passes", "pass_pct", "final_third_passes"]),
-               "creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
-               "carrying": ("Carrying", ["dribbles", "dispossessed"]),
-               "team_defence": ("Team defence", ["team_ga_on", "team_sot_on"])},
-        "CM": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct"]),
-               "passing": ("Passing", ["passes", "pass_pct", "final_third_passes", "long_balls_won"]),
-               # Chances and big chances created (11 Dec 2026, the user's full midfielder rating): from 2025/26 on
-               "creating": ("Creating", ["assists", "key_passes", "chances_created", "big_chances_created"]),
-               "carrying": ("Carrying", ["dribbles", "dispossessed"]),
-               "scoring": ("Scoring", ["np_goals", "shots_on_target"])},
-        "AM": {"creating": ("Creating", ["assists", "key_passes", "chances_created", "big_chances_created"]),
-               "scoring": ("Scoring", ["np_goals", "shots_on_target"]),
-               "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
-               "link": ("Link play", ["final_third_passes", "pass_pct"]),
-               "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
-        "ST": {"scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
-               "creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
-               "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
-               "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
-        "W": {"creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
-              "scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
-              "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
-              "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
-    }
+    COMPONENTS = copy.deepcopy(rating_spec.COMPONENTS)
     # How much each job counts (the user's decisions of 11 Dec 2026, docs/PRESENTATION_SPEC.md rounds 1-3): a
     # centre-back's defending, duels and passing equal and team defence double; a full-back's five jobs equal; a
     # central midfielder's passing and defending double; a number 10's creating double; a striker's scoring double;
     # a winger's creating and scoring double; a keeper's shot stopping double.
-    JOB_WEIGHTS = {"GK": {"shot_stopping": 2, "distribution": 1},
-                   "CB": {"defending": 1, "duels": 1, "passing": 1, "team_defence": 2},
-                   "FB": {"defending": 1, "passing": 1, "creating": 1, "carrying": 1, "team_defence": 1},
-                   "CM": {"defending": 2, "passing": 2, "creating": 1, "carrying": 1, "scoring": 1},
-                   "AM": {"creating": 2, "scoring": 1, "carrying": 1, "link": 1, "work_rate": 1},
-                   "ST": {"scoring": 2, "creating": 1, "carrying": 1, "work_rate": 1},
-                   "W": {"creating": 2, "scoring": 2, "carrying": 1, "work_rate": 1}}
+    JOB_WEIGHTS = copy.deepcopy(rating_spec.JOB_WEIGHTS)
     # A role folded into another group (player_source.MERGED: too few players) is rated on that group's jobs.
     for g in player_source.MERGED:
         COMPONENTS.pop(g, None)

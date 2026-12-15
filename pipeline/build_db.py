@@ -29,6 +29,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import player_source  # noqa: E402
+import rating_spec  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -49,7 +50,7 @@ def ratings_constant(name: str):
 
 # Club names in the player source -> matches.csv, and rate stats (numerator, denominator), as ratings.py has them.
 CLUB_NAMES = player_source.FBREF_CLUB
-RATIO = ratings_constant("RATIO")
+RATIO = dict(rating_spec.BASE_RATIO)   # the rating definitions (rating_spec.py), shared with ratings.py and league_ratings.py
 MIN_RATED = ratings_constant("MIN_RATED")
 ID_COLS = ["season", "team", "pid", "player", "position"]
 

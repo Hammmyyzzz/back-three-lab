@@ -148,6 +148,17 @@ is parsed only as a baseline for the "Who benefits" comparison.
   (gitignored until published): `player_matches.csv`, `coverage.csv` (share of matches and player-matches with each stat),
   `unmatched.csv` (players with no FBref name match, with club and minutes; only used for the Team of the Season labels).
   Fixtures are tied to matches.csv by date and score; fixtures played but not yet in matches.csv are left out
+- Top 5 leagues (local only, 14 Dec 2026): nothing league-derived is committed or published until Sportmonks confirms
+  in writing that its terms cover league data (the user will say). `pipeline/fetch_sportmonks_leagues.py` (Premier
+  League, La Liga, Bundesliga, Serie A, Ligue 1; 2024/25-2026/27) → `data/raw/sportmonks/leagues/` (gitignored);
+  `pipeline/sportmonks_league_extract.py` → `data/sportmonks/leagues/<league>/` (player_matches.csv in the CL extractor's
+  columns, matches.csv; one player under two Sportmonks IDs at the same club is merged and printed);
+  `pipeline/league_ratings.py` → `data/sportmonks/leagues/ratings.json` (derived only): the CL method within each league
+  and role, opponent factor from each league's own Elo, all three seasons (900+) and 2026/27 (450+); a role under
+  `MIN_GROUP` in a scope is not rated there (`unrated_roles`: one season's goalkeepers); Celta v Real Sociedad
+  (21 Dec 2024) has no line-up drawing, so its starters take their primary role (the user). No top-8 weighting or
+  ranges yet. The rating definitions (stats, jobs, weights) live in `pipeline/rating_spec.py`, shared with ratings.py
+  and build_db.py. League pages, when allowed, credit "Data provided by the Sportmonks Football API"; no badges or logos
 - `pipeline/build_db.py` → `data/backthree.duckdb` (gitignored, rebuilt every run and in CI): the cleaned CSVs (published
   player source only) plus parameter tables, then runs `pipeline/sql/*.sql` in name order (Elo, team seasons, strength of
   schedule, format effect, player leaderboards, position ratings). `pipeline/sql_check.py` compares each with app_data.json

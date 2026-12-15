@@ -1,0 +1,81 @@
+"""What the player ratings measure, shared by the Champions League ratings (ratings.py) and the league ratings
+(league_ratings.py), so the two never drift apart. Moved here unchanged from ratings.py on 14 Dec 2026.
+
+STATS: key -> (label, direction: +1 higher is better, -1 lower is better, opponent-adjusted). BASE_* are FBref's
+(and the start of every source's); SM_* are what Sportmonks adds. RATIO: rates, not divided by minutes (numerator,
+denominator counts). COMPONENTS: each line-up role's jobs, a job being the mean of its stats' percentiles;
+JOB_WEIGHTS: how much each job counts. A role in player_source.MERGED is dropped by the caller.
+"""
+
+BASE_STATS = {
+    "np_goals": ("Non-penalty goals", 1, True), "assists": ("Assists", 1, True),
+    "shots": ("Shots", 1, True), "shots_on_target": ("Shots on target", 1, True),
+    "fouled": ("Fouls drawn", 1, False), "crosses": ("Crosses", 1, False),
+    "tackles_won": ("Tackles won", 1, False), "interceptions": ("Interceptions", 1, False),
+    "fouls": ("Fouls committed", -1, False),
+    "save_pct": ("Save %", 1, False), "goals_against": ("Goals against", -1, True),
+    "clean_sheets": ("Clean sheets", 1, False),
+}
+
+BASE_RATIO = {"save_pct": ("saves", "shots_on_target_against"), "pass_pct": ("accurate_passes", "passes")}
+
+SM_STATS = {
+    "key_passes": ("Key passes", 1, True), "passes": ("Passes", 1, False), "pass_pct": ("Pass accuracy %", 1, False),
+    "final_third_passes": ("Passes in the final third", 1, False), "dribbles": ("Successful dribbles", 1, False),
+    "duels_won": ("Duels won", 1, False), "aerials_won": ("Aerial duels won", 1, False),
+    "clearances": ("Clearances", 1, False), "recoveries": ("Ball recoveries", 1, False),
+    # Recorded in every match of all three seasons too (10 Dec 2026, coverage.csv), for all-round players.
+    "touches": ("Touches", 1, False), "long_balls_won": ("Accurate long balls", 1, False),
+    "blocks": ("Blocks", 1, False), "dispossessed": ("Dispossessed", -1, False),
+    "duels_lost": ("Duels lost", -1, False), "accurate_crosses": ("Accurate crosses", 1, False),
+    # Quality rather than volume: success rates (won over won plus lost) and how often he is dribbled past.
+    "duel_pct": ("Duels won %", 1, False), "aerial_pct": ("Aerial duels won %", 1, False),
+    "dribbled_past": ("Dribbled past", -1, False),
+    # Recorded from 2025/26 only (player_source.SEASONAL): per 90 over the matches that record them.
+    "chances_created": ("Chances created", 1, True), "big_chances_created": ("Big chances created", 1, True),
+    # Team defence (centre-backs and full-backs, 11 Dec 2026): what his club conceded while he was on the pitch.
+    "team_ga_on": ("Team goals conceded while on the pitch", -1, True),
+    "team_sot_on": ("Team shots on target conceded while on the pitch", -1, True),
+}
+
+SM_RATIO = {"duel_pct": ("duels_won", "duels_contested"), "aerial_pct": ("aerials_won", "aerials_contested")}
+
+COMPONENTS = {
+    "GK": {"shot_stopping": ("Shot stopping", ["save_pct", "goals_against"]),
+           "distribution": ("Distribution", ["pass_pct", "long_balls_won"])},
+    "CB": {"defending": ("Defensive actions", ["tackles_won", "interceptions", "clearances", "blocks"]),
+           "duels": ("Duels", ["duel_pct", "aerial_pct", "dribbled_past"]),
+           "passing": ("Passing", ["passes", "pass_pct", "long_balls_won"]),
+           "team_defence": ("Team defence", ["team_ga_on", "team_sot_on"])},
+    "FB": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct", "dribbled_past"]),
+           "passing": ("Passing", ["passes", "pass_pct", "final_third_passes"]),
+           "creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
+           "carrying": ("Carrying", ["dribbles", "dispossessed"]),
+           "team_defence": ("Team defence", ["team_ga_on", "team_sot_on"])},
+    "CM": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct"]),
+           "passing": ("Passing", ["passes", "pass_pct", "final_third_passes", "long_balls_won"]),
+           # Chances and big chances created (11 Dec 2026, the user's full midfielder rating): from 2025/26 on
+           "creating": ("Creating", ["assists", "key_passes", "chances_created", "big_chances_created"]),
+           "carrying": ("Carrying", ["dribbles", "dispossessed"]),
+           "scoring": ("Scoring", ["np_goals", "shots_on_target"])},
+    "AM": {"creating": ("Creating", ["assists", "key_passes", "chances_created", "big_chances_created"]),
+           "scoring": ("Scoring", ["np_goals", "shots_on_target"]),
+           "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
+           "link": ("Link play", ["final_third_passes", "pass_pct"]),
+           "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
+    "ST": {"scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
+           "creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
+           "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
+           "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
+    "W": {"creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
+          "scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
+          "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
+          "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
+}
+JOB_WEIGHTS = {"GK": {"shot_stopping": 2, "distribution": 1},
+               "CB": {"defending": 1, "duels": 1, "passing": 1, "team_defence": 2},
+               "FB": {"defending": 1, "passing": 1, "creating": 1, "carrying": 1, "team_defence": 1},
+               "CM": {"defending": 2, "passing": 2, "creating": 1, "carrying": 1, "scoring": 1},
+               "AM": {"creating": 2, "scoring": 1, "carrying": 1, "link": 1, "work_rate": 1},
+               "ST": {"scoring": 2, "creating": 1, "carrying": 1, "work_rate": 1},
+               "W": {"creating": 2, "scoring": 2, "carrying": 1, "work_rate": 1}}

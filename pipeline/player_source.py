@@ -216,13 +216,16 @@ def _with_fbref_ids(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def match_rows(src: str) -> pd.DataFrame | None:
+def match_rows(src: str, file: Path | None = None) -> pd.DataFrame | None:
+    """One row per player per match in FBref's columns. `file`: another Sportmonks per-match file in the extractor's
+    columns (the league files of sportmonks_league_extract.py); default the Champions League one."""
     if src == "fbref":
         f = DATA / "players_matches.csv"
         return _with_fbref_ids(pd.read_csv(f)) if f.exists() else None
-    if not SM_FILE.exists():
+    f = file or SM_FILE
+    if not f.exists():
         return None   # CI: the per-match file stays local
-    sm = pd.read_csv(SM_FILE)
+    sm = pd.read_csv(f) if file is None else pd.read_csv(f, low_memory=False)
     out = pd.DataFrame({
         "season": sm.season, "game": sm.date + " " + np.where(sm.home, sm.team + "-" + sm.opp, sm.opp + "-" + sm.team),
         "game_id": sm.fixture_id.astype(str), "team": sm.team, "player_id": sm.player_id,

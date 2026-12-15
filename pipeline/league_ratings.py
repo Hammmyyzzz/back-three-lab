@@ -1,0 +1,245 @@
+"""Role ratings for the top 5 leagues (Premier League, La Liga, Bundesliga, Serie A, Ligue 1), 2024/25 to 2026/27, from
+Sportmonks match data (fetch_sportmonks_leagues.py, sportmonks_league_extract.py).
+
+The Champions League method (ratings.py), with the same definitions (rating_spec.py: stats, jobs, job weights) and
+the same per-match rows (player_source.match_rows: line-up roles with MERGED, possession-adjusted defending and
+passing volume, team defence, how blanks are read, later-season stats):
+  - a player's role is where he started most minutes, a second one with a quarter of them (roles_of);
+  - every count is opponent-adjusted by a club-season factor, exp(elo_coef x (mean opponent Elo - league mean) / 100),
+    from an Elo run over each league's own results (analyze.py's K 32 and home advantage 60, every club from 1500 in
+    2024/25) and the Champions League goals model's Elo coefficient (data/predictor.json);
+  - figures are pulled towards the role's average, trusted halfway at the scope's minutes; each stat is a percentile
+    among the role's rated players in the same league; a job is the mean of its stats' percentiles; the rating is
+    the jobs' weighted sum as a percentile among the role.
+Not here yet: the top-8 weighting of big matches and the 90% ranges (bootstrap).
+
+Two scopes per league: all three seasons (900+ minutes, halfway at 900) and 2026/27 alone (450+, halfway at 450).
+A role group with fewer than player_source.MIN_GROUP players in a scope is not rated there (`unrated_roles`): a
+20-club league has about 20 regular goalkeepers, so one season's keepers usually are not.
+
+→ data/sportmonks/leagues/ratings.json: derived numbers only (per-90s, percentiles, ratings, job scores, roles and
+role shares), with ids from names. Gitignored and local until Sportmonks confirms its terms cover league data; no
+minutes or match counts in it.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import player_source as ps  # noqa: E402
+import rating_spec as rs  # noqa: E402
+from fetch_sportmonks_leagues import LEAGUES  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+LDATA = ROOT / "data" / "sportmonks" / "leagues"
+OUT = LDATA / "ratings.json"
+NAMES = {"premier-league": "Premier League", "la-liga": "La Liga", "bundesliga": "Bundesliga", "serie-a": "Serie A",
+         "ligue-1": "Ligue 1"}
+CURRENT = "2026/27"
+SCOPES = {"all": (None, 900, 900), "season": (CURRENT, 450, 450)}   # season filter, min minutes, halfway minutes
+ELO_K, HOME_ADV, ELO_START = 32, 60, 1500.0
+CREDIT = "Data provided by the Sportmonks Football API"
+
+# ---------- what is rated: the Champions League definitions ----------
+RATIO = {**rs.BASE_RATIO, **rs.SM_RATIO}
+STATS = {k: (lab, d, k not in RATIO) for k, (lab, d, _) in {**rs.BASE_STATS, **rs.SM_STATS}.items()}
+COMPONENTS, JOB_WEIGHTS = copy.deepcopy(rs.COMPONENTS), copy.deepcopy(rs.JOB_WEIGHTS)
+for g_ in ps.MERGED:
+    COMPONENTS.pop(g_, None)
+    JOB_WEIGHTS.pop(g_, None)
+GROUPS = list(ps.ROLES)
+FEATURES = {g: list(dict.fromkeys(k for _, ks in c.values() for k in ks)) for g, c in COMPONENTS.items()}
+WEIGHTS = {g: {c: w / sum(ws.values()) for c, w in ws.items()} for g, ws in JOB_WEIGHTS.items()}
+POSS = set(ps.POSS_DEF + ps.POSS_VOL) & set(STATS)
+SEASONAL = {k: k + "_min" for k in ps.SEASONAL if k in STATS}
+RATE = {k for k in RATIO if k in STATS}
+PARTS = list(dict.fromkeys(x for k in RATE for x in RATIO[k]))
+PER90 = [k for k in STATS if k not in RATE]
+ELO_COEF = float(json.loads((ROOT / "data" / "predictor.json").read_text(encoding="utf-8"))["coef"]["elo"])
+
+
+def opponent_factor(league: str) -> dict[tuple[str, str], float]:
+    """(season, club) -> the opponent factor: Elo over the league's matches in date order, each club's mean opponent
+    pre-match Elo in the season, against the league's mean."""
+    m = pd.read_csv(LDATA / league / "matches.csv").sort_values(["date", "fixture_id"], kind="stable")
+    elo: dict[str, float] = {}
+    opp = []
+    for r in m.itertuples():
+        eh, ea = elo.get(r.home, ELO_START), elo.get(r.away, ELO_START)
+        opp += [(r.season, r.home, ea), (r.season, r.away, eh)]
+        exp_h = 1 / (1 + 10 ** ((ea - eh - HOME_ADV) / 400))
+        res = 1.0 if r.home_goals > r.away_goals else 0.5 if r.home_goals == r.away_goals else 0.0
+        elo[r.home], elo[r.away] = eh + ELO_K * (res - exp_h), ea - ELO_K * (res - exp_h)
+    opp = pd.DataFrame(opp, columns=["season", "club", "opp_elo"])
+    club_opp, mean_opp = opp.groupby(["season", "club"]).opp_elo.mean(), float(opp.opp_elo.mean())
+    return {k: math.exp(ELO_COEF * (v - mean_opp) / 100) for k, v in club_opp.items()}
+
+
+def primary_roles(pm: pd.DataFrame, league: str) -> pd.DataFrame:
+    """A match with no line-up drawing (La Liga 2024/25, Celta Vigo v Real Sociedad, 21 Dec 2024: Sportmonks has no
+    formation positions; the user, 14 Dec 2026): each starter takes his primary role, the one he started most minutes
+    in over his other matches in the league."""
+    start = pm.started.astype(bool)
+    no_drawing = start & pm.groupby(["game_id", "team"]).role.transform(lambda s: s.isna().all())
+    if not no_drawing.any():
+        return pm
+    by_role = pm[pm.role.notna()].groupby(["pid", "role"]).minutes.sum()
+    primary = by_role.sort_values(ascending=False, kind="stable").reset_index().drop_duplicates("pid").set_index("pid").role
+    pm.loc[no_drawing, "role"] = pm.loc[no_drawing, "pid"].map(primary)
+    left = pm[no_drawing & pm.role.isna()]
+    games = pm[no_drawing].groupby(["date", "team"]).size()
+    print(f"  {league}: primary roles for {int(no_drawing.sum())} starters with no line-up drawing "
+          f"({', '.join(f'{t} {d}' for d, t in games.index)})"
+          + (f"; no other start, left without a role: {', '.join(left.player)}" if len(left) else ""))
+    return pm
+
+
+def rows_of(league: str) -> pd.DataFrame:
+    pm = ps.match_rows("sportmonks", LDATA / league / "player_matches.csv")
+    pm = primary_roles(pm, league)
+    pm["np_goals"] = pm.goals - pm.penalties
+    team_ga = pm.groupby(["game_id", "team"]).goals_against.transform(lambda s: s.sum(min_count=1))
+    pm["clean_sheets"] = np.where(pm.goals_against.notna(), (team_ga == 0).astype(float), np.nan)
+    pm = pm[pm.minutes > 0].copy()
+    f = opponent_factor(league)
+    pm["factor"] = [f[(s, t)] for s, t in zip(pm.season, pm.team)]
+    for k in PER90:   # rated counts: possession-adjusted where they are, then opponent-adjusted
+        _, d, adj = STATS[k]
+        v = pm[k + "_padj"] if k in POSS else pm[k]
+        pm["r_" + k] = (v * pm.factor if d > 0 else v / pm.factor) if adj else v
+    return pm
+
+
+def roles_of(rows: pd.DataFrame) -> tuple[pd.Series, pd.Series, dict]:
+    """main and second role (a quarter of his starting minutes) and the share of starting minutes in each role."""
+    started = rows[rows.role.notna()].groupby(["pid", "role"]).minutes.sum().unstack(fill_value=0)
+    main, alt, share = {}, {}, {}
+    for pid, r in started.iterrows():
+        top = sorted((-r.get(g, 0), i, g) for i, g in enumerate(GROUPS) if r.get(g, 0) > 0)
+        if not top:
+            continue
+        main[pid] = top[0][2]
+        alt[pid] = top[1][2] if len(top) > 1 and -top[1][0] >= 0.25 * r.sum() else ""
+        tot = sum(-t[0] for t in top)
+        share[pid] = {g: int(round(-100 * v / tot)) for v, _, g in top}
+    return pd.Series(main, dtype=object), pd.Series(alt, dtype=object), share
+
+
+def pct(values: np.ndarray, pop: np.ndarray, direction: int) -> np.ndarray:
+    """Share of the population below each value, ties counting half (0-100); null stays null."""
+    p = np.sort(pop[~np.isnan(pop)] * direction)
+    v = np.asarray(values, float) * direction
+    if not len(p):
+        return np.full(len(v), np.nan)
+    out = 100 * (np.searchsorted(p, v, "left") + np.searchsorted(p, v, "right")) / 2 / len(p)
+    return np.where(np.isnan(v), np.nan, out)
+
+
+def job_means(P: pd.DataFrame, g: str) -> pd.DataFrame:
+    """Each job's figure: the mean of its stats' percentiles / 100 over the ones he has."""
+    return pd.DataFrame({c: (P[ks] / 100).mean(axis=1, skipna=True) for c, (_, ks) in COMPONENTS[g].items()})
+
+
+def score(J: pd.DataFrame, g: str) -> pd.Series:
+    """The jobs' weighted sum; null if a job has no figure."""
+    return sum(WEIGHTS[g][c] * J[c] for c in COMPONENTS[g]).where(J.notna().all(axis=1))
+
+
+def rate(rows: pd.DataFrame, min_minutes: int, k: float) -> tuple[list[dict], dict]:
+    g = rows.groupby("pid")
+    mins = g.minutes.sum()
+    cnt = [*PER90, *["r_" + x for x in PER90], *PARTS, *SEASONAL.values()]
+    sums = g[list(dict.fromkeys(cnt))].sum(min_count=1)
+    present = g[list(dict.fromkeys(PER90 + PARTS))].agg(lambda d: d.notna().any())
+    raw, rated, wmin = (pd.DataFrame(index=sums.index) for _ in range(3))
+    for x in PER90:
+        den = sums[SEASONAL[x]] if x in SEASONAL else mins
+        ok = present[x] & ((den >= ps.SEASONAL_MIN_MINUTES) if x in SEASONAL else True)
+        raw[x] = (sums[x] / (den / 90)).where(ok)
+        rated[x] = (sums["r_" + x] / (den / 90)).where(ok)
+        wmin[x] = den
+    for x in RATE:
+        num, den = RATIO[x]
+        raw[x] = rated[x] = (100 * sums[num] / sums[den]).where(sums[den] > 0)
+        wmin[x] = mins
+    raw, rated = raw.round(9), rated.round(9)
+    main, alt, share = roles_of(rows)
+    main, alt = main.reindex(mins.index).fillna(""), alt.reindex(mins.index).fillna("")
+    ids = mins.index[(mins >= min_minutes) & main.isin(GROUPS)]
+    pop = {r: ids[main[ids] == r] for r in GROUPS}
+    small = {r: len(p) for r, p in pop.items() if len(p) < ps.MIN_GROUP}   # too few to rate: left out of this scope
+    rated_g = [r for r in GROUPS if r not in small]
+    out_g = {}   # role -> per-player figures for everyone rated in it (main or second role)
+    for r in rated_g:
+        F = FEATURES[r]
+        mu = rated.loc[pop[r], F].mean()
+        adj = pd.DataFrame({x: (wmin[x] * rated[x] + k * mu[x]) / (wmin[x] + k) for x in F}).round(9)
+        P_pop = pd.DataFrame({x: pct(adj.loc[pop[r], x].to_numpy(), adj.loc[pop[r], x].to_numpy(), STATS[x][1]) for x in F},
+                             index=pop[r])
+        J_pop, S_pop = job_means(P_pop, r), None
+        S_pop = score(J_pop, r)
+        members = ids[(main[ids] == r) | (alt[ids] == r)]
+        P = pd.DataFrame({x: pct(adj.loc[members, x].to_numpy(), adj.loc[pop[r], x].to_numpy(), STATS[x][1]) for x in F},
+                         index=members)
+        J, S = job_means(P, r), None
+        S = score(J, r)
+        shown = pd.DataFrame({x: pct(raw.loc[members, x].to_numpy(), raw.loc[pop[r], x].to_numpy(), STATS[x][1])
+                              for x in STATS}, index=members)
+        rating = pd.Series(pct(S.to_numpy(), S_pop.to_numpy(), 1), index=members)
+        jobs = pd.DataFrame({c: pct(J[c].to_numpy(), J_pop[c].to_numpy(), 1) for c in COMPONENTS[r]}, index=members)
+        out_g[r] = (rating, jobs, shown)
+    last = rows.sort_values(["date", "minutes"], kind="stable").groupby("pid")
+    club, name = last.team.last(), last.player.last()
+    clubs = rows.sort_values("date", kind="stable").groupby("pid").team.agg(lambda s: list(dict.fromkeys(s)))
+    r1 = lambda v: None if v is None or (isinstance(v, float) and math.isnan(v)) else round(float(v), 1)
+    players = []
+    for pid in sorted(ids[main[ids].isin(rated_g)], key=lambda i: (name[i], i)):
+        roles = [main[pid]] + ([alt[pid]] if alt[pid] in rated_g and alt[pid] != main[pid] else [])
+        groups = {r: {"rating": r1(out_g[r][0][pid]), "jobs": {c: r1(v) for c, v in out_g[r][1].loc[pid].items()},
+                      "pct": {x: r1(v) for x, v in out_g[r][2].loc[pid].items()}} for r in roles}
+        best = max(roles, key=lambda r: (groups[r]["rating"] if groups[r]["rating"] is not None else -1, r == roles[0]))
+        players.append({"id": ps.slug(name[pid]), "player": name[pid], "club": club[pid], "clubs": clubs[pid],
+                        "main": main[pid], "alt": roles[1] if len(roles) > 1 else None, "headline": best,
+                        "role_share": share.get(pid),
+                        "per90": {x: None if pd.isna(v) else round(float(v), 3) for x, v in raw.loc[pid].items()},
+                        "groups": groups})
+    dup = pd.Series([p["id"] for p in players])
+    assert not dup.duplicated().any(), f"players sharing an id: {sorted(dup[dup.duplicated()])}"
+    return players, {r: int(len(p)) for r, p in pop.items()}, small
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
+    result = {"source": "Sportmonks", "credit": CREDIT, "local_only": "derived numbers; not published until Sportmonks "
+              "confirms its terms cover league data", "method": {
+                  "roles": {g: ps.ROLE_LABEL[g] for g in GROUPS}, "jobs": {g: {c: {"label": lab, "stats": ks, "weight": round(WEIGHTS[g][c], 4)}
+                                                                             for c, (lab, ks) in COMPONENTS[g].items()} for g in GROUPS},
+                  "stats": {k: {"label": v[0], "lower_is_better": v[1] < 0, "opponent_adjusted": v[2], "possession_adjusted": k in POSS}
+                            for k, v in STATS.items()},
+                  "elo": {"k": ELO_K, "home_advantage": HOME_ADV, "coef": ELO_COEF},
+                  "scopes": {s: {"season": f, "min_minutes": mn, "halfway_minutes": k} for s, (f, mn, k) in SCOPES.items()}},
+              "leagues": {}}
+    for league in LEAGUES:
+        rows = rows_of(league)
+        lg = {"name": NAMES[league], "through": str(rows.date.max())}
+        for scope, (season, mn, k) in SCOPES.items():
+            sub = rows if season is None else rows[rows.season == season]
+            players, sizes, small = rate(sub, mn, k)
+            lg[scope] = {"pop_size": {g: n for g, n in sizes.items() if g not in small}, "unrated_roles": sorted(small),
+                         "players": players}
+            print(f"{NAMES[league]} {scope}: {len(players)} rated, " + ", ".join(f"{g} {n}" for g, n in sizes.items())
+                  + (f"; not rated (under {ps.MIN_GROUP}): {', '.join(small)}" if small else ""))
+        result["leagues"][league] = lg
+    OUT.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    print(f"Wrote {OUT.relative_to(ROOT)} (local, gitignored)")
+
+
+if __name__ == "__main__":
+    main()
