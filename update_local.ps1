@@ -20,6 +20,10 @@
   data/players_sportmonks.csv) stays on this machine, gitignored, and is never staged. Stops at the first
   failure and commits nothing.
 
+  Without Sportmonks access (the trial ends before 22 Dec 2026): fetch_sportmonks.py warns and leaves
+  data/sportmonks/NO_ACCESS, this script skips the extract, and ratings.py keeps data/player_ratings.json as it
+  is, so the site goes on saying "Player ratings through Matchday N". Results and everything else still update.
+
 .PARAMETER SkipResults
   Do not ask football-data.org for results (no FOOTBALL_DATA_KEY, or the workflow
   already has them); just rerun the pipeline.
@@ -55,7 +59,12 @@ if ($dirty) {
 
 Invoke-Step "Pull results the scheduled workflow committed" { git pull --ff-only }
 Invoke-Step "Sportmonks player stats, newly finished matches" { & $py pipeline/fetch_sportmonks.py --schedules }
-Invoke-Step "Sportmonks: one row per player per match" { & $py pipeline/sportmonks_extract.py }
+if (Test-Path "data/sportmonks/NO_ACCESS") {
+    Write-Host ""
+    Write-Host "WARNING: no Sportmonks access ($((Get-Content 'data/sportmonks/NO_ACCESS' -Raw).Trim())). Skipping the extract; the published player ratings are kept." -ForegroundColor Yellow
+} else {
+    Invoke-Step "Sportmonks: one row per player per match" { & $py pipeline/sportmonks_extract.py }
+}
 if ($SkipResults) {
     Invoke-Step "Pipeline (results skipped)" { & $py pipeline/update_live.py --pipeline-only }
 } else {

@@ -66,7 +66,7 @@ export function Methods({ data }: { data: AppData }) {
         the results below are from that check.
       </p>
       </PageHead>
-      <DataCredit source={PR.source} minutes={PR.samples?.minutes} />
+      <DataCredit source={PR.source} minutes={PR.samples?.minutes} through={PR.through} />
       <ul className="toc">
         {SECTIONS.map(([id, t]) => (
           <li key={id}><a href="#methods" onClick={(e) => { e.preventDefault(); document.getElementById(`m-${id}`)?.scrollIntoView(); }}>{t}</a></li>

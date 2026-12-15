@@ -6,12 +6,12 @@ export const groupList = (data: PlayerRatings): PosGroup[] =>
 export const GROUP_PLURAL: Record<PosGroup, string> = {
   GK: "goalkeepers", DF: "defenders", MF: "midfielders", FW: "forwards",
   CB: "centre-backs", FB: "full-backs and wing-backs", CM: "central midfielders", AM: "attacking midfielders",
-  ST: "strikers", W: "wingers",
+  ST: "strikers", W: "wingers and attacking midfielders",
 };
 export const GROUP_ONE: Record<PosGroup, string> = {
   GK: "goalkeeper", DF: "defender", MF: "midfielder", FW: "forward",
   CB: "centre-back", FB: "full-back or wing-back", CM: "central midfielder", AM: "attacking midfielder",
-  ST: "striker", W: "winger",
+  ST: "striker", W: "winger or attacking midfielder",
 };
 /** Short role names for tight spots (table headers, phones), with the full name on hover (spec F1, round 2). */
 export const GROUP_CODE: Record<PosGroup, string> = {
@@ -26,14 +26,16 @@ export const headlineOf = (p: RatedPlayer): PosGroup => p.headline ?? p.main;
 export const toGroup = (data: PlayerRatings, g: string | undefined): PosGroup | undefined => {
   const list = groupList(data);
   if (list.includes(g as PosGroup)) return g as PosGroup;
-  const old: Record<string, PosGroup> = { DF: "CB", MF: "CM", AW: "W", FW: "W" };
+  // AM: attacking midfielders joined the wingers (14 Dec 2026: every group needs 25 players).
+  const old: Record<string, PosGroup> = { DF: "CB", MF: "CM", AW: "W", FW: "W", AM: "W" };
   return g && data.roles && old[g] ? old[g] : undefined;
 };
 /** A provisional or this-season entry, read as a rated player so the role list, jobs and stats work the same way. */
 export function asRated(x: { id: string; player: string; minutes: number | null; main: PosGroup; alt?: PosGroup | null; headline?: PosGroup;
+  role_share?: RatedPlayer["role_share"];
   clubs?: string[]; seasons?: RatedPlayer["seasons"]; per90: RatedPlayer["per90"]; groups: RatedPlayer["groups"]; ci: PlayerCI }): RatedPlayer {
   return { id: x.id, player: x.player, clubs: x.clubs ?? [], seasons: x.seasons ?? [], minutes: x.minutes, main: x.main, alt: x.alt ?? null,
-    headline: x.headline ?? x.main, opp_elo: 0, per90: x.per90, groups: x.groups, big: null, ci: x.ci, extra: null };
+    headline: x.headline ?? x.main, role_share: x.role_share ?? null, opp_elo: 0, per90: x.per90, groups: x.groups, big: null, ci: x.ci, extra: null };
 }
 
 /** Role ratings (Sportmonks): the rating is the weighted mean of the role's jobs, shown beside it. */

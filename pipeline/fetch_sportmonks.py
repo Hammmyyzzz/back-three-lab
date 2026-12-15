@@ -9,6 +9,11 @@ The rate limit (2,500 an hour per entity) is read from each response; the run st
 
   python pipeline/fetch_sportmonks.py              fetch what is missing
   python pipeline/fetch_sportmonks.py --schedules  also refresh the season schedules first
+
+No access (the trial ends before 22 Dec 2026; no key, a refused key, no plan, the API unreachable): it prints a
+WARNING, keeps every saved response, writes player_source.SM_NO_ACCESS and exits 0, so update_local.ps1 goes on and
+ratings.py keeps the published ratings (data/player_ratings.json) with the matchday they run to. A run that reaches
+Sportmonks again removes the marker.
 """
 from __future__ import annotations
 
@@ -21,6 +26,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from player_source import SM_NO_ACCESS  # noqa: E402
 RAW = ROOT / "data" / "raw" / "sportmonks"
 BASE = "https://api.sportmonks.com/v3/"
 SEASONS = {"2024/25": 23619, "2025/26": 25580, "2026/27": 28155}
@@ -31,11 +38,18 @@ KEEP = 100                    # stop with this many requests left in the hour
 MAIN_DRAW = {"League Stage", "Knockout Round Play-offs", "Round of 16", "8th Finals", "Quarter-finals", "Semi-finals", "Final"}
 
 
+class NoAccess(Exception):
+    """Sportmonks cannot be used: no key, a refused request, or no answer."""
+
+
 def key() -> str:
-    for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
+    env = ROOT / ".env"
+    for line in (env.read_text(encoding="utf-8").splitlines() if env.exists() else []):
         if line.startswith("SPORTMONKS_KEY="):
-            return line.split("=", 1)[1].strip().strip("\"'")
-    sys.exit("SPORTMONKS_KEY is not in .env")
+            k = line.split("=", 1)[1].strip().strip("\"'")
+            if k:
+                return k
+    raise NoAccess("SPORTMONKS_KEY is not in .env")
 
 
 def get(path: str, k: str) -> dict:
@@ -45,7 +59,9 @@ def get(path: str, k: str) -> dict:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "ignore")
-        sys.exit(f"HTTP {e.code} for {path.split('?')[0]}: {body[:300]}")
+        raise NoAccess(f"HTTP {e.code} for {path.split('?')[0]}: {body[:300]}") from None
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        raise NoAccess(f"{type(e).__name__} for {path.split('?')[0]}: {e}") from None
 
 
 def schedule(season: str, k: str | None, refresh: bool) -> list[dict]:
@@ -73,14 +89,27 @@ def raw_path(season: str, fid: int) -> Path:
     return RAW / season.replace("/", "-") / f"fixture_{fid}.json"
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--schedules", action="store_true", help="refresh the season schedules first")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
+    try:
+        fetch(a.schedules)
+    except NoAccess as e:
+        SM_NO_ACCESS.parent.mkdir(parents=True, exist_ok=True)
+        SM_NO_ACCESS.write_text(f"{time.strftime('%Y-%m-%d')}: {e}\n", encoding="utf-8")
+        print(f"WARNING: no Sportmonks access ({e}). Nothing new fetched; the saved data and the published player "
+              "ratings are kept as they are.")
+        return 0
+    SM_NO_ACCESS.unlink(missing_ok=True)
+    return 0
+
+
+def fetch(refresh_schedules: bool) -> None:
     k = key()
     todo = []
     for season in SEASONS:
-        fx = schedule(season, k, a.schedules)
+        fx = schedule(season, k, refresh_schedules)
         done = [x for x in fx if x["state_id"] in FINISHED]
         missing = [x for x in done if not raw_path(season, x["id"]).exists()]
         print(f"{season}: {len(fx)} main-draw fixtures, {len(done)} finished, {len(done) - len(missing)} saved, {len(missing)} to fetch")
@@ -88,9 +117,8 @@ def main() -> None:
     fetched = 0
     for season, x in todo:
         body = get(f"football/fixtures/{x['id']}?include={INCLUDE}", k)
-        if "data" not in body:
-            print(f"Stopped at fixture {x['id']}: {body.get('message')}")
-            break
+        if "data" not in body:   # an answer without the fixture: the plan no longer covers it
+            raise NoAccess(f"fixture {x['id']}: {body.get('message')}")
         raw_path(season, x["id"]).write_text(json.dumps(body), encoding="utf-8")
         fetched += 1
         left = (body.get("rate_limit") or {}).get("remaining")
@@ -104,4 +132,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

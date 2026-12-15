@@ -70,17 +70,23 @@ if PREVIEW and (player_source.SPORTMONKS_PUBLISHED or not player_source.availabl
     sys.exit(0)
 
 # Published Sportmonks ratings need its per-match file, which stays on the machine that fetched it. Without it
-# (CI), keep the ratings last built from it (data/player_ratings.json, derived numbers only; update_local.ps1
-# rebuilds them after each matchday).
+# (CI), or once Sportmonks access has ended (fetch_sportmonks.py leaves player_source.SM_NO_ACCESS), keep the
+# ratings last built from it (data/player_ratings.json, derived numbers only; `through` says how far they run, and
+# the site shows it). update_local.ps1 rebuilds them after each matchday while access lasts.
 SNAPSHOT = DATA / "player_ratings.json"
-if not PREVIEW and SRC == "sportmonks" and player_source.match_rows(SRC) is None:
+NO_ACCESS = player_source.SM_NO_ACCESS.exists()
+if not PREVIEW and SRC == "sportmonks" and (NO_ACCESS or player_source.match_rows(SRC) is None):
     if not SNAPSHOT.exists():
         sys.exit("ratings: no Sportmonks per-match file and no data/player_ratings.json; run update_local.ps1")
     app = json.loads((DATA / "app_data.json").read_text(encoding="utf-8"))
     app["player_ratings"] = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     (DATA / "app_data.json").write_text(json.dumps(app, ensure_ascii=False), encoding="utf-8")
+    thru = (app["player_ratings"].get("through") or {}).get("label") or "an unknown matchday"
+    if NO_ACCESS:
+        print(f"WARNING: no Sportmonks access ({player_source.SM_NO_ACCESS.read_text(encoding='utf-8').strip()}); "
+              f"keeping the player ratings through {thru}")
     print(f"ratings: kept the Sportmonks ratings built locally ({len(app['player_ratings']['players'])} players, "
-          f"statistics through {max(app['player_ratings']['big_games']['through'].values())})")
+          f"through {thru})")
     sys.exit(0)
 
 # key, label, direction (+1 higher is better, -1 lower is better), opponent-adjusted
@@ -182,6 +188,10 @@ if SRC == "sportmonks":
                    "AM": {"creating": 2, "scoring": 1, "carrying": 1, "link": 1, "work_rate": 1},
                    "ST": {"scoring": 2, "creating": 1, "carrying": 1, "work_rate": 1},
                    "W": {"creating": 2, "scoring": 2, "carrying": 1, "work_rate": 1}}
+    # A role folded into another group (player_source.MERGED: too few players) is rated on that group's jobs.
+    for g in player_source.MERGED:
+        COMPONENTS.pop(g, None)
+        JOB_WEIGHTS.pop(g, None)
     FEATURES = {g: list(dict.fromkeys(k for _, ks in comps.values() for k in ks)) for g, comps in COMPONENTS.items()}
     SUBSCORES = COMPONENTS
     NO_OVERALL = {}
@@ -571,6 +581,18 @@ def roles_of(rows: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame.from_dict(out, orient="index", columns=["main", "alt"])
 
 
+def role_shares(rows: pd.DataFrame) -> dict[str, dict[str, int]]:
+    """The minutes behind each player's role: his share (whole per cent) of the minutes he started in each role, most
+    first. A share, not the minutes: those come from Sportmonks line-ups, and its terms allow derived numbers only."""
+    started = rows[rows.role.notna()].groupby(["pid", "role"]).minutes.sum().unstack(fill_value=0)
+    out = {}
+    for pid_, r in started.iterrows():
+        r = r[r > 0]
+        if r.sum() > 0:
+            out[pid_] = {g: int(round(100 * v / r.sum())) for g, v in sorted(r.items(), key=lambda x: (-x[1], GROUPS.index(x[0])))}
+    return out
+
+
 class Scope:
     """One set of ratings: the match rows it uses, who is rated (min_minutes+), how strongly small samples are pulled
     to the average (k), and everyone else measured against those players without joining them (provisional)."""
@@ -581,6 +603,7 @@ class Scope:
         self.minutes = g.minutes.sum()
         self.matches = g.game_id.nunique()
         roles = roles_of(rows)
+        self.share = role_shares(rows) if ROLE_BASED else {}
         self.main = roles.main.reindex(self.minutes.index).fillna("")
         self.alt = roles.alt.reindex(self.minutes.index).fillna("")
         sums = g[counts + ["w_minutes"] + ["r_" + k_ for k_ in PER90] + ["w_" + c for c in PARTS + list(SEASONAL.values())]].sum(min_count=1)
@@ -734,6 +757,12 @@ class Scope:
 full = Scope(pm_played, MIN_RATED, K_FULL, MIN_PROVISIONAL)
 season_scope = Scope(pm_played[pm_played.season == CURRENT], SEASON_MIN, SEASON_MIN)
 pop = full.pop
+if ROLE_BASED:   # every role group needs player_source.MIN_GROUP players, or it is folded in (player_source.MERGED)
+    small = {(where, g): len(sc.pop[g]) for where, sc in (("all seasons", full), (CURRENT, season_scope)) for g in GROUPS
+             if len(sc.pop[g]) < player_source.MIN_GROUP}
+    if small:
+        sys.exit(f"ratings: role groups under {player_source.MIN_GROUP} players: {small}; "
+                 "fold them into their nearest group in player_source.MERGED")
 tot = pd.DataFrame({"minutes": full.minutes, "main": full.main, "alt": full.alt}).loc[full.ids]
 raw = full.raw.loc[full.ids]
 label = adv.groupby("pid").player.first()
@@ -856,6 +885,7 @@ for name in sorted(full.ids, key=lambda i: (label[i], i)):   # name: the pid
         "minutes": int(full.minutes[name]),
         "main": full.main[name], "alt": full.alt[name] if full.alt[name] in GROUPS and full.alt[name] != full.main[name] else None,
         "headline": full.headline(groups),
+        "role_share": full.share.get(name),
         "opp_elo": round(float(opp_of[name])),
         "per90": {k: None if pd.isna(raw.at[name, k]) else round(float(raw.at[name, k]), 3) for k in STATS},
         "groups": groups,
@@ -872,7 +902,7 @@ for name in sorted(full.measured, key=lambda i: (label[i], i)):
     grp = full.group(name, g)
     ci = full.boot(name, [g])
     provisional.append({"id": name, "player": label[name], "clubs": clubs_of[name], "minutes": int(full.minutes[name]),
-                        "main": g, "rating": grp["rating"], "range": ci["rating"].get(g),
+                        "main": g, "role_share": full.share.get(name), "rating": grp["rating"], "range": ci["rating"].get(g),
                         "per90": {k: None if pd.isna(full.raw.at[name, k]) else round(float(full.raw.at[name, k]), 3) for k in STATS},
                         "groups": {g: grp}, "ci": ci})
 
@@ -889,6 +919,7 @@ for name in sorted(season_scope.ids, key=lambda i: (label[i], i)):
         "main": season_scope.main[name],
         "alt": season_scope.alt[name] if season_scope.alt[name] in GROUPS and season_scope.alt[name] != season_scope.main[name] else None,
         "headline": season_scope.headline(groups),
+        "role_share": season_scope.share.get(name),
         "per90": {k: None if pd.isna(season_scope.raw.at[name, k]) else round(float(season_scope.raw.at[name, k]), 3) for k in STATS},
         "groups": groups,
         "ci": season_scope.boot(name, season_scope.groups_of(name)),
@@ -943,8 +974,31 @@ def published_view(players: list[dict], provisional: list[dict], season_players:
 
 
 samples = published_view(players, provisional, season_players) if SRC == "sportmonks" and not PREVIEW else None
+
+# How far the ratings run: the last round of the season in progress whose every match is in the match rows. The site
+# shows "Player ratings through <label>"; a kept snapshot (no Sportmonks access) carries it unchanged.
+KO_LABEL = {"Round of 16": "the round of 16", "Quarterfinals": "the quarter-finals", "Semifinals": "the semi-finals",
+            "Final": "the final"}
+
+
+def through_round() -> dict | None:
+    have = {(str(d), h, a) for d, h, a in zip(pm.date, pm.home_team, pm.away_team)}
+    cur = m[m.season == CURRENT].assign(key=lambda d: list(zip(d.date.astype(str), d.home, d.away)))
+    done = [(g.date.max(), ph, rd) for (ph, rd), g in cur.groupby(["phase", "round"]) if g.key.isin(have).all()]
+    if not done:
+        return None
+    _, ph, rd = max(done)
+    # Play-off legs are rounds of their own ("Matchday 1", "Matchday 2"); later rounds hold both legs.
+    lab = (rd if ph == "League" else f"the knockout play-off {'first' if rd.endswith('1') else 'second'} legs"
+           if ph == "Playoffs" else KO_LABEL.get(rd, rd))
+    return {"season": CURRENT, "phase": ph, "round": rd, "label": lab}
+
+
+through = through_round()
 result = {
     "source": player_source.LABEL[SRC],
+    # The last complete round of the season in progress the ratings include ("Matchday 6"): shown on every ratings page.
+    "through": through,
     # Where each player's minutes and match counts come from (FBref, under Sportmonks' terms), and how far they run.
     "samples": samples,
     "min_minutes": MIN_RATED, "min_train_minutes": MIN_TRAIN, "train_seasons": TRAIN_SEASONS,

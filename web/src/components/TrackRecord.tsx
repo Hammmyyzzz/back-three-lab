@@ -98,6 +98,12 @@ export function TrackRecord({ data }: { data: TR }) {
           perfect, lower is better. {judged ? "" : `No verdict until ${VERDICT_MIN} forecasts are scored: a few matchdays can flatter either model.`}
           {" "}<a href="#methods">Methods</a> has the details.</Info></span></div>}
       </div>
+      {!judged && (
+        // Visible, not in a popover: until VERDICT_MIN forecasts are scored, every figure here is a small sample.
+        <p className="note small-sample"><b>Small sample.</b> {num(data.scored)} of the {VERDICT_MIN} forecasts needed
+          {" "}have been scored. Until {VERDICT_MIN} are, the accuracy and forecast error here can swing a lot from one
+          {" "}matchday to the next, so read them as early signs, not a verdict.</p>
+      )}
 
       {!played.length ? (
         // Before the first logged match is played there is nothing to score: say when that starts, not empty charts.

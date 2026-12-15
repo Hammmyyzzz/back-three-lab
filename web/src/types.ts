@@ -139,6 +139,9 @@ export interface RatedPlayer {
   main: PosGroup; alt: PosGroup | null; opp_elo: number;
   /** The role he rates best in (of main and alt): shown first. Each role's group is still "main role by minutes". */
   headline?: PosGroup;
+  /** The minutes behind his role: his share (whole per cent) of the minutes he started in each role, most first. A
+   *  share, not minutes: those would be Sportmonks figures, and its terms allow derived numbers only. */
+  role_share?: Partial<Record<PosGroup, number>> | null;
   per90: Record<string, number | null>;               // raw per-90 (save_pct is a percentage)
   groups: Partial<Record<PosGroup, RatedGroup>>;      // main group, plus the second role if any
   // Against each season's top-8 Elo clubs, from FBref match reports; null when those were not fetched.
@@ -197,6 +200,9 @@ export interface PlayerRatings {
   samples?: { minutes: "FBref"; through: Partial<Record<Season, string>>; no_fbref: string[] } | null;
   /** Set only by the local preview (web/preview/, gitignored, development only): never in the deployed data. */
   preview?: boolean;
+  /** The last complete round of the season in progress in the ratings ("Matchday 6"). It stops moving when Sportmonks
+   *  access ends (the ratings are kept as they are), and every ratings page says "Player ratings through <label>". */
+  through?: { season: Season; phase: string; round: string; label: string } | null;
   min_minutes: number; min_train_minutes: number; train_seasons: Season[];
   stats: Record<string, RatingStat>;
   features: Record<PosGroup, string[]>;
@@ -231,11 +237,13 @@ export interface PlayerRatings {
 }
 export interface ProvisionalPlayer {
   id: string; player: string; clubs: string[]; minutes: number | null; main: PosGroup;
+  role_share?: Partial<Record<PosGroup, number>> | null;
   rating: number | null; range: Range;
   per90: Record<string, number | null>; groups: Partial<Record<PosGroup, RatedGroup>>; ci: PlayerCI;
 }
 export interface SeasonPlayer {
   id: string; player: string; clubs: string[]; minutes: number | null; main: PosGroup; alt: PosGroup | null; headline: PosGroup;
+  role_share?: Partial<Record<PosGroup, number>> | null;
   per90: Record<string, number | null>; groups: Partial<Record<PosGroup, RatedGroup>>; ci: PlayerCI;
 }
 

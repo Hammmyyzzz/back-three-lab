@@ -48,6 +48,10 @@ SPORTMONKS_PUBLISHED = True   # Sportmonks' written consent, 11 Dec 2026: derive
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 SM_FILE = DATA / "sportmonks" / "player_matches.csv"
+# Written by fetch_sportmonks.py when Sportmonks refuses or cannot be reached (the trial ends before 22 Dec 2026),
+# removed by its next successful run. While it is there, ratings.py keeps data/player_ratings.json as it is.
+# In data/sportmonks/, so gitignored like the rest of the local Sportmonks files.
+SM_NO_ACCESS = DATA / "sportmonks" / "NO_ACCESS"
 TOTALS_FILE = DATA / "players_sportmonks.csv"   # Sportmonks season totals: raw counts, local and gitignored, never committed
 IDENTITIES = DATA / "player_identities.csv"
 # FBref club spellings -> the names used in matches.csv (same list as the web app's FBREF_TEAM).
@@ -78,9 +82,15 @@ KEEPER_ONLY = {"saves", "goals_against", "pens_saved"}
 # row 1 the keeper, the last row the attack). Sportmonks' own four positions put holding midfielders with wingers and
 # centre-backs with full-backs; the line-up says what the manager asked him to do that match.
 # Strikers and wingers apart (11 Dec 2026, the user's decision, docs/PRESENTATION_SPEC.md round 2 B3).
-ROLES = ["GK", "CB", "FB", "CM", "AM", "ST", "W"]
+# Every rated group needs MIN_GROUP players in each scope (ratings.py stops otherwise; 14 Dec 2026, the user). A
+# smaller role is folded into its nearest group (MERGED): line_roles still says where he stood, the match rows carry
+# the merged group. Attacking midfielders (18 rated, 20 this season) go to wingers: closest on their per-90 profile
+# (standardised centroid distance 2.0, central midfielders 3.1, strikers 4.1) and four of their five jobs are wingers'.
+MIN_GROUP = 25
+MERGED = {"AM": "W"}
+ROLES = [r for r in ["GK", "CB", "FB", "CM", "AM", "ST", "W"] if r not in MERGED]
 ROLE_LABEL = {"GK": "goalkeeper", "CB": "centre-back", "FB": "full-back or wing-back", "CM": "central or defensive midfielder",
-              "AM": "attacking midfielder", "ST": "striker", "W": "winger"}
+              "ST": "striker", "W": "winger or attacking midfielder"}
 
 
 def line_roles(xi: list[tuple[int, int, int]]) -> dict[int, str]:
@@ -268,7 +278,7 @@ def match_rows(src: str) -> pd.DataFrame | None:
         role = {}
         for (fx, team), g in st.assign(r=rc[0], c=rc[1]).groupby(["fixture_id", "team"]):
             for p, r in line_roles(list(zip(g.r, g.c, g.player_id))).items():
-                role[(fx, p)] = r
+                role[(fx, p)] = MERGED.get(r, r)
         out["role"] = [role.get((f, p)) for f, p in zip(sm.fixture_id, sm.player_id)]
     # Duels and aerial duels contested (won plus lost: Sportmonks' own totals do not always add up), for success rates.
     out["duels_contested"] = out.duels_won + out.duels_lost

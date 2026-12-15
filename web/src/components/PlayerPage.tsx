@@ -203,7 +203,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
         )}
         {sources && <p className="sources">{sources}</p>}
       </div>
-      <DataCredit source={PR.source} minutes={PR.samples?.minutes} />
+      <DataCredit source={PR.source} minutes={PR.samples?.minutes} through={PR.through} />
       <Share card={card} />
 
       {view && <PlayerStats PR={PR} view={view} />}
@@ -299,7 +299,19 @@ function RoleRatings({ view }: { view: View }) {
           );
         })}
       </ul>
+      <RoleShare share={view.p.role_share} />
     </div>
+  );
+}
+
+/** The minutes behind his roles, as shares of his starting minutes (a share, not minutes: Sportmonks' terms). */
+function RoleShare({ share }: { share?: RatedPlayer["role_share"] }) {
+  const parts = Object.entries(share ?? {}).filter(([, v]) => v != null && v > 0) as [PosGroup, number][];
+  if (!parts.length) return null;
+  return (
+    <p className="muted role-share">
+      Where he started, by share of his starting minutes: {parts.map(([g, v]) => `${cap(GROUP_ONE[g])} ${v}%`).join(" · ")}.
+    </p>
   );
 }
 

@@ -84,7 +84,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
           {" "}resamples of his matches put it.
         </Info>
       </p>
-      <DataCredit source={data.source} minutes={data.samples?.minutes} />
+      <DataCredit source={data.source} minutes={data.samples?.minutes} through={data.through} />
       {n < SMALL_GROUP && <p className="freshness behind"><span><b>A small group: {n} {GROUP_PLURAL[group]}.</b>{" "}
         One player's figures move everyone's rating a lot here.</span></p>}
       <div className="controls" role="group" aria-label="Role">

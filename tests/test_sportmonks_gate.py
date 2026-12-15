@@ -26,10 +26,11 @@ import player_source  # noqa: E402
 APPS = ["data/app_data.json", "app/app_data.json", "web/public/app_data.json"]
 RAW = ["data/raw/sportmonks/x.json", "data/sportmonks/player_matches.csv", "data/players_sportmonks.csv"]
 # What a published rated player may carry: identity, FBref samples, and numbers derived from Sportmonks.
-PLAYER_KEYS = {"id", "player", "clubs", "seasons", "minutes", "main", "alt", "headline", "opp_elo", "per90", "groups", "ci", "big", "extra"}
+# role_share: per cent of his starting minutes in each role (derived; never the role minutes themselves).
+PLAYER_KEYS = {"id", "player", "clubs", "seasons", "minutes", "main", "alt", "headline", "role_share", "opp_elo", "per90", "groups", "ci", "big", "extra"}
 # Provisional ratings (450-899 minutes) and the season in progress: the same derived fields, fewer of them.
-PROVISIONAL_KEYS = {"id", "player", "clubs", "minutes", "main", "rating", "range", "per90", "groups", "ci"}
-SEASON_KEYS = {"id", "player", "clubs", "minutes", "main", "alt", "headline", "per90", "groups", "ci"}
+PROVISIONAL_KEYS = {"id", "player", "clubs", "minutes", "main", "role_share", "rating", "range", "per90", "groups", "ci"}
+SEASON_KEYS = {"id", "player", "clubs", "minutes", "main", "alt", "headline", "role_share", "per90", "groups", "ci"}
 
 
 def git(*args: str) -> list[str]:
@@ -94,6 +95,12 @@ class SportmonksTerms(unittest.TestCase):
             d = json.loads(text)
             pr = d if f.startswith("data/player_ratings") else d["player_ratings"]
             self.assertEqual(pr["samples"]["minutes"], "FBref", f)
+            for p in pr["players"] + pr["provisional"]["players"] + pr["season"]["players"]:
+                # shares of his starting minutes, whole per cent adding up to about 100: never minutes
+                share = p.get("role_share") or {}
+                self.assertTrue(all(isinstance(v, int) and 0 <= v <= 100 for v in share.values()), f"{f} {p['player']}: {share}")
+                if share:
+                    self.assertLessEqual(abs(sum(share.values()) - 100), len(share), f"{f} {p['player']}: shares {share}")
             for p in pr["players"]:
                 self.assertLessEqual(set(p), PLAYER_KEYS, f"{f} {p['player']}: unexpected fields")
                 self.assertFalse(p["id"].isdigit(), f"{f} {p['player']}: a Sportmonks ID is published")

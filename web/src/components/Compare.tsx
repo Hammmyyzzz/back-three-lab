@@ -265,7 +265,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
   return (
     <section>
       <PageHead><h1>{a} v {b}</h1></PageHead>
-      <DataCredit source={data.source} minutes={data.samples?.minutes} />
+      <DataCredit source={data.source} minutes={data.samples?.minutes} through={data.through} />
       <div className="controls">
         <Picker label="First player" value={a} names={names} onPick={setA} tone="a" />
         <Picker label="Second player" value={b} names={names} onPick={setB} tone="b" />

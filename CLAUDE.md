@@ -94,9 +94,15 @@ is parsed only as a baseline for the "Who benefits" comparison.
   `pipeline/player_identity.py` lists shared names; `tests/test_player_identity.py` fails if an id's clubs overlap in a
   season (two people merged), a published id is two Sportmonks players, or two ids would look alike on the page
 - `pipeline/ratings.py` → adds `player_ratings` (and writes `data/player_ratings.json`). On Sportmonks (live since 11 Dec 2026): players are rated within their line-up role
-  (`player_source.ROLES`: GK, CB, FB, CM central or defensive midfielder, AM attacking midfielder, ST striker, W winger (edges of a front line of 3+ and wide
+  (`player_source.ROLES`: GK, CB, FB, CM central or defensive midfielder, ST striker, W winger or attacking midfielder (edges of a front line of 3+ and wide
   midfielders are W);
-  `line_roles` reads each starter's `formation_field`; a player's role is where he started most minutes, a second one at 25%+). Each role is rated on its
+  `line_roles` reads each starter's `formation_field`; a player's role is where he started most minutes, a second one at 25%+).
+  Every role group needs `MIN_GROUP` (25) rated players over all seasons and this season, or ratings.py stops; a smaller one
+  is folded into its nearest group (`MERGED`: AM into W since 14 Dec 2026, the user: 18 and 20 players; closest per-90 profile,
+  four of five jobs shared; `line_roles` still returns AM, the match rows carry W). `role_share` on each published player:
+  per cent of his starting minutes in each role (a share, never minutes: Sportmonks' terms), shown on player pages.
+  Roles come from line-ups only; override one only with a source (14 Dec 2026 recheck: Valverde FB 53%, 15 starts incl.
+  the 2024/25 knockouts; Mauro Júnior CM 63% / FB 37%; both kept). `tests/test_ratings_access.py`. Each role is rated on its
   jobs (`COMPONENTS`: a job is the mean of its stats' percentiles in the role, over the stats he has a figure for; the
   rating is the jobs' weighted sum (`job_score`, mirrored in `sql/50_ratings.sql` via `rating_jobs`), weights in
   `JOB_WEIGHTS`; CB and FB have `team_defence` (club goals and shots on target conceded while on the pitch), AM, ST and W
@@ -112,7 +118,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
   the Season (`data/uefa_team_of_season.csv`): it is a check only (`validation`, AUC by season and role). The jobs are
   the sub-scores (`SUBSCORES`), shown on Compare, By position and player pages. On FBref (legacy) the old position
   ratings remain, with groups from FBref's first-listed position except where `data/position_overrides.csv` gives the
-  player's own club's position (official club site only, URL and date checked; `player_source.apply_overrides`: the club's
+  player's own club's position (kept as a sourced manual fallback, 14 Dec 2026, the user; official club site only, URL and date checked; `player_source.apply_overrides`: the club's
   group first, FBref's other listed one second; unconfirmed rows carry no group; `tests/test_position_overrides.py`): weights from a logistic regression on the TOTS picks (equal, non-negative or free, the simplest that
   tests best), no overall midfielder rating (`NO_OVERALL`). Every stat not rated still has percentiles and shows on
   Compare under "Not in the rating"; big chances created, chances created and through balls are `extra_stats` (`EXTRA`),
@@ -126,6 +132,12 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - 90% ranges: ratings.py bootstraps every player per-90 (all matches and v top 8) and the rating by match from
   `data/players_matches.csv`; `pipeline/team_ranges.py` → `team_ranges` (club goals for/against per match, for the
   Predictor). 2,000 resamples, seed 20261210. "Clear edge" only when ranges do not overlap. Run team_ranges after ratings
+- End of Sportmonks access (the user cancels the trial before 22 Dec 2026): `fetch_sportmonks.py` turns any failure (no
+  key, refused, no answer, a fixture the plan no longer covers) into a WARNING, keeps every saved file, writes
+  `data/sportmonks/NO_ACCESS` (gitignored; `player_source.SM_NO_ACCESS`) and exits 0; update_local.ps1 then skips the
+  extract, and ratings.py keeps `data/player_ratings.json` as it is (the same path CI takes). `through` in player_ratings
+  (the last complete round of the season in progress in the ratings) is shown by `DataCredit` on Compare, By position, player
+  pages and Methods: "Player ratings through Matchday 6". A run that reaches Sportmonks again removes the marker
 - `pipeline/fetch_sportmonks.py` per-match player stats for every main-draw match from Sportmonks (football API v3, league 2,
   key `SPORTMONKS_KEY` in `.env`, never printed; one request a second). Raw responses go to `data/raw/sportmonks/`
   (gitignored, never committed; resumes, never re-fetches). `pipeline/sportmonks_extract.py` → `data/sportmonks/`
