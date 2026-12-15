@@ -507,7 +507,7 @@ def _tokens(name: str) -> frozenset:
 
 def season_scoring() -> pd.DataFrame:
     """Every player's official goals, assists, matches and minutes per season (UEFA, data/players_uefa.csv, from
-    fetch_uefa_stats.py), with the site's player id and club name.
+    fetch_uefa_stats.py, removed 14 Dec 2026: frozen as last published), with the site's player id and club name.
 
     One row per season and player id. Each UEFA player is matched to FBref's row for that season (whose id the
     rest of the site uses): by the same words in the name, then by a shared surname at the same club, then by
@@ -615,7 +615,7 @@ def uefa_available(season: str) -> bool:
 
 
 def uefa_season_stats(season: str) -> pd.DataFrame:
-    """A season's player stats from UEFA's feed (data/players_uefa_stats.csv, fetch_uefa_stats.py) in FBref's columns
+    """A season's player stats from UEFA's feed (data/players_uefa_stats.csv, frozen as last published 14 Dec 2026) in FBref's columns
     (players_advanced.csv), keyed by the site's player id (pid), one row per player and club. Used for the season in
     progress: the feed runs to the latest match, FBref (no longer fetched) stops at Matchday 5 or 6. Columns the feed
     lacks are empty; keeper columns are filled for goalkeepers only, as on FBref. save_pct is FBref's formula,

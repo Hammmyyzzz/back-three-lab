@@ -1,4 +1,4 @@
-"""Goals, assists and matches on the site are UEFA's official figures (data/players_uefa.csv, fetch_uefa_stats.py),
+"""Goals, assists and matches on the site are UEFA's official figures (data/players_uefa.csv, frozen as last published),
 tied to the site's player ids by player_source.season_scoring.
 
 FBref (every player in every match) is the check: for the finished seasons its goals must equal UEFA's, player by

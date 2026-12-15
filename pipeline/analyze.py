@@ -266,7 +266,7 @@ FBREF_CLUB = player_source.FBREF_CLUB
 
 
 # ---------- Goals and assists: every player with one, per season and over all three (UEFA, official) ----------
-# UEFA's official figures (data/players_uefa.csv, fetch_uefa_stats.py), tied to the site's ids; FBref is the check
+# UEFA's official figures (data/players_uefa.csv; frozen since 14 Dec 2026: the feed is no longer fetched), tied to the site's ids; FBref is the check
 # (tests/test_scoring.py). The published top-50 leaderboards (data/players_*.csv) left out anyone below each cut.
 scoring = player_source.season_scoring()
 COLS = {"2024/25": ["id", "player", "club", "position", "apps", "minutes", "goals", "penalties", "assists"],

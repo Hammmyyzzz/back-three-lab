@@ -12,9 +12,10 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - `pipeline/analyze.py` → `data/app_data.json` (team tables, Elo, regressions, all-seasons, format effect)
   and `players.coverage` (how far this season's stats run, worked out from minutes; `stats_source` UEFA; `scoring`: UEFA's matchday). Goals,
   assists and matches (players' season lists and `all`) are UEFA's official figures for every player (11 Dec 2026, the
-  user: the published top-50 leaderboards left Raphinha and others short). `pipeline/fetch_uefa_stats.py` reads UEFA's
-  public stats feed (compstats.uefa.com, the one behind uefa.com's statistics pages; it sorts by the first stat asked
-  for; it also gives UEFA's official minutes, which the Players page's goals/assists per 90 use, 270+ minutes, so count
+  user: the published top-50 leaderboards left Raphinha and others short). **No longer fetched (14 Dec 2026, the user: we don't
+  scrape UEFA.com or its internal APIs; never add a fetch from uefa.com or compstats.uefa.com).** The fetcher
+  (`fetch_uefa_stats.py`, which read compstats.uefa.com, the undocumented API behind uefa.com's statistics pages) is
+  removed; the two CSVs below stay as last published (through Matchday 6). They hold UEFA's official minutes, which the Players page's goals/assists per 90 use, 270+ minutes, so count
   and minutes come from one source; save % keeps 450) → `data/players_uefa.csv` (facts only, committed); update_live.py refreshes the current season before each
   rebuild (a feed failure only warns). `player_source.season_scoring` ties each UEFA player to the site's id (name
   words, then same club, then `UEFA_IDS` by hand). `tests/test_scoring.py` checks it against FBref (finished seasons'
