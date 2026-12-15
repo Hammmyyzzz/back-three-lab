@@ -157,7 +157,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
   and role, opponent factor from each league's own Elo, all three seasons (900+) and 2026/27 (450+); a role under
   `MIN_GROUP` in a scope is not rated there (`unrated_roles`: one season's goalkeepers); Celta v Real Sociedad
   (21 Dec 2024) has no line-up drawing, so its starters take their primary role (the user). Matches against the
-  league's top 8 by Elo (season end; to date for 2026/27) count 1.5 times; 90% ranges (`*_ci`) from resampling each
+  league's top 6 by Elo (season end; to date for 2026/27; the user, 14 Dec 2026: 8 is 40% of a 20-club league) count 1.5 times; 90% ranges (`*_ci`) from resampling each
   player's matches 2,000 times (seed 20261210), every per 90, percentile, job score and rating recomputed. The rating definitions (stats, jobs, weights) live in `pipeline/rating_spec.py`, shared with ratings.py
   and build_db.py. League pages, when allowed, credit "Data provided by the Sportmonks Football API"; no badges or logos
 - `pipeline/build_db.py` → `data/backthree.duckdb` (gitignored, rebuilt every run and in CI): the cleaned CSVs (published

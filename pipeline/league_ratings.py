@@ -11,7 +11,7 @@ passing volume, team defence, how blanks are read, later-season stats):
   - figures are pulled towards the role's average, trusted halfway at the scope's minutes; each stat is a percentile
     among the role's rated players in the same league; a job is the mean of its stats' percentiles; the rating is
     the jobs' weighted sum as a percentile among the role.
-  - matches against the league's top 8 by Elo count 1.5 times, and 90% ranges come from resampling each player's
+  - matches against the league's top 6 by Elo count 1.5 times, and 90% ranges come from resampling each player's
     matches (2,000 times, every per 90, percentile, job score and rating recomputed).
 
 Two scopes per league: all three seasons (900+ minutes, halfway at 900) and 2026/27 alone (450+, halfway at 450).
@@ -47,10 +47,10 @@ NAMES = {"premier-league": "Premier League", "la-liga": "La Liga", "bundesliga":
 CURRENT = "2026/27"
 SCOPES = {"all": (None, 900, 900), "season": (CURRENT, 450, 450)}   # season filter, min minutes, halfway minutes
 ELO_K, HOME_ADV, ELO_START = 32, 60, 1500.0
-# As the Champions League ratings: every stat in a match against one of the league's top 8 by Elo (end of season; to
+# As the Champions League ratings: every stat in a match against one of the league's top 6 by Elo (end of season; to
 # date for the season in progress) counts 1.5 times in the rated figures (shown per 90s stay unweighted), and 90% ranges
 # come from resampling each player's matches 2,000 times.
-TOP_N, BIG_WEIGHT = 8, 1.5
+TOP_N, BIG_WEIGHT = 6, 1.5
 BOOT_N, BOOT_SEED, BOOT_CI = 2000, 20261210, (5, 95)
 CREDIT = "Data provided by the Sportmonks Football API"
 
@@ -74,7 +74,7 @@ ELO_COEF = float(json.loads((ROOT / "data" / "predictor.json").read_text(encodin
 
 def opponent_factor(league: str) -> tuple[dict[tuple[str, str], float], dict[str, set]]:
     """(season, club) -> the opponent factor: Elo over the league's matches in date order, each club's mean opponent
-    pre-match Elo in the season, against the league's mean; and each season's top 8 by Elo after its last match."""
+    pre-match Elo in the season, against the league's mean; and each season's top TOP_N by Elo after its last match."""
     m = pd.read_csv(LDATA / league / "matches.csv").sort_values(["date", "fixture_id"], kind="stable")
     elo: dict[str, float] = {}
     opp, end = [], {}
@@ -319,7 +319,7 @@ def main() -> None:
               "leagues": {}}
     for league in LEAGUES:
         rows = rows_of(league)
-        lg = {"name": NAMES[league], "through": str(rows.date.max()), "top8": rows.attrs["top"]}
+        lg = {"name": NAMES[league], "through": str(rows.date.max()), "top": rows.attrs["top"]}
         for scope, (season, mn, k) in SCOPES.items():
             sub = rows if season is None else rows[rows.season == season]
             players, sizes, small = rate(sub, mn, k, np.random.default_rng(BOOT_SEED))
