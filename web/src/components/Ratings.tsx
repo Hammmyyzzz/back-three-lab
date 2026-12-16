@@ -79,12 +79,13 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
           {sc === "season" ? ` in ${season!.season}` : " in the new format"}{withSecond && nSecond ? `, plus ${nSecond} listed here in a second role (marked)` : ""}.
           {" "}Each role is rated on its jobs (the columns, each out of 100 among the role), weighted as on the Methods page, and every
           {" "}count is adjusted for the strength of the opponent; matches against the season's top 8 count {data.big_weight ?? 1.5} times.
-          {" "}Players with few minutes are pulled towards the role's average, halfway at {sc === "season" ? season!.halfway_minutes : data.halfway_minutes ?? 900} minutes.
+          {" "}Players with few minutes are pulled towards {data.league_prior?.used ? "their own top-5 league figures (or the role's average if they have none)" : "the role's average"},
+          {" "}halfway at {sc === "season" ? season!.halfway_minutes : data.halfway_minutes ?? 900} minutes.
           {" "}It cannot see positioning, pressing or chance quality. {SEPARATE_ROLES} Under each rating, its likely range: where 90% of
           {" "}resamples of his matches put it.
         </Info>
       </p>
-      <DataCredit source={data.source} minutes={data.samples?.minutes} through={data.through} />
+      <DataCredit source={data.source} minutes={data.samples?.minutes} through={data.through} league={!!data.league_prior?.used} />
       {n < SMALL_GROUP && <p className="freshness behind"><span><b>A small group: {n} {GROUP_PLURAL[group]}.</b>{" "}
         One player's figures move everyone's rating a lot here.</span></p>}
       <div className="controls" role="group" aria-label="Role">

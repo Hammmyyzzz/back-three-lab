@@ -142,6 +142,8 @@ export interface RatedPlayer {
   /** The minutes behind his role: his share (whole per cent) of the minutes he started in each role, most first. A
    *  share, not minutes: those would be Sportmonks figures, and its terms allow derived numbers only. */
   role_share?: Partial<Record<PosGroup, number>> | null;
+  /** Pulled towards his own top-5 league figures instead of the role's average (league_prior on PlayerRatings). */
+  league_prior?: boolean;
   per90: Record<string, number | null>;               // raw per-90 (save_pct is a percentage)
   groups: Partial<Record<PosGroup, RatedGroup>>;      // main group, plus the second role if any
   // Against each season's top-8 Elo clubs, from FBref match reports; null when those were not fetched.
@@ -228,6 +230,10 @@ export interface PlayerRatings {
   /** Top-8 matches count big_weight times in the ratings; rated figures are pulled towards the role's average,
    *  trusted halfway at halfway_minutes (weighted). pop_size: rated players per role (main role). */
   big_weight?: number; halfway_minutes?: number;
+  /** Players with top-5 league matches are pulled towards their own league figures, on the CL scale, instead of the
+   *  role's average (league figures trusted halfway at halfway_minutes); `test`: the held-out check it was kept on. */
+  league_prior?: { used: boolean; halfway_minutes: number; leagues: string[]; credit: string;
+                   test: { method: string; before: number; after: number; splits_better: number; splits: number } };
   pop_size?: Partial<Record<PosGroup, number>>;
   /** 450-899 minutes: a provisional rating in his main role, measured against the rated players (player pages only). */
   provisional?: { min_minutes: number; players: ProvisionalPlayer[] };
@@ -239,11 +245,15 @@ export interface ProvisionalPlayer {
   id: string; player: string; clubs: string[]; minutes: number | null; main: PosGroup;
   role_share?: Partial<Record<PosGroup, number>> | null;
   rating: number | null; range: Range;
+  /** Pulled towards his own top-5 league figures instead of the role's average (league_prior on PlayerRatings). */
+  league_prior?: boolean;
   per90: Record<string, number | null>; groups: Partial<Record<PosGroup, RatedGroup>>; ci: PlayerCI;
 }
 export interface SeasonPlayer {
   id: string; player: string; clubs: string[]; minutes: number | null; main: PosGroup; alt: PosGroup | null; headline: PosGroup;
   role_share?: Partial<Record<PosGroup, number>> | null;
+  /** Pulled towards his own top-5 league figures instead of the role's average (league_prior on PlayerRatings). */
+  league_prior?: boolean;
   per90: Record<string, number | null>; groups: Partial<Record<PosGroup, RatedGroup>>; ci: PlayerCI;
 }
 

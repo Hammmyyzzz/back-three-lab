@@ -111,7 +111,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
   rating is the jobs' weighted sum (`job_score`, mirrored in `sql/50_ratings.sql` via `rating_jobs`), weights in
   `JOB_WEIGHTS`; CB and FB have `team_defence` (club goals and shots on target conceded while on the pitch), AM, ST and W
   `work_rate`). Ratings are built from match rows (`pm_played`): every count opponent-adjusted by a club-season factor,
-  top-8 matches weighted `BIG_WEIGHT` (1.5), figures pulled towards the role mean halfway at `K_FULL` (900) weighted
+  top-8 matches weighted `BIG_WEIGHT` (1.5), figures pulled towards a target (the role mean; for a player with top-5 league matches his own league figure on the CL scale, `pipeline/league_prior.py`, the user 15 Dec 2026, kept on a held-out split-half test: Spearman 0.357 -> 0.439, 30 of 30 splits; mirrored in `sql/50_ratings.sql` via `rating_league_rel`; `league_prior` flag on each published player, credit "Data provided by the Sportmonks Football API" via `DataCredit league`) halfway at `K_FULL` (900) weighted
   minutes, values rounded to 9 places so SQL ties match. `Scope` runs this for the full list, `provisional` (450-899
   minutes, measured against the rated players, player pages only) and `season` (current season, 270+, halfway at 270).
   `headline` is the better-rated of main and alt; `rank` gives each stat's place ("4 of 77" with `pop_size`). CM and AM creating include chances created and big chances created
@@ -148,8 +148,12 @@ is parsed only as a baseline for the "Who benefits" comparison.
   (gitignored until published): `player_matches.csv`, `coverage.csv` (share of matches and player-matches with each stat),
   `unmatched.csv` (players with no FBref name match, with club and minutes; only used for the Team of the Season labels).
   Fixtures are tied to matches.csv by date and score; fixtures played but not yet in matches.csv are left out
-- Top 5 leagues (local only, 14 Dec 2026): nothing league-derived is committed or published until Sportmonks confirms
-  in writing that its terms cover league data (the user will say). `pipeline/fetch_sportmonks_leagues.py` (Premier
+- Top 5 leagues (14 Dec 2026): Sportmonks confirmed in writing that its terms cover league data (the user, 15 Dec
+  2026, reply to the league-terms email): the same four conditions (store locally; publish derived numbers only, which
+  may stay up after the plan ends; no raw counts, match-by-match values, raw data or token in the repo; credit "Data
+  provided by the Sportmonks Football API" linked). Unlike the CL data, each player's Sportmonks total minutes and match
+  count MAY be shown as the sample size behind a league rating. Nothing changes for the CL figures already published.
+  The user's order: league data first improves the CL ratings (kept only if a held-out test says so), league pages after. `pipeline/fetch_sportmonks_leagues.py` (Premier
   League, La Liga, Bundesliga, Serie A, Ligue 1; 2024/25-2026/27) → `data/raw/sportmonks/leagues/` (gitignored);
   `pipeline/sportmonks_league_extract.py` → `data/sportmonks/leagues/<league>/` (player_matches.csv in the CL extractor's
   columns, matches.csv; one player under two Sportmonks IDs at the same club is merged and printed);

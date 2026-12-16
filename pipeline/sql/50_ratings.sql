@@ -160,18 +160,24 @@ SELECT pid, main AS grp FROM rating_players
 UNION
 SELECT pid, alt FROM rating_players WHERE alt <> main AND alt IN (SELECT DISTINCT grp FROM rating_features);
 
--- Each role's rated figures pulled towards that role's average (the mean over its own players), trusted halfway at
--- params.halfway weighted minutes: (wmin x rated + halfway x mean) / (wmin + halfway).
+-- Each role's rated figures pulled towards a target, trusted halfway at params.halfway weighted minutes:
+-- (wmin x rated + halfway x target) / (wmin + halfway). The target is the role's average (the mean over its own
+-- players), or for a player with top-5 league matches his league figure on the CL scale (rating_league_rel, from
+-- league_prior.py): the average x his ratio for a count, the average + his difference for a rate.
 CREATE OR REPLACE TABLE rating_role_mean AS
 SELECT p.main AS grp, v.stat, avg(v.rated) AS mu
 FROM rating_players p JOIN rating_values v USING (pid) GROUP BY ALL;
 
 CREATE OR REPLACE TABLE rating_pulled AS
 SELECT g.grp, v.pid, v.stat, v.direction, v.raw,
-       round_even((v.wmin * v.rated + (SELECT halfway FROM params) * mu.mu) / (v.wmin + (SELECT halfway FROM params)), 9) AS rated
+       round_even((v.wmin * v.rated + (SELECT halfway FROM params) * t.target) / (v.wmin + (SELECT halfway FROM params)), 9) AS rated
 FROM (SELECT DISTINCT grp FROM rating_features) g
 JOIN rating_values v ON TRUE
-JOIN rating_role_mean mu ON mu.grp = g.grp AND mu.stat = v.stat;
+JOIN rating_role_mean mu ON mu.grp = g.grp AND mu.stat = v.stat
+LEFT JOIN rating_league_rel lr ON lr.pid = v.pid AND lr.grp = g.grp AND lr.stat = v.stat
+CROSS JOIN LATERAL (
+    SELECT coalesce(round_even(CASE lr.kind WHEN 'add' THEN mu.mu + lr.rel WHEN 'mul' THEN mu.mu * lr.rel END, 9), mu.mu) AS target
+) t;
 
 -- Share of the role's players below each value, ties counting half (0-100), both for the raw per-90 (shown) and the
 -- pulled rated figure (used by the rating). Population: players whose main role it is.

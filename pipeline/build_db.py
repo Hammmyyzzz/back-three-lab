@@ -30,6 +30,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import player_source  # noqa: E402
 import rating_spec  # noqa: E402
+import league_prior  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -139,6 +140,11 @@ def load(con: duckdb.DuckDBPyConnection, app: dict) -> None:
     pm = player_source.match_rows(rating_source())
     if pm is not None:
         tables["player_matches"] = with_row(pm)
+    # League prior (league_prior.py): what each player's rated figures are pulled towards, relative to his league's role
+    # average; empty without the league files (the SQL then pulls towards role averages, as ratings.py does).
+    used = (app["player_ratings"].get("league_prior") or {}).get("used")
+    tables["rating_league_rel"] = (league_prior.relative() if used else pd.DataFrame(columns=league_prior.COLUMNS)).astype(
+        {"pid": "object", "grp": "object", "stat": "object", "kind": "object", "rel": "float64"})
     for name, df in tables.items():
         con.register("_df", df)
         con.execute(f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM _df")

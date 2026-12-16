@@ -28,7 +28,8 @@ On Sportmonks (the ratings source since its written consent of 11 Dec 2026) step
 are grouped by line-up role (player_source.ROLES, from where each started), each role is rated on its jobs (COMPONENTS,
 weighted by JOB_WEIGHTS; a job is the mean of the percentiles it has a figure for), defensive and
 passing-volume counts are possession-adjusted (the _padj columns), every count is opponent-adjusted per club-season,
-top-8 matches count BIG_WEIGHT times, figures are pulled towards the role mean (halfway at K_FULL weighted minutes),
+top-8 matches count BIG_WEIGHT times, figures are pulled towards the role mean, or a player's own top-5 league
+figures where he has them (league_prior.py; halfway at K_FULL weighted minutes),
 450-899 minute players get a provisional rating and the current season is rated on its own (Scope), and nothing is fitted to the Team of the Season,
 which is kept as a check (validation). Sportmonks' terms allow derived numbers only, so the output carries per-90s,
 percentiles, ratings, ranges and roles, while each player's id, minutes and match counts come from FBref
@@ -47,6 +48,7 @@ from scipy.optimize import minimize
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
+import league_prior
 import player_source
 import rating_spec
 
@@ -537,7 +539,8 @@ class Scope:
     """One set of ratings: the match rows it uses, who is rated (min_minutes+), how strongly small samples are pulled
     to the average (k), and everyone else measured against those players without joining them (provisional)."""
 
-    def __init__(self, rows: pd.DataFrame, min_minutes: int, k: float, min_measured: int | None = None):
+    def __init__(self, rows: pd.DataFrame, min_minutes: int, k: float, min_measured: int | None = None,
+                 league: pd.DataFrame | None = None):
         self.rows, self.k = rows, k
         g = rows.groupby("pid")
         self.minutes = g.minutes.sum()
@@ -571,7 +574,11 @@ class Scope:
         self.pop = {g_: self.ids[self.main[self.ids] == g_] for g_ in GROUPS}
         # Each role's figures pulled towards that role's average (of its rated players), for everyone in the scope.
         self.mu = {g_: {k_: float(self.rated.loc[self.pop[g_], k_].mean()) for k_ in FEATURES[g_]} for g_ in GROUPS}
-        self.adj = {g_: pd.DataFrame({k_: shrink(self.rated[k_], self.wmin[k_], self.mu[g_][k_], k) for k_ in FEATURES[g_]}).round(9)
+        # What each figure is pulled towards: the role's average, or for a player with top-5 league matches his own
+        # league figure on the CL scale (league_prior.py; the user, 15 Dec 2026).
+        self.target = league_prior.targets(league if league is not None else pd.DataFrame(columns=league_prior.COLUMNS),
+                                           self.mu, sums.index)
+        self.adj = {g_: pd.DataFrame({k_: shrink(self.rated[k_], self.wmin[k_], self.target[g_][k_], k) for k_ in FEATURES[g_]}).round(9)
                     for g_ in GROUPS}
         self.pop_raw = {(g_, k_): sorted_pop(self.raw.loc[self.pop[g_], k_], STATS[k_][1]) for g_ in GROUPS for k_ in STATS}
         self.pop_adj = {(g_, k_): sorted_pop(self.adj[g_].loc[self.pop[g_], k_], STATS[k_][1]) for g_ in GROUPS for k_ in FEATURES[g_]}
@@ -663,7 +670,7 @@ class Scope:
             P = []
             for k_ in FEATURES[g]:
                 v, den = adj_b[k_]
-                v = shrink(v, den, self.mu[g][k_], self.k) if present.get(k_, False) else np.full(BOOT_N, np.nan)
+                v = shrink(v, den, self.target[g][k_].get(p, self.mu[g][k_]), self.k) if present.get(k_, False) else np.full(BOOT_N, np.nan)
                 if k_ in SEASONAL:
                     v = np.where(W @ rows[SEASONAL[k_]].to_numpy(float) >= SEASONAL_MIN, v, np.nan) if present.get(k_, False) else v
                 P.append(pct_sorted(v, self.pop_adj[(g, k_)], STATS[k_][1]))
@@ -694,8 +701,20 @@ class Scope:
         return best
 
 
-full = Scope(pm_played, MIN_RATED, K_FULL, MIN_PROVISIONAL)
-season_scope = Scope(pm_played[pm_played.season == CURRENT], SEASON_MIN, SEASON_MIN)
+# League prior (league_prior.py): all three seasons' league matches for the full ratings, this season's for this season's.
+LEAGUE_PRIOR = league_prior.available()
+if ROLE_BASED and not LEAGUE_PRIOR:
+    print("WARNING: no top-5 league files (data/sportmonks/leagues/); ratings pulled towards role averages only")
+league_rel = {"all": league_prior.relative() if ROLE_BASED else None,
+              "season": league_prior.relative(CURRENT) if ROLE_BASED else None}
+full = Scope(pm_played, MIN_RATED, K_FULL, MIN_PROVISIONAL, league=league_rel["all"])
+season_scope = Scope(pm_played[pm_played.season == CURRENT], SEASON_MIN, SEASON_MIN, league=league_rel["season"])
+if ROLE_BASED and LEAGUE_PRIOR:
+    print(f"League prior: {league_rel['all'].pid.nunique()} players with top-5 league figures "
+          f"({len(set(league_rel['all'].pid) & set(full.ids))} of {len(full.ids)} rated); this season "
+          f"{len(set(league_rel['season'].pid) & set(season_scope.ids))} of {len(season_scope.ids)}")
+# Who is pulled towards his own league figures (shown on his player page), per scope.
+with_league = {sc: set(r.pid) if r is not None else set() for sc, r in league_rel.items()}
 pop = full.pop
 if ROLE_BASED:   # every role group needs player_source.MIN_GROUP players, or it is folded in (player_source.MERGED)
     small = {(where, g): len(sc.pop[g]) for where, sc in (("all seasons", full), (CURRENT, season_scope)) for g in GROUPS
@@ -832,6 +851,7 @@ for name in sorted(full.ids, key=lambda i: (label[i], i)):   # name: the pid
         "ci": ci,
         "big": big,
         "extra": extra_of.get(name) if EXTRA else None,
+        "league_prior": name in with_league["all"],
     })
 
 # Provisional ratings (player pages only): MIN_PROVISIONAL to MIN_RATED minutes, measured in his main role against the
@@ -844,7 +864,7 @@ for name in sorted(full.measured, key=lambda i: (label[i], i)):
     provisional.append({"id": name, "player": label[name], "clubs": clubs_of[name], "minutes": int(full.minutes[name]),
                         "main": g, "role_share": full.share.get(name), "rating": grp["rating"], "range": ci["rating"].get(g),
                         "per90": {k: None if pd.isna(full.raw.at[name, k]) else round(float(full.raw.at[name, k]), 3) for k in STATS},
-                        "groups": {g: grp}, "ci": ci})
+                        "groups": {g: grp}, "ci": ci, "league_prior": name in with_league["all"]})
 
 # This season: the season in progress on its own, SEASON_MIN+ minutes, pulled halfway at SEASON_MIN.
 season_players = []
@@ -860,6 +880,7 @@ for name in sorted(season_scope.ids, key=lambda i: (label[i], i)):
         "alt": season_scope.alt[name] if season_scope.alt[name] in GROUPS and season_scope.alt[name] != season_scope.main[name] else None,
         "headline": season_scope.headline(groups),
         "role_share": season_scope.share.get(name),
+        "league_prior": name in with_league["season"],
         "per90": {k: None if pd.isna(season_scope.raw.at[name, k]) else round(float(season_scope.raw.at[name, k]), 3) for k in STATS},
         "groups": groups,
         "ci": season_scope.boot(name, season_scope.groups_of(name)),
@@ -945,6 +966,13 @@ result = {
     # Weighting (docs/PRESENTATION_SPEC.md): top-8 matches count big_weight times; rated figures pulled towards the
     # role's average, trusted halfway at halfway_minutes (weighted minutes).
     "big_weight": BIG_WEIGHT, "halfway_minutes": K_FULL,
+    # A player with top-5 league matches is pulled towards his own league figure on the CL scale instead of the role's
+    # average (league_prior.py; the user, 15 Dec 2026; the held-out test it was kept on in `test`).
+    "league_prior": {"used": bool(ROLE_BASED and LEAGUE_PRIOR), "halfway_minutes": league_prior.K_LEAGUE,
+                     "leagues": list(league_prior.LR.NAMES.values()), "credit": league_prior.LR.CREDIT,
+                     "test": {"method": "CL matches split at random in halves, 30 splits; Spearman between the rating "
+                                        "from one half and the role-average rating from the other",
+                              "before": 0.357, "after": 0.439, "splits_better": 30, "splits": 30}},
     "pop_size": {g: int(len(pop[g])) for g in GROUPS},
     "stats": {k: {"label": v[0], "lower_is_better": v[1] < 0, "opponent_adjusted": v[2], "possession_adjusted": k in POSS,
                   # per 90 of the minutes in matches that record it, from the first season that does (2025/26)

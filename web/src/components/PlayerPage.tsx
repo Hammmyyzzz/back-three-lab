@@ -203,7 +203,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
         )}
         {sources && <p className="sources">{sources}</p>}
       </div>
-      <DataCredit source={PR.source} minutes={PR.samples?.minutes} through={PR.through} />
+      <DataCredit source={PR.source} minutes={PR.samples?.minutes} through={PR.through} league={!!PR.league_prior?.used} />
       <Share card={card} />
 
       {view && <PlayerStats PR={PR} view={view} />}
@@ -300,6 +300,7 @@ function RoleRatings({ view }: { view: View }) {
         })}
       </ul>
       <RoleShare share={view.p.role_share} />
+      {view.p.league_prior && <p className="muted role-share">Pulled towards his top-5 league figures, not the role's average (see Methods).</p>}
     </div>
   );
 }

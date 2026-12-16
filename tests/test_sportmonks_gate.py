@@ -27,10 +27,10 @@ APPS = ["data/app_data.json", "app/app_data.json", "web/public/app_data.json"]
 RAW = ["data/raw/sportmonks/x.json", "data/sportmonks/player_matches.csv", "data/players_sportmonks.csv"]
 # What a published rated player may carry: identity, FBref samples, and numbers derived from Sportmonks.
 # role_share: per cent of his starting minutes in each role (derived; never the role minutes themselves).
-PLAYER_KEYS = {"id", "player", "clubs", "seasons", "minutes", "main", "alt", "headline", "role_share", "opp_elo", "per90", "groups", "ci", "big", "extra"}
+PLAYER_KEYS = {"id", "player", "clubs", "seasons", "minutes", "main", "alt", "headline", "role_share", "opp_elo", "per90", "groups", "ci", "big", "extra", "league_prior"}
 # Provisional ratings (450-899 minutes) and the season in progress: the same derived fields, fewer of them.
-PROVISIONAL_KEYS = {"id", "player", "clubs", "minutes", "main", "role_share", "rating", "range", "per90", "groups", "ci"}
-SEASON_KEYS = {"id", "player", "clubs", "minutes", "main", "alt", "headline", "role_share", "per90", "groups", "ci"}
+PROVISIONAL_KEYS = {"id", "player", "clubs", "minutes", "main", "role_share", "rating", "range", "per90", "groups", "ci", "league_prior"}
+SEASON_KEYS = {"id", "player", "clubs", "minutes", "main", "alt", "headline", "role_share", "per90", "groups", "ci", "league_prior"}
 
 
 def git(*args: str) -> list[str]:
@@ -101,6 +101,8 @@ class SportmonksTerms(unittest.TestCase):
                 self.assertTrue(all(isinstance(v, int) and 0 <= v <= 100 for v in share.values()), f"{f} {p['player']}: {share}")
                 if share:
                     self.assertLessEqual(abs(sum(share.values()) - 100), len(share), f"{f} {p['player']}: shares {share}")
+                # pulled towards his own top-5 league figures (league_prior.py): a yes/no, never a league count
+                self.assertIsInstance(p.get("league_prior", False), bool, f"{f} {p['player']}: league_prior")
             for p in pr["players"]:
                 self.assertLessEqual(set(p), PLAYER_KEYS, f"{f} {p['player']}: unexpected fields")
                 self.assertFalse(p["id"].isdigit(), f"{f} {p['player']}: a Sportmonks ID is published")

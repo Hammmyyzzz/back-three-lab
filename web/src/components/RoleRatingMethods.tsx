@@ -18,7 +18,7 @@ export function RoleRatingText({ data }: { data: AppData }) {
     const lo = Math.min(...Object.values(w));
     return Object.keys(w).filter((s) => w[s] > lo + 1e-9).map((s) => PR.scores?.[g]?.[s]?.label.toLowerCase() ?? s);
   };
-  const big = PR.big_weight ?? 1.5, halfway = PR.halfway_minutes ?? 900;
+  const big = PR.big_weight ?? 1.5, halfway = PR.halfway_minutes ?? 900, LP = PR.league_prior;
   const tsLinks = [...new Map(PR.team_of_season.map((t) => [t.season, t.source_url])).entries()];
   const V = PR.validation;
   return (
@@ -90,6 +90,13 @@ export function RoleRatingText({ data }: { data: AppData }) {
       <p>
         <b>Pulled towards the average.</b> A few good matches can put a player at the top of a short list, so each figure is
         pulled towards the role's average, trusted halfway at {num(halfway)} weighted minutes and more the longer he plays.
+        {LP?.used && <>{" "}A player who also plays in the {LP.leagues.slice(0, -1).join(", ")} or {LP.leagues.at(-1)} is pulled towards his
+        {" "}own league figures instead, rated the same way within his league and role and put on the Champions League scale
+        {" "}(a player at his league's average for the role counts as the Champions League average; the five leagues count as
+        {" "}equally strong). Players from other leagues keep the role's average. We kept this because it predicts Champions
+        {" "}League matches the rating has not seen better: splitting each player's matches at random into halves, the rating from one
+        {" "}half agreed with the other half at {LP.test.after.toFixed(2)} instead of {LP.test.before.toFixed(2)} (rank correlation), better
+        {" "}in {LP.test.splits_better} of {LP.test.splits} splits.</>}
         Players with {PR.provisional?.min_minutes ?? 450} to {PR.min_minutes - 1} minutes get a provisional rating on their own page,
         measured against the rated players without joining them, so no other rating moves.
         {PR.season && <>{" "}The This season view rates {PR.season.season} on its own: {PR.season.min_minutes}+ minutes, pulled halfway at
