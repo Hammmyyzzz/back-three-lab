@@ -124,6 +124,8 @@ export const jobLabel = (data: PlayerRatings, g: PosGroup, s: string) => {
   const d = data.scores?.[g]?.[s], w = data.weights[g]?.components;
   if (!d) return s;
   const n = w ? Object.values(w) : [];
+  // A flexible pair (attacking midfielders' creating and scoring): the player's stronger one counts double.
+  if (data.weights[g]?.flex?.includes(s)) return `${d.label} (double if his stronger)`;
   return `${d.label}${w && n.length && w[s] > Math.min(...n) + 1e-9 ? " (counts double)" : ""}`;
 };
 

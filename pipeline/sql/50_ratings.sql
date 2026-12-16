@@ -214,6 +214,18 @@ WITH jobs AS (
     JOIN rating_scores sc ON sc.grp = p.grp AND sc.stat = p.stat
     JOIN rating_jobs j ON j.grp = sc.grp AND j.score = sc.score
     GROUP BY ALL
+),
+-- rating_flex (rating_spec.FLEX): in these roles the pair's weights swap for a player whose second job's figure is
+-- higher than the first's (an attacking midfielder's stronger of creating and scoring counts double).
+flexed AS (
+    SELECT j.*,
+           CASE WHEN f.grp IS NOT NULL AND j.score IN (f.a, f.b)
+                     AND max(CASE WHEN j.score = f.b THEN j.mean END) OVER w > max(CASE WHEN j.score = f.a THEN j.mean END) OVER w
+                THEN CASE WHEN j.score = f.a THEN max(CASE WHEN j.score = f.b THEN j.weight END) OVER w
+                          ELSE max(CASE WHEN j.score = f.a THEN j.weight END) OVER w END
+                ELSE j.weight END AS w_eff
+    FROM jobs j LEFT JOIN rating_flex f ON f.grp = j.grp
+    WINDOW w AS (PARTITION BY j.pid, j.grp)
 )
 SELECT pid, grp,
        CASE WHEN count(pct_rated) = count(*)
@@ -221,19 +233,19 @@ SELECT pid, grp,
 FROM rating_percentiles WHERE (SELECT count(*) FROM rating_jobs) = 0 GROUP BY ALL
 UNION ALL
 SELECT pid, grp,
-       CASE WHEN bool_and(n > 0) THEN list_reduce(list(weight * mean ORDER BY ord), lambda a, b: a + b, 0.0) END AS score
-FROM jobs GROUP BY ALL;
+       CASE WHEN bool_and(n > 0) THEN list_reduce(list(w_eff * mean ORDER BY ord), lambda a, b: a + b, 0.0) END AS score
+FROM flexed GROUP BY ALL;
 
--- Sample-size discount (ratings.py SAMPLE_HALF, params.sample_halfway; 0: none): each score pulled towards the role's
--- mean score (over its own players) by his minutes, mu + (score - mu) x minutes / (minutes + sample_halfway).
+-- Sample-size discount (ratings.py SAMPLE_FULL, params.sample_full; 0: none): each score pulled towards the role's
+-- mean score (over its own players) by his minutes, mu + (score - mu) x least(1, minutes / sample_full).
 CREATE OR REPLACE TABLE rating_score_mean AS
 SELECT s.grp, avg(s.score) AS mu
 FROM rating_scores_raw s JOIN rating_players rp ON rp.pid = s.pid AND rp.main = s.grp GROUP BY ALL;
 
 CREATE OR REPLACE TABLE rating_scores_final AS
 SELECT s.pid, s.grp,
-       CASE WHEN (SELECT sample_halfway FROM params) > 0 AND (SELECT count(*) FROM rating_jobs) > 0
-            THEN m.mu + (s.score - m.mu) * rp.minutes / (rp.minutes + (SELECT sample_halfway FROM params))
+       CASE WHEN (SELECT sample_full FROM params) > 0 AND (SELECT count(*) FROM rating_jobs) > 0
+            THEN m.mu + (s.score - m.mu) * least(1.0, rp.minutes / (SELECT sample_full FROM params))
             ELSE s.score END AS score
 FROM rating_scores_raw s
 JOIN rating_players rp ON rp.pid = s.pid

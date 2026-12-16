@@ -75,8 +75,11 @@ SM_COLUMNS = {
     "big_chances_missed": "big_chances_missed", "touches": "touches", "dispossessed": "dispossessed",
     "duels_lost": "duels_lost", "chances_created": "chances_created", "through_balls": "through_balls",
     "aerials_lost": "aerials_lost", "dribbled_past": "dribbled_past",
+    # 16 Dec 2026: errors that led to an opponent's shot, and a keeper's claimed crosses (recorded in two-thirds to
+    # four-fifths of matches in every competition and season; a blank is a zero where the match records it).
+    "error_lead_to_shot": "errors_to_shot", "good_high_claim": "high_claims",
 }
-KEEPER_ONLY = {"saves", "goals_against", "pens_saved"}
+SM_KEEPER_ONLY = {"saves", "goals_against", "pens_saved", "high_claims"}   # (not KEEPER_ONLY: that name is the UEFA map below)
 
 # Roles, from where each starter stands in his club's line-up drawing (Sportmonks' formation_field, "row:column",
 # row 1 the keeper, the last row the attack). Sportmonks' own four positions put holding midfielders with wingers and
@@ -253,7 +256,7 @@ def match_rows(src: str, file: Path | None = None) -> pd.DataFrame | None:
         # A blank is a zero when the match records that stat for anyone (Sportmonks omits zeros); in a match
         # where nobody has it, it was not recorded and stays missing. Keeper stats: zero for every keeper who
         # played (two clean sheets leave goals conceded blank on both sides), missing for outfield players.
-        if col in KEEPER_ONLY:
+        if col in SM_KEEPER_ONLY:
             v = v.fillna(0).where(keeper)
         else:
             recorded = v.notna().groupby(sm.fixture_id).transform("any")

@@ -49,7 +49,9 @@ COMPONENTS = {
            "team_defence": ("Team defence", ["team_ga_on", "team_sot_on"])},
     "FB": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct", "dribbled_past"]),
            "passing": ("Passing", ["passes", "pass_pct", "final_third_passes"]),
-           "creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
+           # Chances and big chances created in every creating job (16 Dec 2026, the user; split-half test: no change
+           # in stability for full-backs, strikers or wingers). Recorded from 2025/26 (player_source.SEASONAL).
+           "creating": ("Creating", ["assists", "key_passes", "accurate_crosses", "chances_created", "big_chances_created"]),
            "carrying": ("Carrying", ["dribbles", "dispossessed"]),
            "team_defence": ("Team defence", ["team_ga_on", "team_sot_on"])},
     "CM": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct"]),
@@ -64,10 +66,10 @@ COMPONENTS = {
            "link": ("Link play", ["final_third_passes", "pass_pct"]),
            "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
     "ST": {"scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
-           "creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
+           "creating": ("Creating", ["assists", "key_passes", "accurate_crosses", "chances_created", "big_chances_created"]),
            "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
            "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
-    "W": {"creating": ("Creating", ["assists", "key_passes", "accurate_crosses"]),
+    "W": {"creating": ("Creating", ["assists", "key_passes", "accurate_crosses", "chances_created", "big_chances_created"]),
           "scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
           "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
           "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
@@ -79,3 +81,17 @@ JOB_WEIGHTS = {"GK": {"shot_stopping": 2, "distribution": 1},
                "AM": {"creating": 2, "scoring": 1, "carrying": 1, "link": 1, "work_rate": 1},
                "ST": {"scoring": 2, "creating": 1, "carrying": 1, "work_rate": 1},
                "W": {"creating": 2, "scoring": 2, "carrying": 1, "work_rate": 1}}
+# The stronger of two jobs takes the bigger weight (16 Dec 2026, the user): an attacking midfielder's creating and
+# scoring trade weights when his scoring figure is higher, so a goal-scoring 10 and a creating 10 both count their
+# main output double. Ties keep JOB_WEIGHTS. Split-half test: stability 0.631 -> 0.604 (scoring double for all: 0.582).
+FLEX = {"AM": ("creating", "scoring")}
+
+
+def flex_weights(g: str, weights: dict, means: dict) -> dict:
+    """weights for one player in role g, given his job figures: the FLEX pair swapped when the second is higher."""
+    if g not in FLEX:
+        return weights
+    a, b = FLEX[g]
+    if means[b] > means[a]:
+        weights = {**weights, a: weights[b], b: weights[a]}
+    return weights

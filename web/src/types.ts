@@ -114,6 +114,8 @@ export interface RatingWeights {
   method: "trained" | "nonneg" | "equal" | "components";
   used: Record<string, number>;
   components?: Record<string, number>;    // share of the rating per job (scores key)
+  /** Two jobs that trade weights: the player's stronger of the pair counts double (attacking midfielders). */
+  flex?: [string, string] | null;
   trained?: Record<string, number>; nonneg?: Record<string, number>; equal?: Record<string, number>;
   sample?: number; picks?: number; folds?: RatingFold[];
 }
@@ -230,9 +232,9 @@ export interface PlayerRatings {
   /** Top-8 matches count big_weight times in the ratings; rated figures are pulled towards the role's average,
    *  trusted halfway at halfway_minutes (weighted). pop_size: rated players per role (main role). */
   big_weight?: number; halfway_minutes?: number;
-  /** All-seasons sample-size discount: a role score keeps minutes / (minutes + sample_halfway) of its distance from the
-   *  role's mean score before it becomes a rating; 0 or absent: none. */
-  sample_halfway?: number;
+  /** All-seasons sample-size discount: a role score keeps minutes / sample_full_minutes (at most all) of its distance
+   *  from the role's mean score before it becomes a rating; 0 or absent: none. */
+  sample_full_minutes?: number;
   /** Players with top-5 league matches are pulled towards their own league figures, on the CL scale, instead of the
    *  role's average (league figures trusted halfway at halfway_minutes); `test`: the held-out check it was kept on. */
   league_prior?: { used: boolean; halfway_minutes: number; leagues: string[]; credit: string;
@@ -490,7 +492,7 @@ export interface LeagueIndex {
   source: string; credit: string;
   method: { roles: Partial<Record<PosGroup, string>>;
             jobs: Partial<Record<PosGroup, Record<string, { label: string; stats: string[]; weight: number }>>>;
-            big_weight: number; top_n: number;
+            big_weight: number; top_n: number; flex?: Partial<Record<PosGroup, [string, string]>>;
             scopes: Record<"all" | "season", { season: string | null; min_minutes: number; halfway_minutes: number; sample_halfway?: number }> };
   leagues: Record<string, { name: string; through: string; players: Record<"all" | "season", number> }>;
 }

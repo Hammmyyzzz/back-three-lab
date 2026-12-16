@@ -113,6 +113,11 @@ is parsed only as a baseline for the "Who benefits" comparison.
   top-8 matches weighted `BIG_WEIGHT` (1.5), figures pulled towards a target (the role mean; for a player with top-5 league matches his own league figure on the CL scale, `pipeline/league_prior.py`, the user 15 Dec 2026, kept on a held-out split-half test: Spearman 0.357 -> 0.439, 30 of 30 splits; mirrored in `sql/50_ratings.sql` via `rating_league_rel`; `league_prior` flag on each published player, credit "Data provided by the Sportmonks Football API" via `DataCredit league`) halfway at `K_FULL` (900) weighted
   minutes, values rounded to 9 places so SQL ties match. `Scope` runs this for the full list, `provisional` (450-899
   minutes, measured against the rated players, player pages only) and `season` (current season, 270+, halfway at 270).
+  The full scope's role score is discounted by CL minutes before its percentile (`SAMPLE_FULL` 1500: keeps
+  min(1, m/1500) of its distance from the role mean, so 1500+ minute players keep their whole score and 900 keep 60%;
+  the user, 16 Dec 2026; SQL `params.sample_full`). Season scope: none.
+  AM's stronger job of creating and scoring counts double (`rating_spec.FLEX`; SQL `rating_flex`); FB, ST and W creating
+  include chances created and big chances created.
   `headline` is the better-rated of main and alt; `rank` gives each stat's place ("4 of 77" with `pop_size`). CM and AM creating include chances created and big chances created
   (`player_source.SEASONAL`: recorded from 2025/26, so per 90 of the minutes in matches that record them, 450+ needed;
   `recorded_from` in stats). CB and FB have a passing job. Defensive and passing-volume counts are possession-adjusted (`_padj`
@@ -163,7 +168,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
   league's top 6 by Elo (season end; to date for 2026/27; the user, 14 Dec 2026: 8 is 40% of a 20-club league) count 1.5 times; 90% ranges (`*_ci`) from resampling each
   player's matches 2,000 times (seed 20261210), every per 90, percentile, job score and rating recomputed. The rating definitions (stats, jobs, weights) live in `pipeline/rating_spec.py`, shared with ratings.py
   and build_db.py. Since 16 Dec 2026 (the user) the all-seasons scope (900+) discounts each
-  role score by league minutes (`SAMPLE_HALF` 1500, as ratings.py's 600 for the CL; not a 2,500 minimum), every role is rated in every league and scope (only under `LEAGUE_FLOOR`, 5, is one left out; under 25
+  role score by league minutes (`SAMPLE_HALF` 1500, the CL uses min(1, minutes/1500), ratings.py SAMPLE_FULL; not a 2,500 minimum), every role is rated in every league and scope (only under `LEAGUE_FLOOR`, 5, is one left out; under 25
   is "a small group" on the site), and league_ratings.py also writes the site's files `web/public/leagues/<league>.json`
   + `index.json` (committed; derived numbers plus each player's total minutes and matches, which the league terms allow;
   CI keeps them). The Leagues page (`web/src/components/Leagues.tsx`, `#leagues/<league>/<role>`) loads one league's

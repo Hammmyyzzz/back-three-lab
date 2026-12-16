@@ -335,14 +335,16 @@ if ROLE_BASED:
             for k in ks:
                 w[k] += cw[c] / sum(cw.values()) / len(ks)
         weights[g] = {"method": "components", "used": {k: round(v, 6) for k, v in w.items()},
-                      "components": {c: round(cw[c] / sum(cw.values()), 6) for c in comps}}
+                      "components": {c: round(cw[c] / sum(cw.values()), 6) for c in comps},
+                      # rating_spec.FLEX: these two jobs trade weights when the second is his stronger
+                      "flex": list(rating_spec.FLEX[g]) if g in rating_spec.FLEX else None}
 
 
 def job_score(pa, g: str) -> float:
     """Role rating before scaling: the jobs' weighted sum, a job being the mean of the percentiles / 100 it has a
     figure for (chances created start in 2025/26); NaN if a job has none. Summed in order, the same for a player and
     his population (and in SQL), so ties never depend on float noise."""
-    total = 0.0
+    means = {}
     for c, (_, ks) in COMPONENTS[g].items():
         vals = [pa[k] for k in ks if not math.isnan(pa[k])]
         if not vals:
@@ -350,7 +352,11 @@ def job_score(pa, g: str) -> float:
         part = 0.0
         for v in vals:
             part += v / 100
-        total += weights[g]["components"][c] * (part / len(vals))
+        means[c] = part / len(vals)
+    w = rating_spec.flex_weights(g, weights[g]["components"], means)   # FLEX: the stronger output job counts double
+    total = 0.0
+    for c in COMPONENTS[g]:
+        total += w[c] * means[c]
     return total
 
 
@@ -393,11 +399,12 @@ TOP_N, MIN_BIG = 8, 270
 # minutes, trusted halfway at SEASON_MIN.
 BIG_WEIGHT, K_FULL, MIN_PROVISIONAL, SEASON_MIN = 1.5, 900, 450, 270
 # Sample-size discount (the user, 16 Dec 2026): in the all-seasons ratings a player's role score is pulled towards the
-# role's mean score by his CL minutes, keeping minutes / (minutes + SAMPLE_HALF) of his distance from it, before it
-# becomes a percentile; so 1500+ minute regulars are not outranked by a strong 900-minute sample. The league prior pulls
-# each figure towards his own league level, which a bigger halfway (K_FULL) alone could not offset. This season's view
-# has none (0). Job scores are not discounted.
-SAMPLE_HALF = 600
+# role's mean score by his CL minutes before it becomes a percentile, keeping minutes / SAMPLE_FULL of his distance
+# from it, capped at all of it: players with SAMPLE_FULL+ minutes keep their whole score (900 keep 60%), so 1500+
+# minute regulars are not outranked by a strong 900-minute sample. (A first version, m/(m+600), still discounted
+# regulars and was replaced the same day.) The league prior pulls each figure towards his own league level, which a
+# bigger halfway (K_FULL) alone could not offset. This season's view has none (0). Job scores are not discounted.
+SAMPLE_FULL = 1500
 CURRENT = max(m.season)
 ranked = {}
 for t in app["teams"]:
@@ -603,12 +610,13 @@ class Scope:
         self.by_player = dict(tuple(rows.groupby("pid")))
 
     def discounted(self, score, minutes, g: str):
-        """The sample-size discount (SAMPLE_HALF): the score pulled towards the role's mean score by his minutes. The
+        """The sample-size discount (SAMPLE_FULL): the score pulled towards the role's mean score by his minutes. The
         same order of operations as sql/50_ratings.sql, so the two agree."""
         if not self.discount:
             return score
         mu = self.score_mu[g]
-        return mu + (score - mu) * minutes / (minutes + self.discount)
+        kept = np.minimum(1.0, minutes / self.discount)
+        return mu + (score - mu) * kept
 
     def groups_of(self, p: str) -> list[str]:
         return list(dict.fromkeys([self.main[p]] + ([self.alt[p]] if self.alt[p] in GROUPS and self.alt[p] != self.main[p] else [])))
@@ -698,8 +706,14 @@ class Scope:
                 score = np.zeros(BOOT_N)
                 with np.errstate(invalid="ignore"), warnings.catch_warnings():
                     warnings.simplefilter("ignore", RuntimeWarning)
-                    for c, (_, ks) in COMPONENTS[g].items():
-                        score += weights[g]["components"][c] * np.nanmean(P[:, [FEATURES[g].index(k_) for k_ in ks]] / 100, axis=1)
+                    Jb = {c: np.nanmean(P[:, [FEATURES[g].index(k_) for k_ in ks]] / 100, axis=1) for c, (_, ks) in COMPONENTS[g].items()}
+                    wb = {c: np.full(BOOT_N, weights[g]["components"][c]) for c in COMPONENTS[g]}
+                    if g in rating_spec.FLEX:   # per resample, as job_score does for the player
+                        a_, b_ = rating_spec.FLEX[g]
+                        swap = Jb[b_] > Jb[a_]
+                        wb[a_], wb[b_] = np.where(swap, wb[b_], wb[a_]), np.where(swap, wb[a_], wb[b_])
+                    for c in COMPONENTS[g]:
+                        score += wb[c] * Jb[c]
             else:
                 w = np.array([weights[g]["used"][k_] for k_ in FEATURES[g]])
                 score = (P / 100) @ w
@@ -728,7 +742,7 @@ if ROLE_BASED and not LEAGUE_PRIOR:
     print("WARNING: no top-5 league files (data/sportmonks/leagues/); ratings pulled towards role averages only")
 league_rel = {"all": league_prior.relative() if ROLE_BASED else None,
               "season": league_prior.relative(CURRENT) if ROLE_BASED else None}
-full = Scope(pm_played, MIN_RATED, K_FULL, MIN_PROVISIONAL, league=league_rel["all"], discount=SAMPLE_HALF)
+full = Scope(pm_played, MIN_RATED, K_FULL, MIN_PROVISIONAL, league=league_rel["all"], discount=SAMPLE_FULL)
 season_scope = Scope(pm_played[pm_played.season == CURRENT], SEASON_MIN, SEASON_MIN, league=league_rel["season"])
 if ROLE_BASED and LEAGUE_PRIOR:
     print(f"League prior: {league_rel['all'].pid.nunique()} players with top-5 league figures "
@@ -987,9 +1001,9 @@ result = {
     # Weighting (docs/PRESENTATION_SPEC.md): top-8 matches count big_weight times; rated figures pulled towards the
     # role's average, trusted halfway at halfway_minutes (weighted minutes).
     "big_weight": BIG_WEIGHT, "halfway_minutes": K_FULL,
-    # Sample-size discount (all seasons; none this season): the role score keeps minutes / (minutes + this) of its
-    # distance from the role's mean score before it becomes a percentile.
-    "sample_halfway": SAMPLE_HALF if ROLE_BASED else 0,
+    # Sample-size discount (all seasons; none this season): the role score keeps minutes / this (at most all) of
+    # its distance from the role's mean score before it becomes a percentile.
+    "sample_full_minutes": SAMPLE_FULL if ROLE_BASED else 0,
     # A player with top-5 league matches is pulled towards his own league figure on the CL scale instead of the role's
     # average (league_prior.py; the user, 15 Dec 2026; the held-out test it was kept on in `test`).
     "league_prior": {"used": bool(ROLE_BASED and LEAGUE_PRIOR), "halfway_minutes": league_prior.K_LEAGUE,

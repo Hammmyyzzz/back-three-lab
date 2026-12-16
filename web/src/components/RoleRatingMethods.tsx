@@ -16,7 +16,11 @@ export function RoleRatingText({ data }: { data: AppData }) {
   const main = (g: PosGroup) => {
     const w = PR.weights[g]?.components ?? {};
     const lo = Math.min(...Object.values(w));
-    return Object.keys(w).filter((s) => w[s] > lo + 1e-9).map((s) => PR.scores?.[g]?.[s]?.label.toLowerCase() ?? s);
+    const fx = PR.weights[g]?.flex;
+    const jobName = (s: string) => PR.scores?.[g]?.[s]?.label.toLowerCase() ?? s;
+    // A flexible pair: whichever of the two is the player's stronger counts double.
+    if (fx) return [`the stronger of ${jobName(fx[0])} and ${jobName(fx[1])}`, ...Object.keys(w).filter((s) => w[s] > lo + 1e-9 && !fx.includes(s)).map(jobName)];
+    return Object.keys(w).filter((s) => w[s] > lo + 1e-9).map(jobName);
   };
   const big = PR.big_weight ?? 1.5, halfway = PR.halfway_minutes ?? 900, LP = PR.league_prior;
   const tsLinks = [...new Map(PR.team_of_season.map((t) => [t.season, t.source_url])).entries()];
@@ -97,9 +101,10 @@ export function RoleRatingText({ data }: { data: AppData }) {
         {" "}League matches the rating has not seen better: splitting each player's matches at random into halves, the rating from one
         {" "}half agreed with the other half at {LP.test.after.toFixed(2)} instead of {LP.test.before.toFixed(2)} (rank correlation), better
         {" "}in {LP.test.splits_better} of {LP.test.splits} splits.</>}
-        {PR.sample_halfway ? <>{" "}The all-seasons rating also weighs how much Champions League football is behind it: before the
-        {" "}score becomes a rating it is pulled towards the role's average score, keeping minutes ÷ (minutes + {num(PR.sample_halfway)}) of the
-        {" "}gap, so {num(900)} minutes keep {Math.round(90000 / (900 + PR.sample_halfway))}% and {num(3000)} keep {Math.round(300000 / (3000 + PR.sample_halfway))}%.
+        {PR.sample_full_minutes ? <>{" "}The all-seasons rating also weighs how much Champions League football is behind it: before
+        {" "}the score becomes a rating it is pulled towards the role's average score by the player's minutes. Players with
+        {" "}{num(PR.sample_full_minutes)}+ minutes keep their whole score; below that a player keeps minutes ÷ {num(PR.sample_full_minutes)} of the
+        {" "}gap, so {num(1200)} minutes keep {Math.round(120000 / PR.sample_full_minutes)}% and {num(900)} keep {Math.round(90000 / PR.sample_full_minutes)}%.
         {" "}A strong short run still rates well, but regulars with the same level rate higher. The job scores are not discounted.</> : null}
         {" "}Players with {PR.provisional?.min_minutes ?? 450} to {PR.min_minutes - 1} minutes get a provisional rating on their own page,
         measured against the rated players without joining them, so no other rating moves.

@@ -171,9 +171,20 @@ def job_means(P: pd.DataFrame, g: str) -> pd.DataFrame:
     return pd.DataFrame({c: (P[ks] / 100).mean(axis=1, skipna=True) for c, (_, ks) in COMPONENTS[g].items()})
 
 
+def flex_w(J, g: str) -> dict:
+    """Each job's weight per player (or per resample): rating_spec.FLEX swaps a pair when the second is higher."""
+    w = {c: WEIGHTS[g][c] for c in COMPONENTS[g]}
+    if g in rs.FLEX:
+        a, b = rs.FLEX[g]
+        swap = np.asarray(J[b] > J[a])
+        w[a], w[b] = np.where(swap, WEIGHTS[g][b], WEIGHTS[g][a]), np.where(swap, WEIGHTS[g][a], WEIGHTS[g][b])
+    return w
+
+
 def score(J: pd.DataFrame, g: str) -> pd.Series:
     """The jobs' weighted sum; null if a job has no figure."""
-    return sum(WEIGHTS[g][c] * J[c] for c in COMPONENTS[g]).where(J.notna().all(axis=1))
+    w = flex_w(J, g)
+    return sum(w[c] * J[c] for c in COMPONENTS[g]).where(J.notna().all(axis=1))
 
 
 CNT = list(dict.fromkeys([*PER90, *PARTS, *SEASONAL.values()]))   # unweighted counts, as shown
@@ -234,7 +245,8 @@ def boot(rows: pd.DataFrame, present: pd.Series, roles: list[str], ctx: dict, k:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             J = {j: np.nanmean(np.vstack([P[x] for x in ks]) / 100, axis=0) for j, (_, ks) in COMPONENTS[r].items()}
-        score_b = sum(WEIGHTS[r][j] * J[j] for j in COMPONENTS[r])
+        wf = flex_w(J, r)
+        score_b = sum(wf[j] * J[j] for j in COMPONENTS[r])
         if c["half"]:   # the sample-size discount, with each resample's minutes
             score_b = c["score_mu"] + (score_b - c["score_mu"]) * mins / (mins + c["half"])
         out["groups"][r] = {"rating": rng_range(pct(score_b, c["score"], 1)),
@@ -333,7 +345,7 @@ def main() -> None:
                   "stats": {k: {"label": v[0], "lower_is_better": v[1] < 0, "opponent_adjusted": v[2], "possession_adjusted": k in POSS}
                             for k, v in STATS.items()},
                   "elo": {"k": ELO_K, "home_advantage": HOME_ADV, "coef": ELO_COEF},
-                  "big_weight": BIG_WEIGHT, "top_n": TOP_N,
+                  "big_weight": BIG_WEIGHT, "top_n": TOP_N, "flex": {g: list(p) for g, p in rs.FLEX.items()},
                   "bootstrap": {"resamples": BOOT_N, "seed": BOOT_SEED, "interval": 90, "unit": "match",
                                 "percentiles": list(BOOT_CI)},
                   "scopes": {s: {"season": f, "min_minutes": mn, "halfway_minutes": k, "sample_halfway": SAMPLE_HALF[s]}

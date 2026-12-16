@@ -50,7 +50,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
     { key: "club", label: "Club", value: (r) => clubName(r.clubs[r.clubs.length - 1] ?? ""), className: "hide-narrow" },
     { key: "minutes", label: "Minutes", value: (r) => r.minutes ?? -1, numeric: true },
     { key: "rating", label: "Rating", value: (r) => r.rating ?? -1, numeric: true },
-    ...jobs.map((s): Column<Row> => ({ key: `job_${s}`, label: jobLabel(data, group, s).replace(" (counts double)", " ×2"),
+    ...jobs.map((s): Column<Row> => ({ key: `job_${s}`, label: jobLabel(data, group, s).replace(" (counts double)", " ×2").replace(" (double if his stronger)", " ×2*"),
       numeric: true, className: "job-col", value: (r) => r.grp?.scores?.[s] ?? -1 })),
   ], [data, group, jobs.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const sort = useSort(rows, columns, "rating");
@@ -133,8 +133,9 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
       {!shown.length && <p className="note">No player matches “{q}”.</p>}
       <p className="note head-row">
         <span>Ratings out of 100 within the role, with the likely range under each; a dash means no figure in {data.source}.</span>
-        <Info label="Column notes">Each job is the average of its stats' ranks among the role, out of 100; ×2 marks a job that
-          {" "}counts double. Roles come from the line-ups: a player's role is where he started the most minutes, and players with a
+        <Info label="Column notes">Each job is the average of its stats' ranks among the role, out of 100; ×2 marks a job that counts double, and ×2* a pair where
+          {" "}the player's stronger one counts double (an attacking midfielder's creating or scoring).
+          {" "}Roles come from the line-ups: a player's role is where he started the most minutes, and players with a
           {" "}quarter of their starting minutes in this role are listed too, marked &ldquo;second role&rdquo;. Minutes are FBref's.
           {" "}Weights and test results are on the <a href="#methods">Methods</a> page.</Info>
       </p>

@@ -72,7 +72,7 @@ export function Leagues({ args }: { args: string[] }) {
     { key: "minutes", label: "Minutes", value: (r) => r.minutes, numeric: true },
     { key: "matches", label: "Matches", value: (r) => r.matches, numeric: true, className: "hide-narrow" },
     { key: "rating", label: "Rating", value: (r) => r.rating ?? -1, numeric: true },
-    ...jobs.map(([k, j]): Column<Row> => ({ key: `job_${k}`, label: j.label + (j.weight > 1.5 * minWeight ? " ×2" : ""),
+    ...jobs.map(([k, j]): Column<Row> => ({ key: `job_${k}`, label: j.label + ((index?.method.flex?.[g] ?? ([] as string[])).includes(k) ? " ×2*" : j.weight > 1.5 * minWeight ? " ×2" : ""),
       numeric: true, className: "job-col", value: (r) => r.grp?.jobs[k] ?? -1 })),
   ], [g, jobs.map(([k]) => k).join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const sort = useSort(rows, columns, "rating");
@@ -171,8 +171,9 @@ export function Leagues({ args }: { args: string[] }) {
       <p className="note head-row">
         <span>Ratings out of 100 within the league and role, with the likely range under each. Minutes and matches are league
           {" "}matches only, {scope === "season" ? m.scopes.season.season : "2024/25 on"}.</span>
-        <Info label="Column notes">Each job is the average of its stats' ranks among the role, out of 100; ×2 marks a job that
-          {" "}counts double. Roles come from the line-ups: a player's role is where he started the most minutes, and players with a
+        <Info label="Column notes">Each job is the average of its stats' ranks among the role, out of 100; ×2 marks a job that counts double, and ×2* a pair where
+          {" "}the player's stronger one counts double (an attacking midfielder's creating or scoring).
+          {" "}Roles come from the line-ups: a player's role is where he started the most minutes, and players with a
           {" "}quarter of their starting minutes in this role are listed too, marked &ldquo;second role&rdquo;. The jobs and their
           {" "}stats are the Champions League ones, on the <a href="#methods">Methods</a> page.</Info>
       </p>

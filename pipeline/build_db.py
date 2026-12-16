@@ -133,10 +133,13 @@ def load(con: duckdb.DuckDBPyConnection, app: dict) -> None:
                                  "seasonal_min": float(player_source.SEASONAL_MIN_MINUTES),
                                  "big_weight": float(app["player_ratings"].get("big_weight") or 1.0),
                                  "halfway": float(app["player_ratings"].get("halfway_minutes") or 0.0),
-                                 "sample_halfway": float(app["player_ratings"].get("sample_halfway") or 0.0),
+                                 "sample_full": float(app["player_ratings"].get("sample_full_minutes") or 0.0),
                                  "elo_coef": float(app["predictor"]["coef"]["elo"])}]),
         "club_names": pd.DataFrame({"source_name": list(CLUB_NAMES), "club": list(CLUB_NAMES.values())}),
         **rating_params(app),
+        # rating_spec.FLEX: roles whose pair of jobs trade weights (the stronger counts double)
+        "rating_flex": pd.DataFrame([{"grp": g, "a": a, "b": b} for g, (a, b) in rating_spec.FLEX.items()],
+                                    columns=["grp", "a", "b"]),
     }
     pm = player_source.match_rows(rating_source())
     if pm is not None:
