@@ -556,8 +556,11 @@ tr.click:hover td.pin { background: var(--hover); }
 }
 @media (prefers-reduced-motion: reduce) { .story-step { opacity: 1; } }
 
-/* Match rows: date, clubs with kit chips, score, a small win-chance bar, upset tag and highlights; one line on a
-   wide screen, two on a phone */
+/* Match rows: date, clubs with kit chips, score, a small win-chance bar, upset tag and highlights. One line when the
+   row has room, two when its own column is narrow (a phone, or the homepage's fixtures beside the odds table): each
+   row's wrapper is a container, so the switch follows the row's width, not the screen's. The one-line row's fixed
+   columns take ~600px at 14px, plus room for a name like "Atlético Madrid" each side: 840px. */
+.mrw { container: mr / inline-size; }
 .mr { display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 5.4em minmax(0, 1fr) 12em 6.8em 44px; gap: var(--sp-3);
   align-items: center; border-bottom: var(--line); min-height: 56px; padding: var(--sp-1) 0; font-size: var(--fs-sm); transition: background var(--dur) var(--ease); }
 .mr:hover { background: var(--hover); }
@@ -589,9 +592,9 @@ tr.click:hover td.pin { background: var(--hover); }
 .hl .play { fill: currentColor; }
 .mr .xg { font: var(--w-num) var(--fs-xs) var(--num); color: var(--mute); text-align: right; white-space: nowrap; }
 .mr.fx .xg { grid-column: 6 / 8; }
-@media (max-width: 700px) {
+@container mr (max-width: 839px) {
   /* row 1: home, score, away, highlights; row 2: date and stage, the chance bar, the upset tag */
-  .mr { grid-template-columns: minmax(0, 1fr) 4.6em minmax(0, 1fr) 40px; row-gap: var(--sp-1); column-gap: var(--sp-2); padding: var(--sp-2) 0; }
+  .mr { grid-template-columns: minmax(0, 1fr) clamp(4.6em, 15cqi, 7em) minmax(0, 1fr) 40px; row-gap: var(--sp-1); column-gap: var(--sp-2); padding: var(--sp-2) 0; }
   .mr .h { grid-column: 1; grid-row: 1; } .mr .sc { grid-column: 2; grid-row: 1; } .mr .a { grid-column: 3; grid-row: 1; }
   .mr .lk { grid-column: 4; grid-row: 1 / 3; }
   .mr .lk .hl { width: 40px; height: 40px; }
@@ -870,8 +873,8 @@ details.fold[open] > summary { margin-bottom: var(--sp-2); }
 /* Matches: the outcome that happened, and a wider upset tag */
 .mr .pt span.hit { color: var(--ink); font-weight: var(--w-num-bold); }
 .mr { grid-template-columns: 5.6em minmax(0, 1fr) 5.4em minmax(0, 1fr) 12em 11.5em 44px; }
-@media (max-width: 700px) {
-  .mr { grid-template-columns: minmax(0, 1fr) 4.6em minmax(0, 1fr) 40px; }
+@container mr (max-width: 839px) {
+  .mr { grid-template-columns: minmax(0, 1fr) clamp(4.6em, 15cqi, 7em) minmax(0, 1fr) 40px; }
   .mr.has-up .pc { grid-column: 2 / 4; }
   .mr.has-up .pc .pt { display: flex; }
   .mr.has-up .tags { grid-column: 1 / 4; grid-row: 3; justify-content: center; }

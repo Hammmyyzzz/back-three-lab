@@ -37,7 +37,7 @@ export function ResultRow({ m, self }: { m: Match; self?: string }) {
   // A shoot-out is a draw here, as in the upset rule: goals include extra time, penalties are kept apart.
   const hit = m.hg > m.ag ? 0 : m.hg === m.ag ? 1 : 2;
   return (
-    <div className={`mr${up ? " has-up" : ""}`}>
+    <div className="mrw"><div className={`mr${up ? " has-up" : ""}`}>
       <div className="meta"><b>{short(m.date)}</b>{stageShort(m)}</div>
       <Side team={m.home} home self={self} cls={m.hg > m.ag ? "won" : m.hg < m.ag ? "lost" : undefined} />
       <div className="sc">{m.hg}–{m.ag}<small>{decided(m)}</small></div>
@@ -47,20 +47,20 @@ export function ResultRow({ m, self }: { m: Match; self?: string }) {
       <div className="tags">{up && <span className="up-tag" title={up}>Upset · won at {chancePct(pUp!)}</span>}</div>
       <div className="lk"><a className="hl" href={safeUrl(m.highlights)} target="_blank" rel="noopener noreferrer"
         aria-label={`Highlights: ${m.home} ${m.hg}–${m.ag} ${m.away} (opens YouTube)`} title="Highlights"><PlayIcon /></a></div>
-    </div>
+    </div></div>
   );
 }
 
 /** One fixture to come: the model's likeliest score (dashed, not a result), win chances and expected goals. */
 export function FixtureRow({ u, self }: { u: Upcoming; self?: string }) {
   return (
-    <div className="mr fx">
+    <div className="mrw"><div className="mr fx">
       <div className="meta"><b>{short(u.date)}</b>{stageShort(u)}</div>
       <Side team={u.home} home self={self} />
       <div className="sc mute-sc" title="The model's most likely score, not a result">{u.likely.replace("-", "–")}<small>likely</small></div>
       <Side team={u.away} home={false} self={self} />
       <Chance home={u.home} away={u.away} ph={u.p_home} pd={u.p_draw} pa={u.p_away} />
       <div className="xg" title="Goals the model expects each side to score; not shot-based xG">Exp. goals {u.xg_home.toFixed(1)}–{u.xg_away.toFixed(1)}</div>
-    </div>
+    </div></div>
   );
 }
