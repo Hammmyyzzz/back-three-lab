@@ -100,7 +100,12 @@ export function Leagues({ args }: { args: string[] }) {
           The same method as the Champions League ratings, inside one league at a time: each role is rated on its jobs, every
           {" "}count is adjusted for the strength of the opponent (an Elo over the league's own results), matches against the
           {" "}league's top {m.top_n} count {m.big_weight} times, and players with few minutes are pulled towards the role's average,
-          {" "}halfway at {scopeInfo.halfway_minutes} minutes. A rating compares a player only with his own league: 90 in Ligue 1 and
+          {" "}halfway at {scopeInfo.halfway_minutes} minutes.
+          {scopeInfo.sample_halfway ? <>{" "}The all-seasons rating also weighs how many league minutes are behind it: the score is
+          {" "}pulled towards the role's average, keeping minutes ÷ (minutes + {scopeInfo.sample_halfway.toLocaleString("en-GB")}) of the gap, so
+          {" "}a player with 2,000 minutes in the league keeps {Math.round(200000 / (2000 + scopeInfo.sample_halfway))}% and a regular with 7,000
+          {" "}keeps {Math.round(700000 / (7000 + scopeInfo.sample_halfway))}%. A player who moved league has fewer minutes in each.</> : null}
+          {" "}A rating compares a player only with his own league: 90 in Ligue 1 and
           {" "}90 in the Premier League are not the same level. {SEPARATE_ROLES} Under each rating, its likely range: where 90% of
           {" "}resamples of his matches put it. Split each player's matches in half at random and the all-seasons ratings from
           {" "}the two halves agree far better than the Champions League ones do, because a league regular plays three or four

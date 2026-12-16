@@ -14,7 +14,7 @@ passing volume, team defence, how blanks are read, later-season stats):
   - matches against the league's top 6 by Elo count 1.5 times, and 90% ranges come from resampling each player's
     matches (2,000 times, every per 90, percentile, job score and rating recomputed).
 
-Two scopes per league: all three seasons (2,500+ minutes, the user 16 Dec 2026; halfway at 900) and 2026/27 alone (450+, halfway at 450).
+Two scopes per league: all three seasons (900+ minutes, halfway at 900, scores discounted by minutes: SAMPLE_HALF) and 2026/27 alone (450+, halfway at 450).
 Every role is rated in every league and scope, however small (a 20-club league has about 20 regular goalkeepers a
 season); groups under player_source.MIN_GROUP are marked "a small group" on the site. Only a role with fewer than
 LEAGUE_FLOOR players would be left out (`unrated_roles`).
@@ -49,7 +49,12 @@ PUBLIC = ROOT / "web" / "public" / "leagues"
 NAMES = {"premier-league": "Premier League", "la-liga": "La Liga", "bundesliga": "Bundesliga", "serie-a": "Serie A",
          "ligue-1": "Ligue 1"}
 CURRENT = "2026/27"
-SCOPES = {"all": (None, 2500, 900), "season": (CURRENT, 450, 450)}   # season filter, min minutes, halfway minutes (all: 2500+, the user, 16 Dec 2026)
+SCOPES = {"all": (None, 900, 900), "season": (CURRENT, 450, 450)}   # season filter, min minutes, halfway minutes
+# Sample-size discount (the user, 16 Dec 2026, instead of a 2,500-minute minimum): in the all-seasons scope a player's role
+# score keeps minutes / (minutes + SAMPLE_HALF) of its distance from the role's mean score before it becomes a
+# percentile, as the Champions League ratings do (ratings.py SAMPLE_HALF 600, scaled to league playing time: a
+# three-season regular keeps about 80%). Minutes in this league only. The season scope has none.
+SAMPLE_HALF = {"all": 1500, "season": 0}
 ELO_K, HOME_ADV, ELO_START = 32, 60, 1500.0
 # As the Champions League ratings: every stat in a match against one of the league's top 6 by Elo (end of season; to
 # date for the season in progress) counts 1.5 times in the rated figures (shown per 90s stay unweighted), and 90% ranges
@@ -230,12 +235,14 @@ def boot(rows: pd.DataFrame, present: pd.Series, roles: list[str], ctx: dict, k:
             warnings.simplefilter("ignore", RuntimeWarning)
             J = {j: np.nanmean(np.vstack([P[x] for x in ks]) / 100, axis=0) for j, (_, ks) in COMPONENTS[r].items()}
         score_b = sum(WEIGHTS[r][j] * J[j] for j in COMPONENTS[r])
+        if c["half"]:   # the sample-size discount, with each resample's minutes
+            score_b = c["score_mu"] + (score_b - c["score_mu"]) * mins / (mins + c["half"])
         out["groups"][r] = {"rating": rng_range(pct(score_b, c["score"], 1)),
                             "jobs": {j: rng_range(pct(J[j], c["jobs"][j], 1)) for j in COMPONENTS[r]}, "pct": pct_ci}
     return out
 
 
-def rate(rows: pd.DataFrame, min_minutes: int, k: float, rng) -> tuple[list[dict], dict, dict]:
+def rate(rows: pd.DataFrame, min_minutes: int, k: float, rng, half: float = 0) -> tuple[list[dict], dict, dict]:
     g = rows.groupby("pid")
     mins = g.minutes.sum()
     n_matches = g.game_id.nunique()
@@ -279,6 +286,10 @@ def rate(rows: pd.DataFrame, min_minutes: int, k: float, rng) -> tuple[list[dict
                          index=members)
         J, S = job_means(P, r), None
         S = score(J, r)
+        score_mu = float(S_pop.mean())
+        if half:   # sample-size discount: pulled towards the role's mean score by his minutes in this league
+            S_pop = score_mu + (S_pop - score_mu) * mins[S_pop.index] / (mins[S_pop.index] + half)
+            S = score_mu + (S - score_mu) * mins[S.index] / (mins[S.index] + half)
         shown = pd.DataFrame({x: pct(raw.loc[members, x].to_numpy(), raw.loc[pop[r], x].to_numpy(), STATS[x][1])
                               for x in STATS}, index=members)
         rating = pd.Series(pct(S.to_numpy(), S_pop.to_numpy(), 1), index=members)
@@ -286,6 +297,7 @@ def rate(rows: pd.DataFrame, min_minutes: int, k: float, rng) -> tuple[list[dict
         out_g[r] = (rating, jobs, shown)
         ctx[r] = {"mu": mu, "raw": {x: raw.loc[pop[r], x].to_numpy() for x in STATS},
                   "adj": {x: adj.loc[pop[r], x].to_numpy() for x in F}, "score": S_pop.to_numpy(),
+                  "score_mu": score_mu, "half": half,
                   "jobs": {c: J_pop[c].to_numpy() for c in COMPONENTS[r]}}
     last = rows.sort_values(["date", "minutes"], kind="stable").groupby("pid")
     club, name = last.team.last(), last.player.last()
@@ -324,14 +336,15 @@ def main() -> None:
                   "big_weight": BIG_WEIGHT, "top_n": TOP_N,
                   "bootstrap": {"resamples": BOOT_N, "seed": BOOT_SEED, "interval": 90, "unit": "match",
                                 "percentiles": list(BOOT_CI)},
-                  "scopes": {s: {"season": f, "min_minutes": mn, "halfway_minutes": k} for s, (f, mn, k) in SCOPES.items()}},
+                  "scopes": {s: {"season": f, "min_minutes": mn, "halfway_minutes": k, "sample_halfway": SAMPLE_HALF[s]}
+                             for s, (f, mn, k) in SCOPES.items()}},
               "leagues": {}}
     for league in LEAGUES:
         rows = rows_of(league)
         lg = {"name": NAMES[league], "through": str(rows.date.max()), "top": rows.attrs["top"]}
         for scope, (season, mn, k) in SCOPES.items():
             sub = rows if season is None else rows[rows.season == season]
-            players, sizes, small = rate(sub, mn, k, np.random.default_rng(BOOT_SEED))
+            players, sizes, small = rate(sub, mn, k, np.random.default_rng(BOOT_SEED), SAMPLE_HALF[scope])
             lg[scope] = {"pop_size": {g: n for g, n in sizes.items() if g not in small}, "unrated_roles": sorted(small),
                          "players": players}
             print(f"{NAMES[league]} {scope}: {len(players)} rated, " + ", ".join(f"{g} {n}" for g, n in sizes.items())

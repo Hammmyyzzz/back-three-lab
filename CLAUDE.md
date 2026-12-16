@@ -162,8 +162,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
   (21 Dec 2024) has no line-up drawing, so its starters take their primary role (the user). Matches against the
   league's top 6 by Elo (season end; to date for 2026/27; the user, 14 Dec 2026: 8 is 40% of a 20-club league) count 1.5 times; 90% ranges (`*_ci`) from resampling each
   player's matches 2,000 times (seed 20261210), every per 90, percentile, job score and rating recomputed. The rating definitions (stats, jobs, weights) live in `pipeline/rating_spec.py`, shared with ratings.py
-  and build_db.py. Since 16 Dec 2026 (the user) the all-seasons scope needs 2,500+
-  league minutes, every role is rated in every league and scope (only under `LEAGUE_FLOOR`, 5, is one left out; under 25
+  and build_db.py. Since 16 Dec 2026 (the user) the all-seasons scope (900+) discounts each
+  role score by league minutes (`SAMPLE_HALF` 1500, as ratings.py's 600 for the CL; not a 2,500 minimum), every role is rated in every league and scope (only under `LEAGUE_FLOOR`, 5, is one left out; under 25
   is "a small group" on the site), and league_ratings.py also writes the site's files `web/public/leagues/<league>.json`
   + `index.json` (committed; derived numbers plus each player's total minutes and matches, which the league terms allow;
   CI keeps them). The Leagues page (`web/src/components/Leagues.tsx`, `#leagues/<league>/<role>`) loads one league's

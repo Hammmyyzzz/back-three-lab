@@ -491,7 +491,7 @@ export interface LeagueIndex {
   method: { roles: Partial<Record<PosGroup, string>>;
             jobs: Partial<Record<PosGroup, Record<string, { label: string; stats: string[]; weight: number }>>>;
             big_weight: number; top_n: number;
-            scopes: Record<"all" | "season", { season: string | null; min_minutes: number; halfway_minutes: number }> };
+            scopes: Record<"all" | "season", { season: string | null; min_minutes: number; halfway_minutes: number; sample_halfway?: number }> };
   leagues: Record<string, { name: string; through: string; players: Record<"all" | "season", number> }>;
 }
 export interface LeagueGroup { rating: number | null; rating_ci: Range | null; jobs: Record<string, number | null>; jobs_ci: Record<string, Range | null> }
