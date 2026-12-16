@@ -1,7 +1,8 @@
 """Role groups and the end of Sportmonks access (14 Dec 2026, the user).
 
-- Every rated role group has at least player_source.MIN_GROUP players, over all seasons and this season; attacking
-  midfielders are folded into wingers (player_source.MERGED) and no published player is left in a merged role.
+- Every rated role group has at least player_source.MIN_GROUP players, over all seasons and this season, except the
+  roles in player_source.SMALL_OK (attacking midfielders, their own role again since 16 Dec 2026, the user); no published
+  player is left in a merged role.
 - Each published player's role_share says where his starting minutes went; his main role is the biggest share.
 - The ratings say how far they run (`through`), which every ratings page shows.
 - fetch_sportmonks.py: no access (a refused key, no key, no answer) is a warning, not a crash. It keeps the saved data,
@@ -27,12 +28,13 @@ class RoleGroups(unittest.TestCase):
     def test_every_group_has_enough_players(self):
         for where, sizes in (("all seasons", PR["pop_size"]), ("this season", PR["season"]["pop_size"])):
             for g, n in sizes.items():
-                self.assertGreaterEqual(n, player_source.MIN_GROUP, f"{where}: {g} has {n} players")
+                if g not in player_source.SMALL_OK:
+                    self.assertGreaterEqual(n, player_source.MIN_GROUP, f"{where}: {g} has {n} players")
 
     def test_merged_roles_are_gone(self):
-        self.assertEqual(player_source.MERGED, {"AM": "W"})
-        self.assertNotIn("AM", PR["roles"])
-        self.assertNotIn("AM", player_source.ROLES)
+        self.assertEqual(player_source.MERGED, {})
+        self.assertIn("AM", PR["roles"])     # attacking midfielders rated on their own (16 Dec 2026)
+        self.assertIn("AM", player_source.ROLES)
         for p in PR["players"] + PR["provisional"]["players"] + PR["season"]["players"]:
             self.assertNotIn(p["main"], player_source.MERGED, p["player"])
             self.assertNotIn(p.get("alt"), player_source.MERGED, p["player"])

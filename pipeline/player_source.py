@@ -84,13 +84,15 @@ KEEPER_ONLY = {"saves", "goals_against", "pens_saved"}
 # Strikers and wingers apart (11 Dec 2026, the user's decision, docs/PRESENTATION_SPEC.md round 2 B3).
 # Every rated group needs MIN_GROUP players in each scope (ratings.py stops otherwise; 14 Dec 2026, the user). A
 # smaller role is folded into its nearest group (MERGED): line_roles still says where he stood, the match rows carry
-# the merged group. Attacking midfielders (18 rated, 20 this season) go to wingers: closest on their per-90 profile
-# (standardised centroid distance 2.0, central midfielders 3.1, strikers 4.1) and four of their five jobs are wingers'.
+# the merged group. Attacking midfielders (18 rated, 20 this season) were folded into wingers on 14 Dec 2026; since
+# 16 Dec 2026 (the user) they are their own role again, exempt from MIN_GROUP (SMALL_OK) and marked "a small group" on
+# the site. A role in SMALL_OK is rated however few players it has; any other role under MIN_GROUP still stops ratings.py.
 MIN_GROUP = 25
-MERGED = {"AM": "W"}
+MERGED: dict[str, str] = {}
+SMALL_OK = {"AM"}
 ROLES = [r for r in ["GK", "CB", "FB", "CM", "AM", "ST", "W"] if r not in MERGED]
 ROLE_LABEL = {"GK": "goalkeeper", "CB": "centre-back", "FB": "full-back or wing-back", "CM": "central or defensive midfielder",
-              "ST": "striker", "W": "winger or attacking midfielder"}
+              "AM": "attacking midfielder", "ST": "striker", "W": "winger"}
 
 
 def line_roles(xi: list[tuple[int, int, int]]) -> dict[int, str]:

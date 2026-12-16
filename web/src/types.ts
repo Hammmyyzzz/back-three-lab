@@ -230,6 +230,9 @@ export interface PlayerRatings {
   /** Top-8 matches count big_weight times in the ratings; rated figures are pulled towards the role's average,
    *  trusted halfway at halfway_minutes (weighted). pop_size: rated players per role (main role). */
   big_weight?: number; halfway_minutes?: number;
+  /** All-seasons sample-size discount: a role score keeps minutes / (minutes + sample_halfway) of its distance from the
+   *  role's mean score before it becomes a rating; 0 or absent: none. */
+  sample_halfway?: number;
   /** Players with top-5 league matches are pulled towards their own league figures, on the CL scale, instead of the
    *  role's average (league figures trusted halfway at halfway_minutes); `test`: the held-out check it was kept on. */
   league_prior?: { used: boolean; halfway_minutes: number; leagues: string[]; credit: string;
@@ -479,3 +482,23 @@ export interface AppData {
   bracket: Bracket;
   models: { poisson: PoissonModel; logistic: { test_accuracy: number; baseline_accuracy: number }; elo: { k: number; home_advantage: number } };
 }
+
+/** Top-5 league ratings (web/public/leagues/, from pipeline/league_ratings.py): the CL method within each league and
+ *  role. Derived numbers, plus each player's minutes and matches in the scope (Sportmonks' league terms allow them as
+ *  the sample size behind a rating). index.json lists the leagues; <league>.json is loaded when it is opened. */
+export interface LeagueIndex {
+  source: string; credit: string;
+  method: { roles: Partial<Record<PosGroup, string>>;
+            jobs: Partial<Record<PosGroup, Record<string, { label: string; stats: string[]; weight: number }>>>;
+            big_weight: number; top_n: number;
+            scopes: Record<"all" | "season", { season: string | null; min_minutes: number; halfway_minutes: number }> };
+  leagues: Record<string, { name: string; through: string; players: Record<"all" | "season", number> }>;
+}
+export interface LeagueGroup { rating: number | null; rating_ci: Range | null; jobs: Record<string, number | null>; jobs_ci: Record<string, Range | null> }
+export interface LeaguePlayer {
+  id: string; player: string; club: string; clubs: string[]; minutes: number; matches: number;
+  main: PosGroup; alt: PosGroup | null; headline: PosGroup; role_share: Partial<Record<PosGroup, number>> | null;
+  per90: Record<string, number | null>; groups: Partial<Record<PosGroup, LeagueGroup>>;
+}
+export interface LeagueScope { pop_size: Partial<Record<PosGroup, number>>; unrated_roles: PosGroup[]; players: LeaguePlayer[] }
+export interface LeagueFile { league: string; name: string; through: string; top: Record<string, string[]>; all: LeagueScope; season: LeagueScope }

@@ -6,12 +6,12 @@ export const groupList = (data: PlayerRatings): PosGroup[] =>
 export const GROUP_PLURAL: Record<PosGroup, string> = {
   GK: "goalkeepers", DF: "defenders", MF: "midfielders", FW: "forwards",
   CB: "centre-backs", FB: "full-backs and wing-backs", CM: "central midfielders", AM: "attacking midfielders",
-  ST: "strikers", W: "wingers and attacking midfielders",
+  ST: "strikers", W: "wingers",
 };
 export const GROUP_ONE: Record<PosGroup, string> = {
   GK: "goalkeeper", DF: "defender", MF: "midfielder", FW: "forward",
   CB: "centre-back", FB: "full-back or wing-back", CM: "central midfielder", AM: "attacking midfielder",
-  ST: "striker", W: "winger or attacking midfielder",
+  ST: "striker", W: "winger",
 };
 /** Short role names for tight spots (table headers, phones), with the full name on hover (spec F1, round 2). */
 export const GROUP_CODE: Record<PosGroup, string> = {
@@ -26,7 +26,7 @@ export const headlineOf = (p: RatedPlayer): PosGroup => p.headline ?? p.main;
 export const toGroup = (data: PlayerRatings, g: string | undefined): PosGroup | undefined => {
   const list = groupList(data);
   if (list.includes(g as PosGroup)) return g as PosGroup;
-  // AM: attacking midfielders joined the wingers (14 Dec 2026: every group needs 25 players).
+  // AM: its own role again since 16 Dec 2026 (folded into wingers 14-16 Dec); the fallback is for data built before.
   const old: Record<string, PosGroup> = { DF: "CB", MF: "CM", AW: "W", FW: "W", AM: "W" };
   return g && data.roles && old[g] ? old[g] : undefined;
 };

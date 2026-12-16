@@ -102,8 +102,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
   midfielders are W);
   `line_roles` reads each starter's `formation_field`; a player's role is where he started most minutes, a second one at 25%+).
   Every role group needs `MIN_GROUP` (25) rated players over all seasons and this season, or ratings.py stops; a smaller one
-  is folded into its nearest group (`MERGED`: AM into W since 14 Dec 2026, the user: 18 and 20 players; closest per-90 profile,
-  four of five jobs shared; `line_roles` still returns AM, the match rows carry W). `role_share` on each published player:
+  is folded into its nearest group (`MERGED`, empty now) unless it is in `SMALL_OK` (`AM`: folded into W 14-16 Dec 2026, its own role again since 16 Dec 2026, the user; 18 rated, 20 this season, marked "a small group" on the site). `role_share` on each published player:
   per cent of his starting minutes in each role (a share, never minutes: Sportmonks' terms), shown on player pages.
   Roles come from line-ups only; override one only with a source (14 Dec 2026 recheck: Valverde FB 53%, 15 starts incl.
   the 2024/25 knockouts; Mauro Júnior CM 63% / FB 37%; both kept). `tests/test_ratings_access.py`. Each role is rated on its

@@ -97,7 +97,11 @@ export function RoleRatingText({ data }: { data: AppData }) {
         {" "}League matches the rating has not seen better: splitting each player's matches at random into halves, the rating from one
         {" "}half agreed with the other half at {LP.test.after.toFixed(2)} instead of {LP.test.before.toFixed(2)} (rank correlation), better
         {" "}in {LP.test.splits_better} of {LP.test.splits} splits.</>}
-        Players with {PR.provisional?.min_minutes ?? 450} to {PR.min_minutes - 1} minutes get a provisional rating on their own page,
+        {PR.sample_halfway ? <>{" "}The all-seasons rating also weighs how much Champions League football is behind it: before the
+        {" "}score becomes a rating it is pulled towards the role's average score, keeping minutes ÷ (minutes + {num(PR.sample_halfway)}) of the
+        {" "}gap, so {num(900)} minutes keep {Math.round(90000 / (900 + PR.sample_halfway))}% and {num(3000)} keep {Math.round(300000 / (3000 + PR.sample_halfway))}%.
+        {" "}A strong short run still rates well, but regulars with the same level rate higher. The job scores are not discounted.</> : null}
+        {" "}Players with {PR.provisional?.min_minutes ?? 450} to {PR.min_minutes - 1} minutes get a provisional rating on their own page,
         measured against the rated players without joining them, so no other rating moves.
         {PR.season && <>{" "}The This season view rates {PR.season.season} on its own: {PR.season.min_minutes}+ minutes, pulled halfway at
         {" "}{PR.season.halfway_minutes}.</>}

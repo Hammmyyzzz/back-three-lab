@@ -224,16 +224,31 @@ SELECT pid, grp,
        CASE WHEN bool_and(n > 0) THEN list_reduce(list(weight * mean ORDER BY ord), lambda a, b: a + b, 0.0) END AS score
 FROM jobs GROUP BY ALL;
 
+-- Sample-size discount (ratings.py SAMPLE_HALF, params.sample_halfway; 0: none): each score pulled towards the role's
+-- mean score (over its own players) by his minutes, mu + (score - mu) x minutes / (minutes + sample_halfway).
+CREATE OR REPLACE TABLE rating_score_mean AS
+SELECT s.grp, avg(s.score) AS mu
+FROM rating_scores_raw s JOIN rating_players rp ON rp.pid = s.pid AND rp.main = s.grp GROUP BY ALL;
+
+CREATE OR REPLACE TABLE rating_scores_final AS
+SELECT s.pid, s.grp,
+       CASE WHEN (SELECT sample_halfway FROM params) > 0 AND (SELECT count(*) FROM rating_jobs) > 0
+            THEN m.mu + (s.score - m.mu) * rp.minutes / (rp.minutes + (SELECT sample_halfway FROM params))
+            ELSE s.score END AS score
+FROM rating_scores_raw s
+JOIN rating_players rp ON rp.pid = s.pid
+LEFT JOIN rating_score_mean m ON m.grp = s.grp;
+
 CREATE OR REPLACE TABLE rating_overall AS
 SELECT s.pid, s.grp,
        CASE WHEN s.score IS NOT NULL AND s.grp NOT IN (SELECT grp FROM rating_no_overall) AND x.n > 0
             THEN round_even(100 * (x.lt + x.le) / 2 / x.n, 1) END AS rating
-FROM rating_scores_raw s
+FROM rating_scores_final s
 CROSS JOIN LATERAL (
     SELECT count(p.score) AS n,
            count(*) FILTER (WHERE p.score < s.score) AS lt,
            count(*) FILTER (WHERE p.score <= s.score) AS le
-    FROM rating_scores_raw p JOIN rating_players rp ON rp.pid = p.pid AND rp.main = s.grp
+    FROM rating_scores_final p JOIN rating_players rp ON rp.pid = p.pid AND rp.main = s.grp
     WHERE p.grp = s.grp
 ) x;
 
