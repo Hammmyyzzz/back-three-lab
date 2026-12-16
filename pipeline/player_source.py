@@ -395,7 +395,10 @@ def season_totals(src: str) -> pd.DataFrame:
 
 # Sportmonks players the extractor found no FBref name for (spelt differently), checked by hand on both sites'
 # season lists by club: Sportmonks name -> FBref name.
-FBREF_SPELLING = {"Savinho": "Sávio", "Georgiy Sudakov": "Heorhiy Sudakov", "Mykola Matvienko": "Mykola Matviyenko"}
+FBREF_SPELLING = {"Savinho": "Sávio", "Georgiy Sudakov": "Heorhiy Sudakov", "Mykola Matvienko": "Mykola Matviyenko",
+                  # 16 Dec 2026: same club, matches and minutes (within 5) in 2026/27 on both sources
+                  "Yvan Dibango": "Junior Dibango", "Joane Gadou": "Kouakou Gadou", "Ange N'Guessan": "Caumenan N'Guessan",
+                  "Evan Ndicka": "Obite N'Dicka", "Tobias Moi": "Tobias Séne", "Umarali Rakhmonaliev": "Umarali Raxmonaliyev"}
 
 
 def published_ids(sm: pd.DataFrame) -> dict[str, str]:

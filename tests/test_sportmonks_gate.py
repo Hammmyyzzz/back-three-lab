@@ -115,13 +115,20 @@ class SportmonksTerms(unittest.TestCase):
             cur = pr["season"]["season"]
             fb_now = fb[fb.season == cur]
             now_min, now_n = fb_now.groupby("pid").minutes.sum(), fb_now.groupby("pid").game_id.nunique()
+            # This season's minutes and matches are UEFA's official figures where UEFA has him (ratings.published_view,
+            # 16 Dec 2026), FBref's otherwise: never Sportmonks'.
+            if player_source.uefa_available(cur):
+                u = player_source.uefa_season_stats(cur).groupby("pid")[["minutes", "games"]].sum()
+                now_min, now_n = now_min.astype(int).to_dict(), now_n.astype(int).to_dict()
+                now_min.update(u.minutes.astype(int).to_dict()); now_n.update(u.games.astype(int).to_dict())
+                now_min, now_n = pd.Series(now_min), pd.Series(now_n)
             for key, keys, mins, n in [("provisional", PROVISIONAL_KEYS, fb_min, fb_n), ("season", SEASON_KEYS, now_min, now_n)]:
                 for p in pr[key]["players"]:
                     self.assertLessEqual(set(p), keys, f"{f} {key} {p['player']}: unexpected fields")
                     self.assertFalse(p["id"].isdigit(), f"{f} {key} {p['player']}: a Sportmonks ID is published")
-                    if p["id"] in fb_ids and p["id"] in mins:
-                        self.assertEqual(p["minutes"], int(mins[p["id"]]), f"{f} {key} {p['player']}: minutes are not FBref's")
-                        self.assertEqual(p["ci"]["matches"], int(n[p["id"]]), f"{f} {key} {p['player']}: matches are not FBref's")
+                    if p["id"] in mins and (p["id"] in fb_ids or key == "season"):
+                        self.assertEqual(p["minutes"], int(mins[p["id"]]), f"{f} {key} {p['player']}: minutes are not FBref's/UEFA's")
+                        self.assertEqual(p["ci"]["matches"], int(n[p["id"]]), f"{f} {key} {p['player']}: matches are not FBref's/UEFA's")
                     else:
                         self.assertIsNone(p["minutes"], f"{f} {key} {p['player']}: minutes with no FBref row")
             if f in APPS:

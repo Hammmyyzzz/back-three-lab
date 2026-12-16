@@ -126,6 +126,9 @@ is parsed only as a baseline for the "Who benefits" comparison.
   scope's later-season stats need its own minimum (270), not 450 (`Scope.seasonal_min`). League ranges count rates via
   their denominator's presence (before 16 Dec 2026 every rate was dropped from them). League player names link to the
   CL player page when the id matches (Leagues `clPlayers`).
+  The CL season view publishes UEFA's official minutes and matches (`uefa_season_stats`, frozen file; FBref's
+  `players_matches.csv` is no longer updated and stops at 8 Dec 2026), FBref's where UEFA has none. All-seasons
+  minutes stay FBref's (top-8 and extra-stat samples need match rows), so they lag by the 9 Dec 2026 games.
   `headline` is the better-rated of main and alt; `rank` gives each stat's place ("4 of 77" with `pop_size`). CM and AM creating include chances created and big chances created
   (`player_source.SEASONAL`: recorded from 2025/26, so per 90 of the minutes in matches that record them, 450+ needed;
   `recorded_from` in stats). CB and FB have a passing job. Defensive and passing-volume counts are possession-adjusted (`_padj`

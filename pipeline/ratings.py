@@ -971,6 +971,12 @@ def published_view(players: list[dict], provisional: list[dict], season_players:
         p_["id"], p_["minutes"] = fid, mn
         p_["ci"]["matches"] = n
     now = sample(fbm[fbm.season == CURRENT])
+    # This season's minutes and matches: UEFA's official figures (data/players_uefa_stats.csv, frozen as last
+    # published, which runs a matchday past FBref's file; 16 Dec 2026, the user: Huijsen showed 225 of his 315
+    # minutes), FBref's where UEFA has no row for him.
+    if player_source.uefa_available(CURRENT):
+        u = player_source.uefa_season_stats(CURRENT).groupby("pid")[["minutes", "games"]].sum()
+        now.update({i: (int(r.minutes), int(r.games)) for i, r in u.iterrows()})
     for p_ in season_players:
         fid = ids[p_["id"]]
         mn, n = now.get(fid, (None, None))
