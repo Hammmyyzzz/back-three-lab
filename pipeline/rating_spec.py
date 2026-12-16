@@ -36,42 +36,48 @@ SM_STATS = {
     # Team defence (centre-backs and full-backs, 11 Dec 2026): what his club conceded while he was on the pitch.
     "team_ga_on": ("Team goals conceded while on the pitch", -1, True),
     "team_sot_on": ("Team shots on target conceded while on the pitch", -1, True),
+    # Rates added 16 Dec 2026 (the user: the best stats available; split-half tested one at a time, kept only where
+    # stability rose): stand-ins for progressive passing, passing range, ball security and dribbling quality.
+    "back_pass_pct": ("Backward passes %", -1, False), "long_ball_pct": ("Long ball accuracy %", 1, False),
+    "loss_per_touch": ("Possession lost per 100 touches", -1, False), "dribble_pct": ("Dribble success %", 1, False),
 }
 
-SM_RATIO = {"duel_pct": ("duels_won", "duels_contested"), "aerial_pct": ("aerials_won", "aerials_contested")}
+SM_RATIO = {"duel_pct": ("duels_won", "duels_contested"), "aerial_pct": ("aerials_won", "aerials_contested"),
+            "back_pass_pct": ("backward_passes", "passes"), "long_ball_pct": ("long_balls_won", "long_balls"),
+            "loss_per_touch": ("possession_lost", "touches"), "dribble_pct": ("dribbles", "dribble_attempts")}
 
 COMPONENTS = {
     "GK": {"shot_stopping": ("Shot stopping", ["save_pct", "goals_against"]),
-           "distribution": ("Distribution", ["pass_pct", "long_balls_won"])},
+           "distribution": ("Distribution", ["pass_pct", "long_balls_won", "long_ball_pct"])},
     "CB": {"defending": ("Defensive actions", ["tackles_won", "interceptions", "clearances", "blocks"]),
            "duels": ("Duels", ["duel_pct", "aerial_pct", "dribbled_past"]),
-           "passing": ("Passing", ["passes", "pass_pct", "long_balls_won"]),
+           "passing": ("Passing", ["passes", "pass_pct", "long_balls_won", "long_ball_pct", "back_pass_pct"]),
            "team_defence": ("Team defence", ["team_ga_on", "team_sot_on"])},
     "FB": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct", "dribbled_past"]),
            "passing": ("Passing", ["passes", "pass_pct", "final_third_passes"]),
            # Chances and big chances created in every creating job (16 Dec 2026, the user; split-half test: no change
            # in stability for full-backs, strikers or wingers). Recorded from 2025/26 (player_source.SEASONAL).
            "creating": ("Creating", ["assists", "key_passes", "accurate_crosses", "chances_created", "big_chances_created"]),
-           "carrying": ("Carrying", ["dribbles", "dispossessed"]),
+           "carrying": ("Carrying", ["dribbles", "dispossessed", "loss_per_touch"]),
            "team_defence": ("Team defence", ["team_ga_on", "team_sot_on"])},
     "CM": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct"]),
            "passing": ("Passing", ["passes", "pass_pct", "final_third_passes", "long_balls_won"]),
            # Chances and big chances created (11 Dec 2026, the user's full midfielder rating): from 2025/26 on
            "creating": ("Creating", ["assists", "key_passes", "chances_created", "big_chances_created"]),
-           "carrying": ("Carrying", ["dribbles", "dispossessed"]),
+           "carrying": ("Carrying", ["dribbles", "dispossessed", "loss_per_touch"]),
            "scoring": ("Scoring", ["np_goals", "shots_on_target"])},
     "AM": {"creating": ("Creating", ["assists", "key_passes", "chances_created", "big_chances_created"]),
            "scoring": ("Scoring", ["np_goals", "shots_on_target"]),
-           "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
+           "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed", "dribble_pct"]),
            "link": ("Link play", ["final_third_passes", "pass_pct"]),
            "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
     "ST": {"scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
            "creating": ("Creating", ["assists", "key_passes", "accurate_crosses", "chances_created", "big_chances_created"]),
-           "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
+           "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed", "loss_per_touch"]),
            "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
     "W": {"creating": ("Creating", ["assists", "key_passes", "accurate_crosses", "chances_created", "big_chances_created"]),
           "scoring": ("Scoring", ["np_goals", "shots_on_target", "shots"]),
-          "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed"]),
+          "carrying": ("Carrying", ["dribbles", "fouled", "dispossessed", "loss_per_touch"]),
           "work_rate": ("Work rate", ["tackles_won", "interceptions", "recoveries", "duels_won"])},
 }
 JOB_WEIGHTS = {"GK": {"shot_stopping": 2, "distribution": 1},

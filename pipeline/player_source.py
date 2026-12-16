@@ -78,6 +78,9 @@ SM_COLUMNS = {
     # 16 Dec 2026: errors that led to an opponent's shot, and a keeper's claimed crosses (recorded in two-thirds to
     # four-fifths of matches in every competition and season; a blank is a zero where the match records it).
     "error_lead_to_shot": "errors_to_shot", "good_high_claim": "high_claims",
+    # Recorded in every match of all three seasons (16 Dec 2026): the parts of the backward-pass share and possession
+    # lost per touch (rating_spec.SM_RATIO).
+    "backward_passes": "backward_passes", "possession_lost": "possession_lost",
 }
 SM_KEEPER_ONLY = {"saves", "goals_against", "pens_saved", "high_claims"}   # (not KEEPER_ONLY: that name is the UEFA map below)
 
@@ -433,7 +436,7 @@ TOTALS_COLUMNS = ["season", "team", "pid", "player", "name", "fbref_name", "posi
                   "key_passes", "passes", "accurate_passes", "pass_pct", "final_third_passes", "dribbles", "duels_won",
                   "aerials_won", "clearances", "recoveries", "touches", "long_balls", "long_balls_won", "blocks",
                   "dispossessed", "duels_lost", "accurate_crosses", "aerials_lost", "dribbled_past", "duels_contested",
-                  "aerials_contested"] \
+                  "aerials_contested", "backward_passes", "possession_lost", "dribble_attempts"] \
     + ["min_" + r for r in ROLES] + [k + "_padj" for k in POSS_DEF + POSS_VOL] + SEASONAL + [k + "_min" for k in SEASONAL]
 
 

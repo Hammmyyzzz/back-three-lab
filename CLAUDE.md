@@ -117,7 +117,10 @@ is parsed only as a baseline for the "Who benefits" comparison.
   min(1, m/1500) of its distance from the role mean, so 1500+ minute players keep their whole score and 900 keep 60%;
   the user, 16 Dec 2026; SQL `params.sample_full`). Season scope: none.
   AM's stronger job of creating and scoring counts double (`rating_spec.FLEX`; SQL `rating_flex`); FB, ST and W creating
-  include chances created and big chances created.
+  include chances created and big chances created. Rates added 16 Dec 2026 (split-half tested, kept only where
+  stability rose): `back_pass_pct` and `long_ball_pct` in CB passing, `long_ball_pct` in GK distribution,
+  `loss_per_touch` in FB/CM/ST/W carrying, `dribble_pct` in AM carrying. Tried and dropped: tackle success %, saves
+  inside the box, errors leading to shots, high claims. No xG: the Starter key has no xG add-on (403 on xGFixture).
   `headline` is the better-rated of main and alt; `rank` gives each stat's place ("4 of 77" with `pop_size`). CM and AM creating include chances created and big chances created
   (`player_source.SEASONAL`: recorded from 2025/26, so per 90 of the minutes in matches that record them, 450+ needed;
   `recorded_from` in stats). CB and FB have a passing job. Defensive and passing-volume counts are possession-adjusted (`_padj`
