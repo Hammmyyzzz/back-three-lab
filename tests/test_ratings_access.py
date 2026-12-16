@@ -46,12 +46,17 @@ class RoleGroups(unittest.TestCase):
         self.assertEqual(player_source.line_roles(xi)[9], "AM")
 
     def test_main_role_is_the_biggest_share(self):
+        usual = {p["id"]: p["main"] for p in PR["players"] + (PR.get("provisional") or {}).get("players", [])}
         for p in PR["players"] + PR["season"]["players"]:
             share = p.get("role_share")
             if share:
                 self.assertEqual(max(share.values()), share[p["main"]], p["player"])
                 if p.get("alt"):
-                    self.assertGreaterEqual(share[p["alt"]], 24, p["player"])   # a quarter, rounded
+                    # a quarter, rounded; or, this season, any start in his usual (all-seasons) role
+                    if share.get(p["alt"], 0) < 24:
+                        self.assertIn(p, PR["season"]["players"], p["player"])
+                        self.assertEqual(usual.get(p["id"]), p["alt"], p["player"])
+                        self.assertGreater(share.get(p["alt"], 0), 0, p["player"])
 
     def test_ratings_say_how_far_they_run(self):
         t = PR["through"]

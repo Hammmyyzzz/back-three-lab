@@ -118,9 +118,14 @@ is parsed only as a baseline for the "Who benefits" comparison.
   the user, 16 Dec 2026; SQL `params.sample_full`). Season scope: none.
   AM's stronger job of creating and scoring counts double (`rating_spec.FLEX`; SQL `rating_flex`); FB, ST and W creating
   include chances created and big chances created. Rates added 16 Dec 2026 (split-half tested, kept only where
-  stability rose): `back_pass_pct` and `long_ball_pct` in CB passing, `long_ball_pct` in GK distribution,
+  stability rose): `back_pass_pct` and `long_ball_pct` in CB passing (replacing the `long_balls_won` count there: split-half +0.016), `long_ball_pct` in GK distribution,
   `loss_per_touch` in FB/CM/ST/W carrying, `dribble_pct` in AM carrying. Tried and dropped: tackle success %, saves
   inside the box, errors leading to shots, high claims. No xG: the Starter key has no xG add-on (403 on xGFixture).
+  Season views (CL `season_scope`, league `season`): a player's usual (all-seasons) role is his second role when he
+  started there at all this season and has no other (`usual=`; Fermín López, CM 79% / AM 21% in 2026/27). The season
+  scope's later-season stats need its own minimum (270), not 450 (`Scope.seasonal_min`). League ranges count rates via
+  their denominator's presence (before 16 Dec 2026 every rate was dropped from them). League player names link to the
+  CL player page when the id matches (Leagues `clPlayers`).
   `headline` is the better-rated of main and alt; `rank` gives each stat's place ("4 of 77" with `pop_size`). CM and AM creating include chances created and big chances created
   (`player_source.SEASONAL`: recorded from 2025/26, so per 90 of the minutes in matches that record them, 450+ needed;
   `recorded_from` in stats). CB and FB have a passing job. Defensive and passing-volume counts are possession-adjusted (`_padj`

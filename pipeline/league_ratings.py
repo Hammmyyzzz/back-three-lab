@@ -203,6 +203,9 @@ def boot(rows: pd.DataFrame, present: pd.Series, roles: list[str], ctx: dict, k:
     """90% ranges from resampling his matches with replacement (as many as he played), BOOT_N times: every per 90
     (unweighted, as shown) and its percentile, and each role's job scores and rating recomputed in full for every
     resample (weighted, adjusted and pulled towards the role's average as the rating is)."""
+    # Whether he has a figure: a rate (RATIO) has none of its own in `present`, which holds counts; its denominator's
+    # says. (Before 16 Dec 2026 every rate was dropped from the ranges here, so a job's range missed its rates.)
+    present = {x: bool(present.get(RATIO[x][1] if x in RATE else x, False)) for x in [*PER90, *RATE]}
     M = len(rows)
     W = rng.multinomial(M, np.full(M, 1 / M), size=BOOT_N).astype(float)
     col = lambda c: np.nan_to_num(rows[c].to_numpy(float))
@@ -254,7 +257,8 @@ def boot(rows: pd.DataFrame, present: pd.Series, roles: list[str], ctx: dict, k:
     return out
 
 
-def rate(rows: pd.DataFrame, min_minutes: int, k: float, rng, half: float = 0) -> tuple[list[dict], dict, dict]:
+def rate(rows: pd.DataFrame, min_minutes: int, k: float, rng, half: float = 0,
+         usual: pd.Series | None = None) -> tuple[list[dict], dict, dict]:
     g = rows.groupby("pid")
     mins = g.minutes.sum()
     n_matches = g.game_id.nunique()
@@ -276,6 +280,12 @@ def rate(rows: pd.DataFrame, min_minutes: int, k: float, rng, half: float = 0) -
     raw, rated = raw.round(9), rated.round(9)
     main, alt, share = roles_of(rows)
     main, alt = main.reindex(mins.index).fillna(""), alt.reindex(mins.index).fillna("")
+    if usual is not None:   # his usual role (all seasons) as second role if he started there at all (as ratings.py)
+        started = rows[rows.role.notna()].groupby(["pid", "role"]).minutes.sum()
+        for p_ in mins.index:
+            u = usual.get(p_, "")
+            if not alt[p_] and main[p_] and u in GROUPS and u != main[p_] and started.get((p_, u), 0) > 0:
+                alt[p_] = u
     ids = mins.index[(mins >= min_minutes) & main.isin(GROUPS)]
     pop = {r: ids[main[ids] == r] for r in GROUPS}
     # Every role is rated in every league and scope (16 Dec 2026, the user: one season's keepers are about 21, La Liga's
@@ -356,7 +366,8 @@ def main() -> None:
         lg = {"name": NAMES[league], "through": str(rows.date.max()), "top": rows.attrs["top"]}
         for scope, (season, mn, k) in SCOPES.items():
             sub = rows if season is None else rows[rows.season == season]
-            players, sizes, small = rate(sub, mn, k, np.random.default_rng(BOOT_SEED), SAMPLE_HALF[scope])
+            usual = roles_of(rows)[0] if season is not None else None
+            players, sizes, small = rate(sub, mn, k, np.random.default_rng(BOOT_SEED), SAMPLE_HALF[scope], usual)
             lg[scope] = {"pop_size": {g: n for g, n in sizes.items() if g not in small}, "unrated_roles": sorted(small),
                          "players": players}
             print(f"{NAMES[league]} {scope}: {len(players)} rated, " + ", ".join(f"{g} {n}" for g, n in sizes.items())

@@ -68,7 +68,7 @@ export function RoleRatingText({ data }: { data: AppData }) {
         {" "}{list(["duel_pct", "aerial_pct"].filter((k) => PR.stats[k]).map(lower))} (won over won plus lost) and how often a
         player is dribbled past are rated alongside the counts.
         {PR.stats.loss_per_touch && <>{" "}Rates stand in for figures Sportmonks does not record: the share of passes played
-        {" "}backwards (lower is better) and long-ball accuracy for centre-backs, as a sign of progressive passing and range;
+        {" "}backwards (lower is better) and long-ball accuracy (not the number of long balls) for centre-backs, as a sign of progressive passing and range;
         {" "}long-ball accuracy for goalkeepers; possession lost per 100 touches in carrying for full-backs, central
         {" "}midfielders, strikers and wingers; and dribble success for attacking midfielders. Each was kept only where it
         {" "}made the rating more consistent between two random halves of a player's matches.</>}

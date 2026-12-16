@@ -111,6 +111,8 @@ export default function App() {
   // Pages built on the player stats wait for them; everything else draws from the core data.
   const needsPlayers = PLAYER_PAGES.includes(route.page);
   useEffect(() => { if (needsPlayers) requestPlayers(); }, [needsPlayers]);
+  // Leagues draw without the player stats; they only add links to Champions League player pages once loaded.
+  useEffect(() => { if (route.page === "leagues") requestPlayers(); }, [route.page]);
   const current = route.page === "team" ? "teams" : route.page === "player" ? "players" : route.page;
   // Easter egg: the stripe over the masthead takes a random club's kit colours on each visit.
   const [stripe, setStripe] = useState<string | null>(null);
@@ -162,7 +164,7 @@ export default function App() {
             {route.page === "bracket" && <Bracket b={data.bracket} args={"args" in route ? route.args ?? [] : []} absences={data.with_absences} absencesNote={data.absences_hidden?.note} />}
             {route.page === "predictor" && <Predictor generated={data.generated} args={"args" in route ? route.args ?? [] : []} model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} upcoming={data.upcoming} />}
             {route.page === "record" && <TrackRecord data={data.track_record} />}
-            {route.page === "leagues" && <Leagues args={"args" in route ? route.args ?? [] : []} />}
+            {route.page === "leagues" && <Leagues args={"args" in route ? route.args ?? [] : []} clPlayers={full?.players.all} />}
             {route.page === "matches" && <Matches matches={data.matches} upcoming={data.upcoming} />}
             {route.page === "team" && <TeamPage data={data} players={full?.players} team={teamName(route.name)} />}
           </>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import type { LeagueFile, LeagueGroup, LeagueIndex, PosGroup } from "../types";
-import { numOr } from "../data";
+import type { AppData, LeagueFile, LeagueGroup, LeagueIndex, PosGroup } from "../types";
+import { numOr, playerHref } from "../data";
 import { Scroll } from "./Scroll";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { GROUP_CODE, GROUP_PLURAL, SEPARATE_ROLES, SMALL_GROUP, cap, pctOrd, rangeEnd } from "./ratingUtil";
@@ -32,7 +32,9 @@ const fmtDate = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const plain = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function Leagues({ args }: { args: string[] }) {
+export function Leagues({ args, clPlayers }: { args: string[]; clPlayers?: AppData["players"]["all"] }) {
+  // Players with a Champions League page (same id) link to it.
+  const clIds = useMemo(() => new Set((clPlayers ?? []).map((p) => p.id)), [clPlayers]);
   const [index, setIndex] = useState<LeagueIndex | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [league, setLeague] = useState<string>(args[0] ?? "premier-league");
@@ -152,7 +154,7 @@ export function Leagues({ args }: { args: string[] }) {
                 return (
                   <tr key={r.id}>
                     <td className="n">{i + 1}</td>
-                    <td className="team pin">{r.player}{r.second && <small className="muted"> second role</small>}</td>
+                    <td className="team pin">{clIds.has(r.id) ? <a href={playerHref(r.id)} title="Champions League player page">{r.player}</a> : r.player}{r.second && <small className="muted"> second role</small>}</td>
                     <td className="hide-narrow" title={r.clubs.length > 1 ? `Also: ${r.clubs.filter((c) => c !== r.club).join(", ")}` : undefined}>
                       {r.club}{r.clubs.length > 1 && <small className="muted"> +{r.clubs.length - 1}</small>}</td>
                     <td className="n">{numOr(r.minutes)}</td>

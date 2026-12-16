@@ -51,7 +51,9 @@ COMPONENTS = {
            "distribution": ("Distribution", ["pass_pct", "long_balls_won", "long_ball_pct"])},
     "CB": {"defending": ("Defensive actions", ["tackles_won", "interceptions", "clearances", "blocks"]),
            "duels": ("Duels", ["duel_pct", "aerial_pct", "dribbled_past"]),
-           "passing": ("Passing", ["passes", "pass_pct", "long_balls_won", "long_ball_pct", "back_pass_pct"]),
+           # Long-ball accuracy, not the count of accurate long balls (16 Dec 2026, the user: the count rewarded going
+           # long, not passing well; split-half +0.016, CL +0.028).
+           "passing": ("Passing", ["passes", "pass_pct", "long_ball_pct", "back_pass_pct"]),
            "team_defence": ("Team defence", ["team_ga_on", "team_sot_on"])},
     "FB": {"defending": ("Defending", ["tackles_won", "interceptions", "recoveries", "duel_pct", "dribbled_past"]),
            "passing": ("Passing", ["passes", "pass_pct", "final_third_passes"]),

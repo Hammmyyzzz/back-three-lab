@@ -553,8 +553,11 @@ class Scope:
     to the average (k), and everyone else measured against those players without joining them (provisional)."""
 
     def __init__(self, rows: pd.DataFrame, min_minutes: int, k: float, min_measured: int | None = None,
-                 league: pd.DataFrame | None = None, discount: float = 0):
+                 league: pd.DataFrame | None = None, discount: float = 0, usual: pd.Series | None = None):
         self.rows, self.k, self.discount = rows, k, discount
+        # A later-season stat needs SEASONAL_MIN of its own minutes, or the scope's minimum if lower (the season view's
+        # 270: this season records them in every match, 16 Dec 2026).
+        self.seasonal_min = min(SEASONAL_MIN, min_minutes)
         g = rows.groupby("pid")
         self.minutes = g.minutes.sum()
         self.matches = g.game_id.nunique()
@@ -562,6 +565,16 @@ class Scope:
         self.share = role_shares(rows) if ROLE_BASED else {}
         self.main = roles.main.reindex(self.minutes.index).fillna("")
         self.alt = roles.alt.reindex(self.minutes.index).fillna("")
+        if usual is not None:
+            # His usual role (all seasons) as his second role when he started there at all in this scope and has no
+            # other (16 Dec 2026, the user: Fermín López, AM over three seasons, started 3 of 4 this season in a
+            # midfield three, so CM 79% / AM 21% and was missing from the attacking midfielders).
+            started = rows[rows.role.notna()].groupby(["pid", "role"]).minutes.sum()
+            for p_ in self.minutes.index:
+                u = usual.get(p_, "")
+                if (not self.alt[p_] and u in GROUPS and u != self.main[p_] and self.main[p_]
+                        and started.get((p_, u), 0) > 0):
+                    self.alt[p_] = u
         sums = g[counts + ["w_minutes"] + ["r_" + k_ for k_ in PER90] + ["w_" + c for c in PARTS + list(SEASONAL.values())]].sum(min_count=1)
         present = g[counts].apply(lambda d: d.notna().any())
         self.raw, self.rated, self.wmin = pd.DataFrame(index=sums.index), pd.DataFrame(index=sums.index), pd.DataFrame(index=sums.index)
@@ -569,7 +582,7 @@ class Scope:
             has = present[k_]
             mins, wmins = (sums[SEASONAL[k_]], sums["w_" + SEASONAL[k_]]) if k_ in SEASONAL else (self.minutes, sums.w_minutes)
             if k_ in SEASONAL:
-                has = has & (mins >= SEASONAL_MIN)
+                has = has & (mins >= self.seasonal_min)
             self.raw[k_] = (sums[k_] / (mins / 90)).where(has)
             self.rated[k_] = (sums["r_" + k_] / (wmins / 90)).where(has)
             self.wmin[k_] = wmins
@@ -699,7 +712,7 @@ class Scope:
                 v, den = adj_b[k_]
                 v = shrink(v, den, self.target[g][k_].get(p, self.mu[g][k_]), self.k) if present.get(k_, False) else np.full(BOOT_N, np.nan)
                 if k_ in SEASONAL:
-                    v = np.where(W @ rows[SEASONAL[k_]].to_numpy(float) >= SEASONAL_MIN, v, np.nan) if present.get(k_, False) else v
+                    v = np.where(W @ rows[SEASONAL[k_]].to_numpy(float) >= self.seasonal_min, v, np.nan) if present.get(k_, False) else v
                 P.append(pct_sorted(v, self.pop_adj[(g, k_)], STATS[k_][1]))
             P = np.vstack(P).T
             if ROLE_BASED:   # job_score for every resample: a job's mean over the figures it has
@@ -743,7 +756,8 @@ if ROLE_BASED and not LEAGUE_PRIOR:
 league_rel = {"all": league_prior.relative() if ROLE_BASED else None,
               "season": league_prior.relative(CURRENT) if ROLE_BASED else None}
 full = Scope(pm_played, MIN_RATED, K_FULL, MIN_PROVISIONAL, league=league_rel["all"], discount=SAMPLE_FULL)
-season_scope = Scope(pm_played[pm_played.season == CURRENT], SEASON_MIN, SEASON_MIN, league=league_rel["season"])
+season_scope = Scope(pm_played[pm_played.season == CURRENT], SEASON_MIN, SEASON_MIN, league=league_rel["season"],
+                     usual=full.main)
 if ROLE_BASED and LEAGUE_PRIOR:
     print(f"League prior: {league_rel['all'].pid.nunique()} players with top-5 league figures "
           f"({len(set(league_rel['all'].pid) & set(full.ids))} of {len(full.ids)} rated); this season "
