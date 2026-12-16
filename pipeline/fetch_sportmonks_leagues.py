@@ -11,8 +11,9 @@ Calls: one schedule per season, then up to BATCH matches per call (fixtures/mult
 hour per entity; with KEEP left the run waits for the hour to reset and goes on. No access (no key, refused, no
 answer) is a WARNING and exit 0, like fetch_sportmonks.py.
 
-Sportmonks' written consent (11 Dec 2026) covers Champions League data. Nothing from these files is published until
-the user has the same terms for league data in writing.
+Sportmonks' terms cover league data (written, 15 Dec 2026): derived numbers only, plus each player's total minutes
+and matches as a rating's sample size (league_ratings.py). No access leaves data/sportmonks/leagues/NO_ACCESS
+(gitignored; update_local.ps1 then keeps the published league ratings), and a run that reaches Sportmonks removes it.
 
   python pipeline/fetch_sportmonks_leagues.py              every finished match not yet saved
   python pipeline/fetch_sportmonks_leagues.py --schedules  also refresh the season schedules first
@@ -37,6 +38,9 @@ FINISHED = {5, 7, 8}   # full time, after extra time, after penalties
 BATCH = 25             # matches per fixtures/multi call
 GAP_S = 1.0            # one request a second
 KEEP = 100             # wait for the hourly reset with this many calls left
+
+
+NO_ACCESS = Path(__file__).resolve().parent.parent / "data" / "sportmonks" / "leagues" / "NO_ACCESS"
 
 
 class NoAccess(Exception):
@@ -140,6 +144,10 @@ def main(argv: list[str] | None = None) -> int:
         fetch(a.schedules)
     except NoAccess as e:
         print(f"WARNING: no Sportmonks access ({e}). Nothing more fetched; saved matches are kept.")
+        NO_ACCESS.parent.mkdir(parents=True, exist_ok=True)
+        NO_ACCESS.write_text(str(e), encoding="utf-8")
+        return 0
+    NO_ACCESS.unlink(missing_ok=True)
     return 0
 
 

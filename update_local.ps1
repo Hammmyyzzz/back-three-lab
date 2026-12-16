@@ -11,6 +11,9 @@
     3. new results from football-data.org, then the whole pipeline (update_live.py), which writes
        data/app_data.json (ratings from Sportmonks) and data/player_ratings.json, and copies app_data.json
        to app/ and web/public/
+       Before the pipeline: the top-5 league matches finished since the last run (fetch_sportmonks_leagues.py,
+       raw in data/raw/sportmonks/leagues/, gitignored) and sportmonks_league_extract.py, so the CL ratings' league
+       prior uses them; after it, league_ratings.py rewrites the Leagues page's files (web/public/leagues/)
     4. npm run build (type-check and bundle)
     5. commit the changed data files and push; the push starts the Pages deploy
 
@@ -23,6 +26,11 @@
   Without Sportmonks access (the trial ends before 22 Dec 2026): fetch_sportmonks.py warns and leaves
   data/sportmonks/NO_ACCESS, this script skips the extract, and ratings.py keeps data/player_ratings.json as it
   is, so the site goes on saying "Player ratings through Matchday N". Results and everything else still update.
+  The same for the leagues: fetch_sportmonks_leagues.py leaves data/sportmonks/leagues/NO_ACCESS, and the league
+  extract and ratings are skipped, so the Leagues page keeps its last files.
+
+  League data (Sportmonks' league terms, 15 Dec 2026): web/public/leagues/*.json are derived numbers plus each
+  player's total minutes and matches; tests/test_league_site_files.py checks them.
 
 .PARAMETER SkipResults
   Do not ask football-data.org for results (no FOOTBALL_DATA_KEY, or the workflow
@@ -65,10 +73,23 @@ if (Test-Path "data/sportmonks/NO_ACCESS") {
 } else {
     Invoke-Step "Sportmonks: one row per player per match" { & $py pipeline/sportmonks_extract.py }
 }
+Invoke-Step "Top-5 leagues: matches finished since the last run" { & $py pipeline/fetch_sportmonks_leagues.py --schedules }
+$leagueAccess = -not (Test-Path "data/sportmonks/leagues/NO_ACCESS")
+if ($leagueAccess) {
+    Invoke-Step "Top-5 leagues: one row per player per match" { & $py pipeline/sportmonks_league_extract.py }
+} else {
+    Write-Host ""
+    Write-Host "WARNING: no Sportmonks league access ($((Get-Content 'data/sportmonks/leagues/NO_ACCESS' -Raw).Trim())). Keeping the published league ratings." -ForegroundColor Yellow
+}
 if ($SkipResults) {
     Invoke-Step "Pipeline (results skipped)" { & $py pipeline/update_live.py --pipeline-only }
 } else {
     Invoke-Step "Results from football-data.org, then the pipeline" { & $py pipeline/update_live.py }
+}
+
+if ($leagueAccess) {
+    Invoke-Step "Top-5 league ratings (the Leagues page's files)" { & $py pipeline/league_ratings.py }
+    Invoke-Step "Check the league files (derived numbers, minutes and matches only)" { & $py -m pytest tests/test_league_site_files.py -q }
 }
 
 # update_live.py copies data/app_data.json to both apps; make sure all three are identical.
@@ -86,7 +107,8 @@ $files = @(
     "data/raw/cl_2026-27_uefa.csv", "data/raw/cl_2026-27_knockout.csv", "data/knockout_2026-27.csv", "data/matches.csv", "data/fixtures.csv", "data/matches_old_format.csv",
     "data/app_data.json", "data/predictor.json", "app/app_data.json", "web/public/app_data.json", "README.md",
     "web/public/og.png",   # the link preview, redrawn by og_image.py on every run
-    "data/player_ratings.json"   # Sportmonks-derived numbers only (its terms); never the raw files
+    "data/player_ratings.json",   # Sportmonks-derived numbers only (its terms); never the raw files
+    "web/public/leagues"          # league ratings: derived numbers plus total minutes and matches (league terms)
 ) | Where-Object { Test-Path $_ }
 Invoke-Step "Stage data files" { git add -- $files }
 git diff --cached --quiet
