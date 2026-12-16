@@ -17,13 +17,14 @@ const PlayerPage = lazy(() => import("./components/PlayerPage").then((m) => ({ d
 const Methods = lazy(() => import("./components/Methods").then((m) => ({ default: m.Methods })));
 const Compare = lazy(() => import("./components/Compare").then((m) => ({ default: m.Compare })));
 const Ratings = lazy(() => import("./components/Ratings").then((m) => ({ default: m.Ratings })));
+const Leagues = lazy(() => import("./components/Leagues").then((m) => ({ default: m.Leagues })));
 const TrackRecord = lazy(() => import("./components/TrackRecord").then((m) => ({ default: m.TrackRecord })));
 
 // Two halves: what is happening this season, and the deep dives into players and the format.
 const TABS = [
   ["bracket", "Bracket"], ["predictor", "Predictor"], ["matches", "Matches"], ["record", "Track record"],
   ["simulator", "Simulator"], ["teams", "Teams"],
-  ["compare", "Compare"], ["ratings", "By position"], ["benefit", "Who benefits"], ["players", "Players"], ["methods", "Methods"],
+  ["compare", "Compare"], ["ratings", "By position"], ["leagues", "Leagues"], ["benefit", "Who benefits"], ["players", "Players"], ["methods", "Methods"],
 ] as const;
 const DEEP_FROM = TABS.findIndex(([t]) => t === "compare");
 const SEASON_TABS = TABS.slice(0, DEEP_FROM), DEEP_TABS = TABS.slice(DEEP_FROM);
@@ -161,6 +162,7 @@ export default function App() {
             {route.page === "bracket" && <Bracket b={data.bracket} args={"args" in route ? route.args ?? [] : []} absences={data.with_absences} absencesNote={data.absences_hidden?.note} />}
             {route.page === "predictor" && <Predictor generated={data.generated} args={"args" in route ? route.args ?? [] : []} model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} upcoming={data.upcoming} />}
             {route.page === "record" && <TrackRecord data={data.track_record} />}
+            {route.page === "leagues" && <Leagues args={"args" in route ? route.args ?? [] : []} />}
             {route.page === "matches" && <Matches matches={data.matches} upcoming={data.upcoming} />}
             {route.page === "team" && <TeamPage data={data} players={full?.players} team={teamName(route.name)} />}
           </>

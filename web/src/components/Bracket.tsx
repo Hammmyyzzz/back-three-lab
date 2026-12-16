@@ -200,12 +200,12 @@ function Likely({ b }: { b: BracketData }) {
           ? "From the real final table. "
           : <>From the single most likely final table (positions shown before each club), with the knockouts played {num(b.sims)} times from there. </>}
         Each box shows the club found in that slot most often, and how often; where the draw decides between two
-        clubs, both are shown. The top half is the side of the league winner's place. These slot figures assume that
+        clubs, both are shown. The league phase's top two are drawn into opposite halves, so they can only meet in the final: the top half is the one with 1st place, the bottom half the one with 2nd. These slot figures assume that
         table, so they differ a little from the odds by round, which allow for every possible table.
         </Info></h2>
       {([0, 1] as const).map((h) => (
         <div className="bk-half" key={h}>
-          <h3>{h === 0 ? "Top half · league winner's side" : "Bottom half · runner-up's side"}</h3>
+          <h3>{h === 0 ? "Top half · with the league phase's 1st place" : "Bottom half · with the league phase's 2nd place"}</h3>
           <div className="bk-cols">
             <div className="bk-col"><p className="bk-round">Knockout play-offs</p>
               {TREE_ORDER.map((k) => T("Playoffs", `po${h}${k}s`, `po${h}${k}u`))}</div>
@@ -333,7 +333,7 @@ function Mine({ b, code }: { b: BracketData; code?: string }) {
 
   const half = (h: 0 | 1) => (
     <div className="bk-half" key={h}>
-      <h3>{h === 0 ? "Top half · league winner's side" : "Bottom half · runner-up's side"}</h3>
+      <h3>{h === 0 ? "Top half · with the league phase's 1st place" : "Bottom half · with the league phase's 2nd place"}</h3>
       <div className="bk-cols">
         <div className="bk-col"><p className="bk-round">Knockout play-offs</p>
           {TREE_ORDER.map((k) => <PickTie key={k} t={byId[`po${h}${k}`]} pick={pick} pos={pos} />)}</div>

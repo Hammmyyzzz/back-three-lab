@@ -14,13 +14,16 @@ passing volume, team defence, how blanks are read, later-season stats):
   - matches against the league's top 6 by Elo count 1.5 times, and 90% ranges come from resampling each player's
     matches (2,000 times, every per 90, percentile, job score and rating recomputed).
 
-Two scopes per league: all three seasons (900+ minutes, halfway at 900) and 2026/27 alone (450+, halfway at 450).
-A role group with fewer than player_source.MIN_GROUP players in a scope is not rated there (`unrated_roles`): a
-20-club league has about 20 regular goalkeepers, so one season's keepers usually are not.
+Two scopes per league: all three seasons (2,500+ minutes, the user 16 Dec 2026; halfway at 900) and 2026/27 alone (450+, halfway at 450).
+Every role is rated in every league and scope, however small (a 20-club league has about 20 regular goalkeepers a
+season); groups under player_source.MIN_GROUP are marked "a small group" on the site. Only a role with fewer than
+LEAGUE_FLOOR players would be left out (`unrated_roles`).
 
-→ data/sportmonks/leagues/ratings.json: derived numbers only (per-90s, percentiles, ratings, job scores, roles and
-role shares), with ids from names. Gitignored and local until Sportmonks confirms its terms cover league data; no
-minutes or match counts in it.
+→ data/sportmonks/leagues/ratings.json (local, gitignored, everything with ranges) and the site's files,
+web/public/leagues/<league>.json plus index.json (committed): derived numbers only (per-90s, ratings, job scores and
+their ranges, roles and role shares), ids from names, and each player's total minutes and matches in the scope, which
+Sportmonks' league terms allow as the sample size behind a rating (the user, 15 Dec 2026). Never a match-by-match value
+or another raw count. CI has no league files, so it keeps the committed site files.
 """
 from __future__ import annotations
 
@@ -42,15 +45,17 @@ from fetch_sportmonks_leagues import LEAGUES  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 LDATA = ROOT / "data" / "sportmonks" / "leagues"
 OUT = LDATA / "ratings.json"
+PUBLIC = ROOT / "web" / "public" / "leagues"
 NAMES = {"premier-league": "Premier League", "la-liga": "La Liga", "bundesliga": "Bundesliga", "serie-a": "Serie A",
          "ligue-1": "Ligue 1"}
 CURRENT = "2026/27"
-SCOPES = {"all": (None, 900, 900), "season": (CURRENT, 450, 450)}   # season filter, min minutes, halfway minutes
+SCOPES = {"all": (None, 2500, 900), "season": (CURRENT, 450, 450)}   # season filter, min minutes, halfway minutes (all: 2500+, the user, 16 Dec 2026)
 ELO_K, HOME_ADV, ELO_START = 32, 60, 1500.0
 # As the Champions League ratings: every stat in a match against one of the league's top 6 by Elo (end of season; to
 # date for the season in progress) counts 1.5 times in the rated figures (shown per 90s stay unweighted), and 90% ranges
 # come from resampling each player's matches 2,000 times.
 TOP_N, BIG_WEIGHT = 6, 1.5
+LEAGUE_FLOOR = 5   # fewest players a role needs to be rated in a league and scope (see rate)
 BOOT_N, BOOT_SEED, BOOT_CI = 2000, 20261210, (5, 95)
 CREDIT = "Data provided by the Sportmonks Football API"
 
@@ -233,6 +238,7 @@ def boot(rows: pd.DataFrame, present: pd.Series, roles: list[str], ctx: dict, k:
 def rate(rows: pd.DataFrame, min_minutes: int, k: float, rng) -> tuple[list[dict], dict, dict]:
     g = rows.groupby("pid")
     mins = g.minutes.sum()
+    n_matches = g.game_id.nunique()
     wcols = ["w_" + c for c in dict.fromkeys(["minutes", *PARTS, *SEASONAL.values()])]
     sums = g[list(dict.fromkeys([*CNT, *["r_" + x for x in PER90], *wcols]))].sum(min_count=1)
     present = g[CNT].agg(lambda d: d.notna().any())
@@ -253,7 +259,10 @@ def rate(rows: pd.DataFrame, min_minutes: int, k: float, rng) -> tuple[list[dict
     main, alt = main.reindex(mins.index).fillna(""), alt.reindex(mins.index).fillna("")
     ids = mins.index[(mins >= min_minutes) & main.isin(GROUPS)]
     pop = {r: ids[main[ids] == r] for r in GROUPS}
-    small = {r: len(p) for r, p in pop.items() if len(p) < ps.MIN_GROUP}   # too few to rate: left out of this scope
+    # Every role is rated in every league and scope (16 Dec 2026, the user: one season's keepers are about 21, La Liga's
+    # 2026/27 attacking midfielders 9); a group under ps.MIN_GROUP is marked "a small group" on the site. Only a role
+    # with fewer than LEAGUE_FLOOR players (none at present) is left out, as percentiles among so few mean nothing.
+    small = {r: len(p) for r, p in pop.items() if len(p) < LEAGUE_FLOOR}
     rated_g = [r for r in GROUPS if r not in small]
     ctx = {}     # role -> its population's figures, for the ranges
     out_g = {}   # role -> per-player figures for everyone rated in it (main or second role)
@@ -293,6 +302,7 @@ def rate(rows: pd.DataFrame, min_minutes: int, k: float, rng) -> tuple[list[dict
                   for r in roles}
         best = max(roles, key=lambda r: (groups[r]["rating"] if groups[r]["rating"] is not None else -1, r == roles[0]))
         players.append({"id": ps.slug(name[pid]), "player": name[pid], "club": club[pid], "clubs": clubs[pid],
+                        "minutes": int(mins[pid]), "matches": int(n_matches[pid]),
                         "main": main[pid], "alt": roles[1] if len(roles) > 1 else None, "headline": best,
                         "role_share": share.get(pid),
                         "per90": {x: None if pd.isna(v) else round(float(v), 3) for x, v in raw.loc[pid].items()},
@@ -305,8 +315,7 @@ def rate(rows: pd.DataFrame, min_minutes: int, k: float, rng) -> tuple[list[dict
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    result = {"source": "Sportmonks", "credit": CREDIT, "local_only": "derived numbers; not published until Sportmonks "
-              "confirms its terms cover league data", "method": {
+    result = {"source": "Sportmonks", "credit": CREDIT, "method": {
                   "roles": {g: ps.ROLE_LABEL[g] for g in GROUPS}, "jobs": {g: {c: {"label": lab, "stats": ks, "weight": round(WEIGHTS[g][c], 4)}
                                                                              for c, (lab, ks) in COMPONENTS[g].items()} for g in GROUPS},
                   "stats": {k: {"label": v[0], "lower_is_better": v[1] < 0, "opponent_adjusted": v[2], "possession_adjusted": k in POSS}
@@ -326,10 +335,35 @@ def main() -> None:
             lg[scope] = {"pop_size": {g: n for g, n in sizes.items() if g not in small}, "unrated_roles": sorted(small),
                          "players": players}
             print(f"{NAMES[league]} {scope}: {len(players)} rated, " + ", ".join(f"{g} {n}" for g, n in sizes.items())
-                  + (f"; not rated (under {ps.MIN_GROUP}): {', '.join(small)}" if small else ""))
+                  + (f"; not rated (under {LEAGUE_FLOOR}): {', '.join(small)}" if small else ""))
         result["leagues"][league] = lg
     OUT.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
     print(f"Wrote {OUT.relative_to(ROOT)} (local, gitignored)")
+    publish(result)
+
+
+SITE_PLAYER = ["id", "player", "club", "clubs", "minutes", "matches", "main", "alt", "headline", "role_share", "per90"]
+SITE_GROUP = ["rating", "rating_ci", "jobs", "jobs_ci"]
+
+
+def publish(result: dict) -> None:
+    """The site's files: one per league (loaded only when that league is opened) and index.json (the leagues, the
+    method, the credit). Per player only what the Leagues page shows."""
+    PUBLIC.mkdir(parents=True, exist_ok=True)
+    index = {"source": result["source"], "credit": result["credit"], "method": result["method"], "leagues": {}}
+    for league, lg in result["leagues"].items():
+        out = {"league": league, "name": lg["name"], "through": lg["through"], "top": lg["top"]}
+        for scope in SCOPES:
+            sc = lg[scope]
+            out[scope] = {"pop_size": sc["pop_size"], "unrated_roles": sc["unrated_roles"],
+                          "players": [{**{k: p[k] for k in SITE_PLAYER},
+                                       "groups": {g: {k: v[k] for k in SITE_GROUP} for g, v in p["groups"].items()}}
+                                      for p in sc["players"]]}
+        (PUBLIC / f"{league}.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        index["leagues"][league] = {"name": lg["name"], "through": lg["through"],
+                                    "players": {s: len(lg[s]["players"]) for s in SCOPES}}
+    (PUBLIC / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"Wrote {PUBLIC.relative_to(ROOT)}/ (site files, committed): " + ", ".join(f"{l}.json" for l in result["leagues"]))
 
 
 if __name__ == "__main__":
