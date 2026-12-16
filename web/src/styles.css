@@ -556,16 +556,22 @@ tr.click:hover td.pin { background: var(--hover); }
 }
 @media (prefers-reduced-motion: reduce) { .story-step { opacity: 1; } }
 
-/* Match rows: date, clubs with kit chips, score, a small win-chance bar, upset tag and highlights; one line on a
-   wide screen, two on a phone */
-.mr { display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 5.4em minmax(0, 1fr) 12em 6.8em 44px; gap: var(--sp-3);
+/* Match rows: date, clubs with kit chips, score, a small win-chance bar, upset tag and highlights.
+   Each row sits in .mrw and takes its layout from the list's own width (container queries), not the window's. Club names
+   come first: each keeps 140px+ and only the chance bar and the expected-goals / upset column give way. Under 780px of
+   list the bar moves to a second row; under 560px each match is a card (teams, then score and bar, then exp. goals).
+   Every cell has min-width 0 and its own overflow rule, so nothing overlaps at any width. */
+.mrw { container-type: inline-size; }
+.mr { display: grid; grid-template-columns: 5.6em minmax(140px, 1fr) 5.4em minmax(140px, 1fr) minmax(9.5em, 12em) minmax(5.5em, 11.5em) 44px; gap: var(--sp-3);
   align-items: center; border-bottom: var(--line); min-height: 56px; padding: var(--sp-1) 0; font-size: var(--fs-sm); transition: background var(--dur) var(--ease); }
 .mr:hover { background: var(--hover); }
 .mr .meta { color: var(--mute); font-size: var(--fs-xs); line-height: var(--lh-snug); }
 .mr .meta b { display: block; color: var(--ink); font: var(--w-num) var(--fs-xs) var(--num); }
-.mr .h, .mr .a { font-weight: var(--w-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mr .h { text-align: right; }
-.mr .h .kit { margin: 0 0 0 var(--sp-2); }
+.mr > * { min-width: 0; }
+.mr .h, .mr .a { font-weight: var(--w-bold); display: flex; align-items: center; gap: var(--sp-2); }
+.mr .h { justify-content: flex-end; }
+.mr .h .kit, .mr .a .kit { margin: 0; }
+.mr .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mr .h a, .mr .a a { text-decoration: none; }
 .mr .h a:hover, .mr .a a:hover { text-decoration: underline; }
 .mr .won { color: var(--ink); } .mr .lost { color: var(--mute); }
@@ -578,8 +584,10 @@ tr.click:hover td.pin { background: var(--hover); }
 .mr .pb i { display: block; height: 100%; background: var(--faint); }
 .mr .pb i.ph { background: var(--strong-rule); }
 .mr .pb i.pa { background: var(--mute); }
-.mr .pt { font: var(--w-num) var(--fs-xs) var(--num); color: var(--mute); white-space: nowrap; display: flex; justify-content: space-between; }
+.mr .pt { font: var(--w-num) var(--fs-xs) var(--num); color: var(--mute); white-space: nowrap; display: flex; justify-content: space-between; gap: var(--sp-1); }
+.mr .pt small { font: inherit; color: var(--mute); opacity: 0.75; margin-right: 0.2em; }
 .mr .tags { display: flex; justify-content: flex-start; }
+.mr .tags .up-tag { white-space: normal; }
 .up-tag { font: var(--w-num-bold) var(--fs-xs)/1.5 var(--num); color: var(--on-accent); background: var(--accent-fill); padding: 0 var(--sp-1); border-radius: var(--radius); white-space: nowrap; text-transform: uppercase; }
 .mr .lk { display: flex; justify-content: flex-end; }
 .hl { width: 44px; height: 44px; display: grid; place-items: center; text-decoration: none; color: var(--ink); border-radius: 50%; transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
@@ -587,23 +595,37 @@ tr.click:hover td.pin { background: var(--hover); }
 .hl svg { width: 20px; height: 20px; }
 .hl .play-bg { fill: none; stroke: currentColor; stroke-width: 1.5; }
 .hl .play { fill: currentColor; }
-.mr .xg { font: var(--w-num) var(--fs-xs) var(--num); color: var(--mute); text-align: right; white-space: nowrap; }
+.mr .xg { font: var(--w-num) var(--fs-xs) var(--num); color: var(--mute); display: flex; flex-wrap: wrap; justify-content: flex-end;
+  column-gap: 0.35em; text-align: right; }
+.mr .xg span, .mr .xg b { white-space: nowrap; font-weight: inherit; }
+.mr .xg b { color: var(--ink); }
 .mr.fx .xg { grid-column: 6 / 8; }
-@media (max-width: 700px) {
-  /* row 1: home, score, away, highlights; row 2: date and stage, the chance bar, the upset tag */
-  .mr { grid-template-columns: minmax(0, 1fr) 4.6em minmax(0, 1fr) 40px; row-gap: var(--sp-1); column-gap: var(--sp-2); padding: var(--sp-2) 0; }
-  .mr .h { grid-column: 1; grid-row: 1; } .mr .sc { grid-column: 2; grid-row: 1; } .mr .a { grid-column: 3; grid-row: 1; }
-  .mr .lk { grid-column: 4; grid-row: 1 / 3; }
-  .mr .lk .hl { width: 40px; height: 40px; }
-  .mr .meta { grid-column: 1; grid-row: 2; display: flex; gap: var(--sp-2); align-items: baseline; text-align: right; justify-content: flex-end; }
-  .mr .meta b { display: inline; }
+@container (max-width: 779px) {
+  /* row 1: date and stage, home, score, away, highlights; row 2: the chance bar under home and score, exp. goals or the
+     upset tag under away */
+  .mr { grid-template-columns: 5.6em minmax(0, 1fr) 5.4em minmax(0, 1fr) 44px; row-gap: var(--sp-1); padding: var(--sp-2) 0; }
+  .mr .meta { grid-column: 1; grid-row: 1 / 3; }
+  .mr .h { grid-column: 2; grid-row: 1; } .mr .sc { grid-column: 3; grid-row: 1; } .mr .a { grid-column: 4; grid-row: 1; }
+  .mr .lk { grid-column: 5; grid-row: 1 / 3; }
   .mr .pc { grid-column: 2 / 4; grid-row: 2; }
-  .mr .tags { display: none; }
-  .mr.has-up .pc { grid-column: 2; }
-  .mr.has-up .pc .pt { display: none; }
-  .mr.has-up .tags { display: flex; grid-column: 3; grid-row: 2; }
-  .mr.fx .pc { grid-column: 2; }
-  .mr.fx .xg { grid-column: 3 / 5; grid-row: 2; text-align: left; }
+  .mr .tags { grid-column: 4; grid-row: 2; }
+  .mr.fx .xg { grid-column: 4 / 6; grid-row: 2; justify-content: flex-start; text-align: left; }
+}
+@container (max-width: 559px) {
+  /* a card: date and stage (highlights beside), the two clubs, the score and chance bar, then exp. goals or the tag */
+  .mr { grid-template-columns: 4.8em minmax(0, 1fr) minmax(0, 1fr) 44px; }
+  .mr .meta { grid-column: 1 / 4; grid-row: 1; display: flex; gap: var(--sp-2); align-items: baseline; }
+  .mr .meta b { display: inline; }
+  .mr .lk { grid-column: 4; grid-row: 1; }
+  .mr .h { grid-column: 1 / 3; grid-row: 2; justify-content: flex-start; }
+  .mr .h .kit { order: -1; }
+  .mr .a { grid-column: 3 / 5; grid-row: 2; justify-content: flex-end; }
+  .mr .a .kit { order: 1; }
+  .mr .sc { grid-column: 1; grid-row: 3; }
+  .mr .pc { grid-column: 2 / 5; grid-row: 3; }
+  .mr .tags { grid-column: 1 / 5; grid-row: 4; }
+  .mr .tags:empty { display: none; }
+  .mr.fx .xg { grid-column: 1 / 5; grid-row: 4; }
 }
 
 /* Scouting reports (team and player pages) */
@@ -869,13 +891,6 @@ details.fold > summary { cursor: pointer; font-weight: var(--w-bold); font-size:
 details.fold[open] > summary { margin-bottom: var(--sp-2); }
 /* Matches: the outcome that happened, and a wider upset tag */
 .mr .pt span.hit { color: var(--ink); font-weight: var(--w-num-bold); }
-.mr { grid-template-columns: 5.6em minmax(0, 1fr) 5.4em minmax(0, 1fr) 12em 11.5em 44px; }
-@media (max-width: 700px) {
-  .mr { grid-template-columns: minmax(0, 1fr) 4.6em minmax(0, 1fr) 40px; }
-  .mr.has-up .pc { grid-column: 2 / 4; }
-  .mr.has-up .pc .pt { display: flex; }
-  .mr.has-up .tags { grid-column: 1 / 4; grid-row: 3; justify-content: center; }
-}
 /* Track record: "Forecast error", RPS on hover */
 .fig abbr[title], table abbr[title] { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 /* Methods: one plain sentence per section, the working under "Details" */
