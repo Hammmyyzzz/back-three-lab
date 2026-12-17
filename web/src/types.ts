@@ -238,7 +238,11 @@ export interface PlayerRatings {
   /** Players with top-5 league matches are pulled towards their own league figures, on the CL scale, instead of the
    *  role's average (league figures trusted halfway at halfway_minutes); `test`: the held-out check it was kept on. */
   league_prior?: { used: boolean; halfway_minutes: number; leagues: string[]; credit: string;
-                   test: { method: string; before: number; after: number; splits_better: number; splits: number } };
+                   test: { method: string; before: number; after: number; splits_better: number; splits: number };
+                   /** Each league's counts scaled by its strength: Opta's league rating and the factor it gives. */
+                   strength?: { source: { name: string; url: string; updated: string };
+                                leagues: Record<string, { opta: number; factor: number }>;
+                                test: { method: string; before: number; after: number; splits_better: number; splits: number } } };
   pop_size?: Partial<Record<PosGroup, number>>;
   /** 450-899 minutes: a provisional rating in his main role, measured against the rated players (player pages only). */
   provisional?: { min_minutes: number; players: ProvisionalPlayer[] };

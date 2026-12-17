@@ -1030,7 +1030,12 @@ result = {
                      "leagues": list(league_prior.LR.NAMES.values()), "credit": league_prior.LR.CREDIT,
                      "test": {"method": "CL matches split at random in halves, 30 splits; Spearman between the rating "
                                         "from one half and the role-average rating from the other",
-                              "before": 0.357, "after": 0.439, "splits_better": 30, "splits": 30}},
+                              "before": 0.357, "after": 0.439, "splits_better": 30, "splits": 30},
+                     # each league's counts scaled by its strength (Opta; league_prior.league_strength)
+                     "strength": {"source": league_prior.OPTA_SOURCE,
+                                  "leagues": {league_prior.LR.NAMES[lg]: {"opta": v, "factor": round(league_prior.league_strength()[lg], 3)}
+                                              for lg, v in league_prior.OPTA_LEAGUE.items()},
+                                  "test": league_prior.STRENGTH_TEST}},
     "pop_size": {g: int(len(pop[g])) for g in GROUPS},
     "stats": {k: {"label": v[0], "lower_is_better": v[1] < 0, "opponent_adjusted": v[2], "possession_adjusted": k in POSS,
                   # per 90 of the minutes in matches that record it, from the first season that does (2025/26)

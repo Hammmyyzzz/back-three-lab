@@ -101,8 +101,16 @@ export function RoleRatingText({ data }: { data: AppData }) {
         pulled towards the role's average, trusted halfway at {num(halfway)} weighted minutes and more the longer he plays.
         {LP?.used && <>{" "}A player who also plays in the {LP.leagues.slice(0, -1).join(", ")} or {LP.leagues.at(-1)} is pulled towards his
         {" "}own league figures instead, rated the same way within his league and role and put on the Champions League scale
-        {" "}(a player at his league's average for the role counts as the Champions League average; the five leagues count as
-        {" "}equally strong). Players from other leagues keep the role's average. We kept this because it predicts Champions
+        {" "}(a player at his league's average for the role counts as the Champions League average).
+        {LP.strength
+          ? <>{" "}Stronger leagues count for more: each league's figures are scaled by its strength in the{" "}
+            <a href={safeUrl(LP.strength.source.url)}>Opta Power Rankings</a> ({fmtDate(LP.strength.source.updated)}), the same way
+            {" "}figures are scaled for the strength of the opposition
+            {" "}({Object.entries(LP.strength.leagues).map(([l, s]) => `${l} ×${s.factor.toFixed(3)}`).join(", ")}). This too
+            {" "}predicted unseen matches a little better ({LP.strength.test.before.toFixed(3)} to {LP.strength.test.after.toFixed(3)}, better
+            {" "}in {LP.strength.test.splits_better} of {LP.strength.test.splits} splits).</>
+          : <>{" "}The five leagues count as equally strong.</>}
+        {" "}Players from other leagues keep the role's average. We kept this because it predicts Champions
         {" "}League matches the rating has not seen better: splitting each player's matches at random into halves, the rating from one
         {" "}half agreed with the other half at {LP.test.after.toFixed(2)} instead of {LP.test.before.toFixed(2)} (rank correlation), better
         {" "}in {LP.test.splits_better} of {LP.test.splits} splits.</>}
