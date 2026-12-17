@@ -37,3 +37,7 @@ screenshots/
 
 # Local session notes (14 Dec 2026, the user: stays uncommitted)
 NEXT_SESSION_v2.md
+
+# ucl_export.py output: raw Sportmonks data, never committed (Sportmonks condition 4)
+ucl_data/
+scripts/ucl_data/
