@@ -143,6 +143,10 @@ is parsed only as a baseline for the "Who benefits" comparison.
   Compare under "Not in the rating"; big chances created, chances created and through balls are `extra_stats` (`EXTRA`),
   shown from the seasons that record them. Run after availability.
   Headlines come from the clearest verdicts (`clearestHeadline`)
+- `pipeline/holdout_test.py` the held-out (split-half) test every CL ratings change is kept or dropped on: random halves of the CL
+  matches, Spearman of the rating from one half against the role-average rating from the other; variants in `VARIANTS`
+  (none / equal leagues / league strength). Local only (needs the Sportmonks files), writes nothing, seeds 1000+split,
+  1-2 min a split. 17 Dec 2026, 30 splits: 0.443 / 0.495 / 0.499
 - `pipeline/log_predictions.py` appends forecasts (model and Elo-only baseline) for fixtures not yet logged to
   `data/predictions_log.csv`: append-only, one row per fixture when first seen, only if dated after today. Run only by
   the scheduled workflow (`update_live.py --log-predictions`), right after simulate. Started 10 Dec 2026, first matchday MD7
