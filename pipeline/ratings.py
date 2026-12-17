@@ -785,7 +785,7 @@ assert not off, f"match rows and season totals disagree on minutes for {len(off)
 chk = [c for c in ["minutes", "goals", "assists", "shots", "tackles_won", "interceptions", "fouls", "fouled", "crosses", "saves", "clean_sheets"] if c in pm and c in adv]
 msum = pm.groupby(["season", "pid"])[chk].sum(min_count=1)
 ssum = adv.groupby(["season", "pid"])[chk].sum(min_count=1)
-both = msum.join(ssum, lsuffix="_m", rsuffix="_s", how="inner")
+both = msum.merge(ssum, left_index=True, right_index=True, how="inner", suffixes=("_m", "_s"))
 for s in sorted(both.index.get_level_values(0).unique()):
     b = both.loc[s]
     diff = {c: int(((b[c + "_m"].fillna(0) - b[c + "_s"].fillna(0)).abs() > 0).sum()) for c in chk}

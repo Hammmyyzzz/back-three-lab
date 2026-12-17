@@ -2,12 +2,15 @@
 Export all UEFA Champions League data since 2024/25 from Sportmonks (API v3)
 and save it locally as raw JSON + clean CSVs.
 
-Usage:
-    pip install requests
-    export SPORTMONKS_API_TOKEN="your_token_here"     # Windows: set SPORTMONKS_API_TOKEN=...
-    python ucl_export.py
+Usage (from the repo root):
+    .venv\Scripts\python.exe scripts/ucl_export.py
 
-Output (in ./ucl_data):
+The key is the project's own: SPORTMONKS_KEY in .env (as pipeline/fetch_sportmonks.py reads it), or the
+SPORTMONKS_KEY environment variable. It is sent in the Authorization header, never in a URL, so it cannot
+leak into an error message or a log.
+
+Output: data/raw/sportmonks/ucl_export/ (gitignored). This is raw Sportmonks data: under Sportmonks' terms
+it stays on this machine and is never committed or published (CLAUDE.md, condition 4).
     raw/<season>/fixtures.json, standings.json, teams.json, squads.json,
                  stages.json, topscorers.json
     csv/fixtures.csv            one row per match (teams, score, round, stage, date)
@@ -30,8 +33,21 @@ from pathlib import Path
 import requests
 
 BASE = "https://api.sportmonks.com/v3/football"
-TOKEN = os.environ.get("SPORTMONKS_API_TOKEN")
-OUT = Path("ucl_data")
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _key():
+    env = ROOT / ".env"
+    for line in (env.read_text(encoding="utf-8").splitlines() if env.exists() else []):
+        if line.startswith("SPORTMONKS_KEY="):
+            k = line.split("=", 1)[1].strip().strip("\"'")
+            if k:
+                return k
+    return os.environ.get("SPORTMONKS_KEY")
+
+
+TOKEN = _key()
+OUT = ROOT / "data" / "raw" / "sportmonks" / "ucl_export"   # gitignored with the rest of data/raw/sportmonks/
 FIRST_SEASON_YEAR = 2024          # 2024/25 = start of the new format
 FORCE = "--force" in sys.argv
 
@@ -47,9 +63,8 @@ FIXTURE_INCLUDES = [
 def get(path, params=None, retries=5):
     """GET with auth, rate-limit handling and retries. Returns parsed JSON."""
     params = dict(params or {})
-    params["api_token"] = TOKEN
     for attempt in range(retries):
-        r = requests.get(f"{BASE}{path}", params=params, timeout=60)
+        r = requests.get(f"{BASE}{path}", params=params, headers={"Authorization": TOKEN}, timeout=60)
         if r.status_code == 429:
             try:
                 wait = r.json().get("rate_limit", {}).get("resets_in_seconds", 60)
@@ -133,7 +148,7 @@ def type_name(item):
 
 def main():
     if not TOKEN:
-        raise SystemExit("Set SPORTMONKS_API_TOKEN first (see top of file).")
+        raise SystemExit("No Sportmonks key: put SPORTMONKS_KEY in .env (see top of file).")
 
     league = find_ucl_league()
     seasons = [s for s in league.get("seasons", [])
