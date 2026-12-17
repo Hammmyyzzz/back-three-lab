@@ -254,6 +254,5 @@ is parsed only as a baseline for the "Who benefits" comparison.
   production builds in `web/vite.config.ts`: a new external host (font, image, API) must be added there.
 
 ## Next up (see web/README.md)
-Port the all-clubs rating race and the leagues view from `app/index.html` to React (everything else,
-plus Home, club/player reports, Bracket and Methods, is done; routes use the URL hash).
+Everything in `app/index.html` is ported to React, the rating race last (`components/RatingRace.tsx`, on the Teams page).
 Design rules for the web app are at the top of `web/src/styles.css` and in `web/README.md`.

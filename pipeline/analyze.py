@@ -196,10 +196,15 @@ lg_all = tdf.assign(lgf_pg=tdf.league_gf / tdf.league_played, lga_pg=tdf.league_
                     ppg=tdf.league_pts / tdf.league_played)
 lg = lg_all[lg_all.season != CURRENT]
 lin = LinearRegression().fit(lg[["lgf_pg", "lga_pg"]], lg.ppg * 8)
-pred_all = lin.predict(lg_all[["lgf_pg", "lga_pg"]]) * lg_all.league_played / 8
+# A straight line has no floor or ceiling, so a club that barely scores and concedes heavily is predicted below
+# zero points (Slovan Bratislava 2026/27: -2.8, so 0 points looked like +2.8 "vs expected"). Points can only be
+# 0 to 3 a game, so the prediction is held inside that range.
+def expected_pts(rows):
+    return np.clip(lin.predict(rows[["lgf_pg", "lga_pg"]]), 0, 3 * 8) * rows.league_played / 8
+pred_all = expected_pts(lg_all)
 tdf["pts_expected"] = np.round(pred_all, 1)
 tdf["pts_vs_expected"] = np.round(tdf.league_pts - pred_all, 1)
-pred = lin.predict(lg[["lgf_pg", "lga_pg"]])
+pred = expected_pts(lg)
 ss_res = float(((lg.league_pts - pred) ** 2).sum())
 ss_tot = float(((lg.league_pts - lg.league_pts.mean()) ** 2).sum())
 lin_result = {

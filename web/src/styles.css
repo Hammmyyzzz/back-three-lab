@@ -911,3 +911,15 @@ details.fold[open] > summary { margin-bottom: var(--sp-2); }
 .cmp-verdict-line { font-size: var(--fs-lg); margin: var(--sp-4) 0 var(--sp-2); }
 .cmp-note { margin: 0 0 var(--sp-1); }
 .cmp-job { font: var(--w-num) var(--fs-sm) var(--num); color: var(--mute); }
+
+/* Rating race (Teams page): every club's Elo, the chosen club yellow, the hovered one cyan, a small tooltip. */
+.race { margin-top: var(--sp-7); }
+.race-plot { position: relative; }
+.race-tip { position: absolute; pointer-events: none; background: var(--raised); border: var(--line); border-radius: var(--radius);
+  padding: var(--sp-1) var(--sp-2); font-size: var(--fs-xs); line-height: var(--lh-snug); white-space: nowrap; }
+.race-tip-date { color: var(--mute); }
+.race-tip b { font-weight: var(--w-bold); }
+.race-key { display: inline-block; width: var(--sp-3); height: var(--bw-bar); margin-right: var(--sp-1); vertical-align: middle; }
+.race-key.accent { background: var(--accent); }
+.race-key.support { background: var(--support); }
+.race-list table { max-width: 32rem; }

@@ -4,6 +4,7 @@ import { num, teamHref } from "../data";
 import { useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { Club, HeroNum, Info, PageHead, Rk } from "./ui";
+import { RatingRace } from "./RatingRace";
 
 // How far a club got, so "Reached" sorts by round rather than alphabetically.
 const ROUND: Record<Stage, number> = {
@@ -83,7 +84,10 @@ function Table({ rows, live }: { rows: TeamSeason[]; live: boolean }) {
   );
 }
 
-export function TeamTable({ teams }: { teams: TeamSeason[] }) {
+export function TeamTable({ teams, elo }: {
+  teams: TeamSeason[];
+  elo?: { history: Record<string, [number, number][]>; dates: string[]; seasonStarts: Record<Season, number> };
+}) {
   const [season, setSeason] = useState<Season>(LIVE);
   const rows = useMemo(() => teams.filter((t) => t.season === season), [teams, season]);
   const live = season === LIVE;
@@ -106,7 +110,8 @@ export function TeamTable({ teams }: { teams: TeamSeason[] }) {
       </div>
       <Table key={season} rows={rows} live={live} />
       <p className="note head-row"><span>Index 0–100. Points and goal difference are the league phase's.</span>
-        <Info label="Column notes">Index: performance index. Points: league-phase points. Goal difference: league phase. Points vs expected: points above or below what the club’s league-phase goals for and against would normally earn (a linear regression on the completed seasons). Goals for and against per game: every match. Schedule strength: average end-of-season Elo of the league-phase opponents. Select a column heading to sort; select it again to reverse.</Info></p>
+        <Info label="Column notes">Index: performance index. Points: league-phase points. Goal difference: league phase. Points vs expected: points above or below what the club’s league-phase goals for and against would normally earn (a linear regression on the completed seasons, held between 0 and 3 points a game, since no club can earn fewer or more). Goals for and against per game: every match. Schedule strength: average end-of-season Elo of the league-phase opponents. Select a column heading to sort; select it again to reverse.</Info></p>
+    {elo && <RatingRace history={elo.history} dates={elo.dates} seasonStarts={elo.seasonStarts} />}
     </section>
   );
 }
