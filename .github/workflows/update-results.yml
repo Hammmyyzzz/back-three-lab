@@ -9,7 +9,8 @@
 # Thursday mornings (06:00 UTC) from September to June (league phase, then the
 # knockout rounds), plus Sunday mornings in May and June for the Saturday final.
 # One-time setup: repo Settings → Secrets and variables → Actions →
-# New repository secret FOOTBALL_DATA_KEY.
+# New repository secret FOOTBALL_DATA_KEY, and YOUTUBE_API_KEY for the highlights
+# links (optional: without it the links stay YouTube searches).
 name: Update 2026/27 results
 on:
   schedule:
@@ -36,6 +37,7 @@ jobs:
       - name: Fetch results, check for conflicts, rebuild data, log new forecasts
         env:
           FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: python pipeline/update_live.py --log-predictions
       - name: Tests (no logged prediction changed; SQL tables match pandas)
         run: python -m pytest tests -v
@@ -43,8 +45,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- data/raw/cl_2026-27_uefa.csv data/raw/cl_2026-27_knockout.csv data/predictions_log.csv; then
-            echo "No new results and no new predictions; nothing to commit."
+          if git diff --quiet -- data/raw/cl_2026-27_uefa.csv data/raw/cl_2026-27_knockout.csv data/predictions_log.csv data/highlights.csv \
+             && [ -z "$(git ls-files --others --exclude-standard -- data/highlights.csv)" ]; then
+            echo "No new results, predictions or highlights; nothing to commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -53,10 +56,13 @@ jobs:
                   data/matches.csv data/fixtures.csv \
                   data/app_data.json data/predictor.json app/app_data.json web/public/app_data.json \
                   data/predictions_log.csv README.md web/public/og.png
-          if git diff --cached --quiet -- data/raw/cl_2026-27_uefa.csv data/raw/cl_2026-27_knockout.csv; then
+          if [ -f data/highlights.csv ]; then git add data/highlights.csv; fi
+          if ! git diff --cached --quiet -- data/raw/cl_2026-27_uefa.csv data/raw/cl_2026-27_knockout.csv; then
+            git commit -m "Update 2026/27 results from football-data.org"
+          elif ! git diff --cached --quiet -- data/predictions_log.csv; then
             git commit -m "Log forecasts for new fixtures"
           else
-            git commit -m "Update 2026/27 results from football-data.org"
+            git commit -m "Update highlights links from CBS Sports Golazo"
           fi
           git push
           # Pushes made with the workflow token do not trigger other workflows,

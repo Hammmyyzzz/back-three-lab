@@ -4,6 +4,7 @@ Outputs data/app_data.json, which the web app reads.
 """
 import json
 import math
+import re
 from pathlib import Path
 from urllib.parse import quote_plus
 
@@ -226,7 +227,20 @@ idx = (0.30 * pct_rank(tdf.gf_pg) + 0.30 * (1 - pct_rank(tdf.ga_pg))
 tdf["performance_index"] = np.round(100 * idx, 1)
 
 # ---------- Match log ----------
+# The match's own video on CBS Sports Golazo where fetch_highlights.py found one (data/highlights.csv,
+# committed), else a YouTube search for it.
+_hl_path = DATA / "highlights.csv"
+HIGHLIGHT_VIDEOS = {}
+if _hl_path.exists():
+    for h in pd.read_csv(_hl_path, dtype=str).itertuples():
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", str(h.video_id)):
+            HIGHLIGHT_VIDEOS[(h.season, h.date, h.home, h.away)] = h.video_id
+
+
 def highlights_link(r):
+    vid = HIGHLIGHT_VIDEOS.get((r.season, r.date, r.home, r.away))
+    if vid:
+        return "https://www.youtube.com/watch?v=" + vid
     q = f"{r.home} vs {r.away} {r.home_goals}-{r.away_goals} UEFA Champions League {r.season} {r.round if r.stage == 'League phase' else r.stage} highlights"
     return "https://www.youtube.com/results?search_query=" + quote_plus(q)
 

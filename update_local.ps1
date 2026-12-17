@@ -107,6 +107,7 @@ $files = @(
     "data/raw/cl_2026-27_uefa.csv", "data/raw/cl_2026-27_knockout.csv", "data/knockout_2026-27.csv", "data/matches.csv", "data/fixtures.csv", "data/matches_old_format.csv",
     "data/app_data.json", "data/predictor.json", "app/app_data.json", "web/public/app_data.json", "README.md",
     "web/public/og.png",   # the link preview, redrawn by og_image.py on every run
+    "data/highlights.csv",   # CBS Sports Golazo video IDs for played matches (fetch_highlights.py)
     "data/player_ratings.json",   # Sportmonks-derived numbers only (its terms); never the raw files
     "web/public/leagues"          # league ratings: derived numbers plus total minutes and matches (league terms)
 ) | Where-Object { Test-Path $_ }

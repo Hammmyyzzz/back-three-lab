@@ -498,6 +498,10 @@ def main():
         print(f"Updated {KO_PATH.relative_to(ROOT)}")
     changes = changes + ko_changes
     if not args.no_pipeline:
+        # Highlights videos for the matches played so far (data/highlights.csv). Never stops the update:
+        # without a key or an answer it warns and keeps the file; analyze.py then links a search instead.
+        print("--- fetch_highlights.py", flush=True)
+        subprocess.run([sys.executable, str(ROOT / "pipeline" / "fetch_highlights.py")], cwd=ROOT, check=False)
         run_pipeline(args.log_predictions)
 
 

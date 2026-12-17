@@ -192,6 +192,13 @@ is parsed only as a baseline for the "Who benefits" comparison.
   pandas table changes, change its SQL in the same change. Ratings use one score formula for a player and his population
   and stable sorts, so ties never depend on float noise
 - `tests/test_predictions_log.py` fails if any committed row of the log changes (needs full git history)
+- `pipeline/fetch_highlights.py` → `data/highlights.csv` (season, date, home, away, video_id; committed): each played
+  match's video on CBS Sports Golazo (the user's choice, 16 Dec 2026), from the YouTube Data API (`YOUTUBE_API_KEY` in
+  `.env` / Actions secret, sent in a header only). Lists the channel's uploads (no search calls), matches titles to
+  matches by club names (`ALIASES`), 0-3 days after the match, the score if the title has one; extended highlights
+  first. Rewritten from the channel every run (a removed video drops out); any failure warns and keeps the file.
+  update_live.py runs it before the pipeline; analyze.py links `watch?v=` where a row exists, else a YouTube search.
+  `tests/test_highlights.py`
 - `pipeline/readme_results.py` → rewrites the README Results table (between `<!-- results:start/end -->`) from `predictor.json`
 - `pipeline/og_image.py` redraws `web/public/og.png` (the link preview) from app_data.json on every run, in the site's fonts
   (`pipeline/fonts/`, SIL OFL). Same layout as the Download image card (`web/src/components/card.ts`): keep the two in step. Run last
