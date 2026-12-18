@@ -112,7 +112,8 @@ export default function App() {
   const needsPlayers = PLAYER_PAGES.includes(route.page);
   useEffect(() => { if (needsPlayers) requestPlayers(); }, [needsPlayers]);
   // Leagues draw without the player stats; they only add links to Champions League player pages once loaded.
-  useEffect(() => { if (route.page === "leagues") requestPlayers(); }, [route.page]);
+  // So do team pages, whose squad list needs them (on a phone nothing else asks for them).
+  useEffect(() => { if (route.page === "leagues" || route.page === "team") requestPlayers(); }, [route.page]);
   const current = route.page === "team" ? "teams" : route.page === "player" ? "players" : route.page;
   // Easter egg: the stripe over the masthead takes a random club's kit colours on each visit.
   const [stripe, setStripe] = useState<string | null>(null);
@@ -193,7 +194,8 @@ export default function App() {
             <p><b>Sources.</b>{" "}
               Matches 2021/22 to 2025/26: <a href="https://github.com/openfootball/champions-league">openfootball</a> (public domain).{" "}
               2026/27 results and fixtures: UEFA.com, updated through the <a href="https://www.football-data.org">football-data.org</a> API.{" "}
-              {full?.player_ratings.source === "Sportmonks"
+              {/* Sportmonks until the player stats say otherwise: on a phone they may never load on this page. */}
+              {(full?.player_ratings.source ?? "Sportmonks") === "Sportmonks"
                 ? <>Player ratings, per-90s and ranks: <a href="https://www.sportmonks.com">Sportmonks</a>. Player
                   minutes and other totals: <a href="https://fbref.com">FBref</a>.{" "}</>
                 : <>Player minutes, shots, tackles and saves: <a href="https://fbref.com">FBref</a>.{" "}</>}

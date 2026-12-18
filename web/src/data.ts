@@ -1,4 +1,4 @@
-import type { AppData, Match, Predictor } from "./types";
+import type { AppData, Match, Predictor, ProvisionalPlayer } from "./types";
 
 /** Everything but the player stats: enough to draw every page except the player ones. */
 export type CoreData = Omit<AppData, "players" | "player_ratings">;
@@ -14,11 +14,23 @@ let wantPlayers: () => void = () => undefined;
 /** Ask for the player stats now (a page that needs them is open). Asking again changes nothing. */
 export const requestPlayers = () => wantPlayers();
 
+let provisionalReq: Promise<ProvisionalPlayer[]> | null = null;
+/** The provisional ratings (450-899 minutes), kept out of players.json because only a player's own page shows
+ *  them (vite.config.ts `split`). Fetched once, when the first player page opens. */
+export const loadProvisional = () => (provisionalReq ??= getJson<ProvisionalPlayer[]>("./provisional.json"));
+
+/** A phone, or a browser asking to save data: the player stats wait until a page needs them instead of coming
+ *  two seconds after load (players.json is most of the site's data). 700px is the stylesheet's phone width. */
+function holdPlayers(): boolean {
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+  return saveData || window.matchMedia("(max-width: 700px)").matches;
+}
+
 /**
  * The data in two parts: `onCore` gets everything but the player stats as soon as it arrives (index.html
  * preloads it), `onFull` the whole app_data once the player part has come too. The player part is asked for at
  * once on a page that needs it (`requestPlayers`), otherwise two seconds after the core, so the two do not share a
- * slow connection while the first page draws.
+ * slow connection while the first page draws; on a phone or with data saving on, only when a page needs it.
  */
 export async function loadData(onCore: (d: CoreData) => void, onFull: (d: AppData) => void): Promise<void> {
   const asked = new Promise<void>((resolve) => { wantPlayers = resolve; });
@@ -26,7 +38,7 @@ export async function loadData(onCore: (d: CoreData) => void, onFull: (d: AppDat
   players.catch(() => undefined);   // reported below, once the core is drawn
   const core = await getJson<CoreData>("./core.json");
   onCore(core);
-  setTimeout(wantPlayers, 2000);
+  if (!holdPlayers()) setTimeout(wantPlayers, 2000);
   const data = { ...core, ...(await players) } as AppData;
   // Local development only (removed from the build): Sportmonks player stats are not published until its
   // terms are confirmed. If ratings.py wrote web/preview/sportmonks_PREVIEW.json (gitignored), it replaces the

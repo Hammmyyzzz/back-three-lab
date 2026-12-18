@@ -218,8 +218,9 @@ is parsed only as a baseline for the "Who benefits" comparison.
   update_live.py (results + pipeline + copies), build, commit, push. From Sportmonks it commits only `data/player_ratings.json` (derived)
 - `app/index.html` the original single-file prototype (reads `app/app_data.json`)
 - `web/` the TypeScript + React (Vite) app; data contract in `web/src/types.ts`. The build splits `public/app_data.json` into
-  `core.json` (first paint) and `players.json` (`players`, `player_ratings`; fetched on player pages or 2 s after load) in
-  `vite.config.ts`; pages other than Home and Teams are lazy-loaded. Fonts are self-hosted in `web/public/fonts/` (no Google Fonts). The Bracket page (`components/Bracket.tsx`)
+  `core.json` (first paint) and `players.json` (`players`, `player_ratings`; fetched on player, team and league pages, or
+  2 s after load except on a phone (700px or less) or with data saving on) in `vite.config.ts`; the provisional ratings'
+  player list goes to `provisional.json` (players.json keeps it empty), fetched only by a player page (`loadProvisional`); pages other than Home and Teams are lazy-loaded. Fonts are self-hosted in `web/public/fonts/` (no Google Fonts). The Bracket page (`components/Bracket.tsx`)
   uses `web/src/bracket.ts` (slots, draw decoding and share codes, mirroring bracket.py); `npm run check:bracket`
   (`web/scripts/check-bracket.mts`, run in the deploy) checks it against app_data.json. Picks are saved in localStorage
   (`btl-bracket-2026-27`, inside try/catch) and in the link (`#bracket/mine/<code>`)

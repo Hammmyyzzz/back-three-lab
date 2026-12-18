@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
-import type { AppData, PlayerAdvanced, PlayerRatings, PosGroup, RatedPlayer } from "../types";
-import { clubName, fmtDate, num, playerHref, plural, teamHref } from "../data";
+import { useEffect, useMemo, useState } from "react";
+import type { AppData, PlayerAdvanced, PlayerRatings, PosGroup, ProvisionalPlayer, RatedPlayer } from "../types";
+import { clubName, fmtDate, loadProvisional, num, playerHref, plural, teamHref } from "../data";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { GROUP_ONE, GROUP_PLURAL, SEPARATE_ROLES, fmtStat, statUnit, SMALL_GROUP, asRated, byJobs, cap, cardSource, groupsOf, headlineOf, likely, pctOrd, place, population, rangeEnd } from "./ratingUtil";
@@ -72,15 +72,16 @@ interface View {
   n: (g: PosGroup) => number;
 }
 
-/** The views a player has: All seasons (rated, else provisional) and This season, each only where he has one. */
-function viewsOf(PR: PlayerRatings, id: string): Partial<Record<Scope, View>> {
+/** The views a player has: All seasons (rated, else provisional) and This season, each only where he has one.
+ *  `provisional` is the list from provisional.json (players.json carries it empty), null until it arrives. */
+function viewsOf(PR: PlayerRatings, id: string, provisional: ProvisionalPlayer[] | null): Partial<Record<Scope, View>> {
   const out: Partial<Record<Scope, View>> = {};
   const full = (g: PosGroup) => PR.pop_size?.[g] ?? population(PR, g).length;
   const rated = PR.players.find((p) => p.id === id);
   const roles = (p: RatedPlayer) => groupsOf(p).filter((g) => p.groups[g]);
   if (rated) out.all = { p: rated, role: headlineOf(rated), roles: roles(rated), minutes: rated.minutes, provisional: false, n: full };
   else {
-    const prov = PR.provisional?.players.find((p) => p.id === id);
+    const prov = provisional?.find((p) => p.id === id);
     if (prov) {
       const p = asRated(prov);
       out.all = { p, role: p.main, roles: [p.main], minutes: prov.minutes, provisional: true, n: full };
@@ -100,7 +101,10 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
   const total = P.all.find((p) => p.id === id);
   const seasons = useMemo(() => (["2024/25", "2025/26", "2026/27"] as const).filter((s) => P[s].some((p) => p.id === id)), [P, id]);
   const fb = useMemo(() => (P.advanced ?? []).filter((p) => p.id === id), [P.advanced, id]);
-  const views = useMemo(() => viewsOf(PR, id), [PR, id]);
+  // The provisional ratings come in their own file; a failed fetch only leaves them out (an empty list).
+  const [provisional, setProvisional] = useState<ProvisionalPlayer[] | null>(null);
+  useEffect(() => { loadProvisional().then(setProvisional, () => setProvisional([])); }, []);
+  const views = useMemo(() => viewsOf(PR, id, provisional), [PR, id, provisional]);
   const [pick, setPick] = useState<Scope>("all");
   const scope: Scope | null = views[pick] ? pick : views.all ? "all" : views.season ? "season" : null;
   const view = scope ? views[scope]! : null;
@@ -116,6 +120,8 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
     (COUNTS as readonly string[]).includes(c.key) ? { ...c, value: (p: PlayerAdvanced) => scale(p, c.key) ?? -1 } : c), [per90]); // eslint-disable-line react-hooks/exhaustive-deps
   const fbSort = useSort(fb, columns, "season");
 
+  // A player with nothing else may still have a provisional rating: wait for that file before saying "No player".
+  if (!total && !seasons.length && !fb.length && !view && provisional === null) return null;
   if (!total && !seasons.length && !fb.length && !view) {
     // An old link by a name two players share ("#player/Alisson"): offer both.
     const plain = (t: string) => t.replace(/ /g, "-").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
