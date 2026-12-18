@@ -155,7 +155,8 @@ is parsed only as a baseline for the "Who benefits" comparison.
 - 90% ranges: ratings.py bootstraps every player per-90 (all matches and v top 8) and the rating by match from
   `data/players_matches.csv`; `pipeline/team_ranges.py` → `team_ranges` (club goals for/against per match, for the
   Predictor). 2,000 resamples, seed 20261210. "Clear edge" only when ranges do not overlap. Run team_ranges after ratings
-- End of Sportmonks access (the user cancels the trial before 22 Dec 2026): `fetch_sportmonks.py` turns any failure (no
+- End of Sportmonks access (the old CL trial is over; since 16 Dec 2026 the key is the Starter plan, top-5 leagues only, no
+  CL; next billing 14 Jan 2027): `fetch_sportmonks.py` turns any failure (no
   key, refused, no answer, a fixture the plan no longer covers) into a WARNING, keeps every saved file, writes
   `data/sportmonks/NO_ACCESS` (gitignored; `player_source.SM_NO_ACCESS`) and exits 0; update_local.ps1 then skips the
   extract, and ratings.py keeps `data/player_ratings.json` as it is (the same path CI takes). `through` in player_ratings
