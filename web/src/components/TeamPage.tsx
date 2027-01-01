@@ -1,3 +1,4 @@
+import { TeamStyle } from "./TeamStyle";
 import { useMemo, useState } from "react";
 import type { AppData, PlayerRatings, PosGroup, Stage, TeamSeason } from "../types";
 import type { CoreData } from "../data";
@@ -11,6 +12,7 @@ import { Scroll } from "./Scroll";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
+import { href } from "../paths";
 
 const ROUND: Record<Stage, number> = {
   "In progress": 0, "League phase": 1, "Knockout play-offs": 2, "Round of 16": 3,
@@ -70,7 +72,7 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
   const [allResults, setAllResults] = useState(false);
 
   if (!club) {
-    return <section><h1>No club called “{team}”</h1><p className="lede"><a href="#teams">Back to the team leaderboard</a></p></section>;
+    return <section><h1>No club called “{team}”</h1><p className="lede"><a href={href("teams")}>Back to the team leaderboard</a></p></section>;
   }
 
   // Ranks among clubs with enough matches to compare fairly.
@@ -109,7 +111,7 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
     <>
       <div className="report-head">
         <div>
-          <p className="crumb"><a href="#teams">Teams</a> / {country}</p>
+          <p className="crumb"><a href={href("teams")}>Teams</a> / {country}</p>
           <h1><Kit team={team} />{team}</h1>
         </div>
         <div className="headline-stat">
@@ -151,6 +153,8 @@ export function TeamPage({ data, players, team }: { data: CoreData; players?: Ap
             : <div className="fig"><b>{club.best}</b><span>Best finish</span></div>}
         </div>
       </section>
+
+      <TeamStyle style={data.team_style} team={team} />
 
       {fixtures.length > 0 && (
         <section>

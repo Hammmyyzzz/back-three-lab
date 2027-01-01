@@ -10,6 +10,7 @@ import { Scroll } from "./Scroll";
 import { downloadBracketCard } from "./card";
 import { Absences } from "./Absences";
 import { Club, HeroNum, Info, Kit, PageHead, heat, kitVars } from "./ui";
+import { href } from "../paths";
 
 const VIEWS = [["odds", "Chance of reaching each round"], ["likely", "Most likely bracket"], ["mine", "Make your own"]] as const;
 type View = (typeof VIEWS)[number][0];
@@ -38,7 +39,7 @@ const legText = (l: KnockoutLeg) =>
 
 export function Bracket({ b, args, absences, absencesNote }: { b: BracketData; args: string[]; absences?: WithAbsences; absencesNote?: string }) {
   const [view, setView] = useState<View>(() => (VIEWS.some(([v]) => v === args[0]) ? args[0] as View : "odds"));
-  useEffect(() => { if (view !== "mine") history.replaceState(null, "", view === "odds" ? "#bracket" : `#bracket/${view}`); }, [view]);
+  useEffect(() => { if (view !== "mine") history.replaceState(null, "", href(view === "odds" ? "bracket" : `bracket/${view}`)); }, [view]);
   // With known absences the favourite is the club most likely to win in those runs (spec round 5 B4).
   const winOf = (t: BracketTeam) => (absences?.bracket[t.team] ?? t).win;
   const fav = b.teams.slice().sort((x, y) => winOf(y) - winOf(x))[0];
@@ -75,7 +76,7 @@ export function Bracket({ b, args, absences, absencesNote }: { b: BracketData; a
       <p className="note head-row">
         <span>Model estimates, not certainties. Rules checked against the real 2024/25 and 2025/26 brackets.</span>
         <Info label="About the rules">Every figure is the share of {num(b.sims)} simulated seasons; the goals model
-        and its walk-forward test are in <a href="#methods">Methods</a>. The bracket follows UEFA's rules
+        and its walk-forward test are in <a href={href("methods")}>Methods</a>. The bracket follows UEFA's rules
         (league positions 1-8 to the round of 16, 9-24 to the play-offs, fixed paths, the better-placed club at home in
         the second leg), checked against the real 2024/25 and 2025/26 brackets.</Info>
       </p>
@@ -259,7 +260,7 @@ function Mine({ b, code }: { b: BracketData; code?: string }) {
   const ties = useMemo(() => buildTies(b, table, draw, picks), [b, table, draw, picks]);
   const link = encodeBracket(b, table, drawN, ties);
   useEffect(() => {
-    history.replaceState(null, "", `#bracket/mine/${link}`);
+    history.replaceState(null, "", href(`bracket/mine/${link}`));
     if (from !== "shared") try { localStorage.setItem(STORE, link); } catch { /* storage full or blocked */ }
   }, [link, from]);
 

@@ -7,6 +7,7 @@ import { CREATIVE_NOTE, GROUP_PLURAL, cap, groupList, population } from "./ratin
 import { RoleRatingTables, RoleRatingText } from "./RoleRatingMethods";
 import { DataCredit } from "./DataCredit";
 import { HeroNum, PageHead } from "./ui";
+import { href } from "../paths";
 
 type Candidate = PredictorReport["candidates"][number];
 const f3 = (v: number) => v.toFixed(3);
@@ -22,7 +23,7 @@ const CANDIDATE_COLUMNS: Column<Candidate>[] = [
 
 const SECTIONS = [["elo", "Elo ratings"], ["poisson", "The goals model"], ["dc", "Dixon-Coles"], ["walk", "Walk-forward testing"],
   ["results", "Test results"], ["upsets", "Upsets"], ["mc", "Monte Carlo"], ["bracket", "Bracket"], ["absences", "Known absences"],
-  ["rating", "Player rating"], ["ranges", "Confidence ranges"], ["limits", "Limitations"]] as const;
+  ["rating", "Player rating"], ["profiles", "Profiles and style"], ["ranges", "Confidence ranges"], ["limits", "Limitations"]] as const;
 
 /** One Methods section (spec round 5 E2): its heading, one plain sentence, and the working folded under "Details". */
 function Sec({ id, title, lead, children }: { id: string; title: string; lead: string; children: ReactNode }) {
@@ -69,7 +70,7 @@ export function Methods({ data }: { data: AppData }) {
       <DataCredit source={PR.source} minutes={PR.samples?.minutes} through={PR.through} league={!!PR.league_prior?.used} />
       <ul className="toc">
         {SECTIONS.map(([id, t]) => (
-          <li key={id}><a href="#methods" onClick={(e) => { e.preventDefault(); document.getElementById(`m-${id}`)?.scrollIntoView(); }}>{t}</a></li>
+          <li key={id}><a href={href("methods")} onClick={(e) => { e.preventDefault(); document.getElementById(`m-${id}`)?.scrollIntoView(); }}>{t}</a></li>
         ))}
       </ul>
 
@@ -150,7 +151,7 @@ export function Methods({ data }: { data: AppData }) {
           {H.chosen.rps < H.elo_only.rps
             ? " Its clearer gain is in the ranked probability score (RPS), which grades the whole win/draw/loss forecast rather than just the most likely outcome."
             : " On the ranked probability score (RPS), which grades the whole win/draw/loss forecast, it does not beat the Elo-only model on this sample."}
-          {" "}The <a href="#record">Track record</a> page calls the RPS &ldquo;forecast error&rdquo;: 0 is perfect, lower is better.
+          {" "}The <a href={href("record")}>Track record</a> page calls the RPS &ldquo;forecast error&rdquo;: 0 is perfect, lower is better.
         </p>
         </div>
       <Scroll>
@@ -200,7 +201,7 @@ export function Methods({ data }: { data: AppData }) {
       <Sec id="bracket" title="Bracket" lead="The same runs carry on through the knockouts, under UEFA's rules.">
         <div className="prose">
         <p>
-          The <a href="#bracket">Bracket</a> carries the same {live?.sims.toLocaleString() ?? "10,000"} runs on through the
+          The <a href={href("bracket")}>Bracket</a> carries the same {live?.sims.toLocaleString() ?? "10,000"} runs on through the
           knockouts, so a club's top-eight chance there is the Simulator's. The rules come from UEFA's competition
           regulations (2026/27, Articles 18-22): positions 1-8 go to the round of 16 and 9-24 to the play-offs, where 9/10
           meet 23/24, 11/12 meet 21/22, 13/14 meet 19/20 and 15/16 meet 17/18; the play-off winners then meet 7/8, 5/6, 3/4
@@ -270,7 +271,7 @@ export function Methods({ data }: { data: AppData }) {
         {PR.roles ? <RoleRatingText data={data} /> : <>
         <h3 id="rating">Statistical player rating</h3>
         <p>
-          The <a href="#ratings">By position</a> and <a href="#compare">Compare</a> pages use {SM
+          The <a href={href("ratings")}>By position</a> and <a href={href("compare")}>Compare</a> pages use {SM
             ? <><a href="https://www.sportmonks.com">Sportmonks</a>' statistics for each player in each match, added up over the season,</>
             : "FBref's season totals"} for every player
           with {PR.min_minutes}+ minutes in the new format, turned into per-90 figures and compared within each main {SM ? "Sportmonks" : "FBref"} position
@@ -399,6 +400,27 @@ export function Methods({ data }: { data: AppData }) {
 
       </>}
       </Sec>
+      <Sec id="profiles" title="Profiles and style" lead="The same ranks, drawn as a shape: which players play alike, where two sides meet, and how each club plays.">
+        <div className="prose">
+          <p><b>Radar.</b> Each spoke is one of the role's rated stats, 0 at the centre and 100 (the best in the role) at the edge, with
+            {" "}stats where lower is better already turned round. These are the ranks the rating uses, adjusted for opponents and possession,
+            {" "}so a spoke can differ from a player's raw per-90 place.</p>
+          <p><b>Plays like.</b> The players in the same role whose ranks are closest, stat by stat: 100 less the average gap between the two
+            {" "}players' ranks, over the stats both have (three-quarters of them at least). It measures the kind of game, not the level: a squad
+            {" "}player can play like a star without being as good.</p>
+          <p><b>Player finder.</b> A floor on any job or stat, out of 100 within the role; a player listed in his second role is measured
+            {" "}against that role's group.</p>
+          <p><b>Matchups (Predictor).</b> Line against line: one side's job in a role (wingers' carrying, say) against the other side's job in
+            {" "}the role it faces (full-backs' defending), each the minutes-weighted average of the club's rated players in that role. It describes
+            {" "}the squad, not the eleven that starts. When a club has fewer than three players rated over all seasons (new to the
+            {" "}competition, say), both sides use this season's ratings instead.</p>
+          <p><b>How they play (team pages).</b> Each club's {PR.source} per-match stats summed over its players, as rates and per-match
+            {" "}averages with a place out of 100 among the season's clubs: its share of the passes (for possession), opponent passes per
+            {" "}tackle, interception or foul (a rough guide to pressing over the whole pitch, not PPDA, which needs where each pass was made),
+            {" "}long balls and passes into the final third per 100 passes, possession lost per 100 touches, crosses per 100 passes, and
+            {" "}shots for and against per match.</p>
+        </div>
+      </Sec>
       <Sec id="ranges" title="Confidence ranges" lead="Every comparison carries a 90% range, showing how far a figure could move by chance.">
         <div className="prose">
         <p>
@@ -414,12 +436,12 @@ export function Methods({ data }: { data: AppData }) {
           use a fixed seed, so the ranges are the same every time the data is rebuilt.
         </p>
         <p>
-          <b>Where.</b> On the <a href="#compare">Compare</a> page every per-90 bar carries its range (a thin line with end marks),
+          <b>Where.</b> On the <a href={href("compare")}>Compare</a> page every per-90 bar carries its range (a thin line with end marks),
           drawn as percentiles of the same position group, for all matches and for matches against the top-8 Elo clubs, each
           resampled from those matches only. The statistical rating gets a range too: the whole rating, opponent adjustment and
           weights included, is redone for every resample, and so do the midfielder scores. Ratings and scores are shown as
           percentiles, with the range in words: &ldquo;6th percentile · likely between 1st and 12th&rdquo; means the 90% range of
-          his percentile runs from the 1st to the 12th (hover &ldquo;likely&rdquo; on a page for the detail). On the <a href="#predictor">Predictor</a>, each club's goals scored
+          his percentile runs from the 1st to the 12th (hover &ldquo;likely&rdquo; on a page for the detail). On the <a href={href("predictor")}>Predictor</a>, each club's goals scored
           and conceded per match since {data.team_ranges.seasons[0]} are resampled the same way, by match.
         </p>
         <p>

@@ -2,6 +2,7 @@ import type { AppData, PosGroup } from "../types";
 import { fmtDate, num, safeUrl } from "../data";
 import { Scroll } from "./Scroll";
 import { GROUP_PLURAL, cap, groupList, population } from "./ratingUtil";
+import { href } from "../paths";
 
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
@@ -29,7 +30,7 @@ export function RoleRatingText({ data }: { data: AppData }) {
     <>
       <h3 id="rating">Player rating</h3>
       <p>
-        The <a href="#ratings">By position</a>, <a href="#compare">Compare</a> and player pages rate every player with
+        The <a href={href("ratings")}>By position</a>, <a href={href("compare")}>Compare</a> and player pages rate every player with
         {" "}{PR.min_minutes}+ minutes in the new format, from <a href="https://www.sportmonks.com">Sportmonks</a>' statistics for
         each player in each match. Three things make the comparison fair: players are compared only with others in the same
         role, each role is rated on its own jobs, and the numbers are adjusted for possession and for how strong the opponents
@@ -70,8 +71,14 @@ export function RoleRatingText({ data }: { data: AppData }) {
         {PR.stats.loss_per_touch && <>{" "}Rates stand in for figures Sportmonks does not record: the share of passes played
         {" "}backwards (lower is better) and long-ball accuracy (not the number of long balls) for centre-backs, as a sign of progressive passing and range;
         {" "}long-ball accuracy for goalkeepers; possession lost per 100 touches in carrying for full-backs, central
-        {" "}midfielders, strikers and wingers; and dribble success for attacking midfielders. Each was kept only where it
-        {" "}made the rating more consistent between two random halves of a player's matches.</>}
+        {" "}midfielders, strikers and wingers; and dribble success for attacking midfielders.
+        {PR.scores?.CB?.security && <>{" "}Centre-backs also have a ball-security job (possession lost per 100 touches, and
+        {" "}how often he is dispossessed): the nearest Sportmonks comes to press resistance, since it records no pressures.</>}
+        {PR.scores?.ST?.link && <>{" "}Strikers have a link-play job (pass accuracy and passes into the final third), the
+        {" "}attacking midfielders' one: how well he holds the ball up and moves it on.</>}
+        {" "}Each was kept only where it made the rating more consistent between two random halves of a player's matches;
+        {" "}finishing rates (shots on target, goals per shot) made it less consistent, and the share of dribblers stopped
+        {" "}(tackles over tackles plus times dribbled past) gave no reliable gain, so both are shown but not rated.</>}
       </p>
       <p>
         <b>Possession.</b> Each club's share of the passes in a match stands in for possession, kept within 25–75%: Sportmonks

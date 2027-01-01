@@ -27,7 +27,7 @@ After changing the Python pipeline, copy the new data in:
 Ported so far: a finding-led home page, team table with sorting and the all-clubs rating race, club and player report
 pages, a Methods page, simulator, bracket, predictor (with the availability adjustment), track record, players (all
 seasons, per season, FBref advanced stats), Compare, By position, the top-5 Leagues page, who benefits, and the match
-log with highlight links and the Upcoming forecasts. Each tab has its own URL hash (`#players`, `#team/Arsenal`).
+log with highlight links and the Upcoming forecasts. Each tab, club and player has its own address (`/players`, `/team/Arsenal`), built as a real page with its own link preview; old `#` links still open.
 Everything in the HTML prototype (`app/index.html`) is now ported; the prototype stays only as a fallback.
 
 The data also goes into DuckDB (`pipeline/build_db.py`), where the SQL layer is checked against app_data.json.

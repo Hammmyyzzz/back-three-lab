@@ -25,6 +25,7 @@ jobs:
           python pipeline/simulate.py
           python pipeline/availability.py
           python pipeline/ratings.py
+          python pipeline/team_style.py   # keeps the committed data/team_style.json (no raw Sportmonks files in CI)
           python pipeline/team_ranges.py
           python pipeline/track_record.py
           python pipeline/build_db.py   # DuckDB copy of the data; stops if the SQL tables differ from pandas

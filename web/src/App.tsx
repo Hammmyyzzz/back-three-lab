@@ -2,8 +2,10 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { AppData } from "./types";
 import { TEAM_ALIASES, fmtDate, fromSlug, loadData, playerLabel, requestPlayers, resolvePlayer, type CoreData } from "./data";
 import { Home } from "./components/Home";
+import { Search } from "./components/Search";
 import { TeamTable } from "./components/TeamTable";
 import { Skeleton, ThemeToggle, kitSlug, kitVars } from "./components/ui";
+import { ROOT, href, navigate, routePath } from "./paths";
 
 // Every page but Home and Teams is its own chunk, fetched when first opened, so the first view loads less code.
 const Predictor = lazy(() => import("./components/Predictor").then((m) => ({ default: m.Predictor })));
@@ -17,6 +19,7 @@ const PlayerPage = lazy(() => import("./components/PlayerPage").then((m) => ({ d
 const Methods = lazy(() => import("./components/Methods").then((m) => ({ default: m.Methods })));
 const Compare = lazy(() => import("./components/Compare").then((m) => ({ default: m.Compare })));
 const Ratings = lazy(() => import("./components/Ratings").then((m) => ({ default: m.Ratings })));
+const Finder = lazy(() => import("./components/Finder").then((m) => ({ default: m.Finder })));
 const Leagues = lazy(() => import("./components/Leagues").then((m) => ({ default: m.Leagues })));
 const TrackRecord = lazy(() => import("./components/TrackRecord").then((m) => ({ default: m.TrackRecord })));
 
@@ -24,7 +27,7 @@ const TrackRecord = lazy(() => import("./components/TrackRecord").then((m) => ({
 const TABS = [
   ["bracket", "Bracket"], ["predictor", "Predictor"], ["matches", "Matches"], ["record", "Track record"],
   ["simulator", "Simulator"], ["teams", "Teams"],
-  ["compare", "Compare"], ["ratings", "By position"], ["leagues", "Leagues"], ["benefit", "Who benefits"], ["players", "Players"], ["methods", "Methods"],
+  ["compare", "Compare"], ["ratings", "By position"], ["finder", "Finder"], ["leagues", "Leagues"], ["benefit", "Who benefits"], ["players", "Players"], ["methods", "Methods"],
 ] as const;
 const DEEP_FROM = TABS.findIndex(([t]) => t === "compare");
 const SEASON_TABS = TABS.slice(0, DEEP_FROM), DEEP_TABS = TABS.slice(DEEP_FROM);
@@ -55,7 +58,7 @@ function NavMenu({ label, items, current, className }: { label: string; items: r
       {open && (
         <ul className="menu-panel">
           {items.map(([t, l]) => (
-            <li key={t}><a href={`#${t}`} aria-current={t === current ? "page" : undefined} onClick={() => setOpen(false)}>{l}</a></li>
+            <li key={t}><a href={href(`${t}`)} aria-current={t === current ? "page" : undefined} onClick={() => setOpen(false)}>{l}</a></li>
           ))}
         </ul>
       )}
@@ -63,10 +66,11 @@ function NavMenu({ label, items, current, className }: { label: string; items: r
   );
 }
 
-/** The route lives in the URL hash: "#players", "#team/Bayern-Munich", "#player/harry-kane"; empty is home. */
+/** The route is the page's address under the site's folder: "players", "team/Bayern-Munich", "player/harry-kane";
+ *  empty is home (paths.ts). Links from before 1 Jan 2027 carried it in the hash ("#player/harry-kane"): still read. */
 type Route = { page: "home" } | { page: View; args?: string[] } | { page: "team"; name: string } | { page: "player"; name: string };
 function parse(): Route {
-  const [head, ...rest] = location.hash.replace(/^#\/?/, "").split("/");
+  const [head, ...rest] = routePath().split("/");
   const name = decodeURIComponent(rest.join("/"));
   if ((head === "team" || head === "player") && name) return { page: head, name };
   const tab = TABS.find(([t]) => t === head)?.[0];
@@ -75,7 +79,7 @@ function parse(): Route {
 }
 
 /** Pages built on the player stats (players.json), which arrive after the rest. */
-const PLAYER_PAGES: string[] = ["players", "compare", "ratings", "benefit", "methods", "player"];
+const PLAYER_PAGES: string[] = ["players", "compare", "ratings", "finder", "benefit", "methods", "player"];
 
 export default function App() {
   // The core data draws most pages; `full` adds the player stats, which arrive a moment later.
@@ -87,9 +91,35 @@ export default function App() {
 
   useEffect(() => { loadData(setCore, setFull).catch((e: Error) => setError(e.message)); }, []);
   useEffect(() => {
-    const onHash = () => { setRoute(parse()); window.scrollTo(0, 0); };
+    // The page's head links are relative to the address it loaded at ("../../favicon.svg"); pin them before the
+    // address changes, or the browser resolves the icon against each new one.
+    document.head.querySelectorAll<HTMLLinkElement>("link[href]").forEach((l) => { l.href = l.href; });
+    // An old hash link becomes its real address (same page, no reload), so it can be shared and bookmarked as one.
+    if (location.hash.length > 1) history.replaceState(null, "", href(location.hash.slice(1)));
+    const onNav = () => { setRoute(parse()); window.scrollTo(0, 0); };
+    // Back and forward (popstate), in-page navigation (paths.go), and any hash link still typed in by hand.
+    window.addEventListener("popstate", onNav);
+    window.addEventListener("btl:navigate", onNav);
+    const onHash = () => { if (location.hash.length > 1) history.replaceState(null, "", href(location.hash.slice(1))); onNav(); };
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    // Clicks on the site's own links change the page without a reload. A new tab, a download, another site or a
+    // modifier key (open in new tab) is left to the browser.
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a");
+      if (!a || a.target || a.hasAttribute("download")) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || !url.pathname.startsWith(ROOT) || url.hash) return;
+      e.preventDefault();
+      navigate(url.pathname + url.search);
+    };
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("popstate", onNav);
+      window.removeEventListener("btl:navigate", onNav);
+      window.removeEventListener("hashchange", onHash);
+      document.removeEventListener("click", onClick);
+    };
   }, []);
   useEffect(() => {
     const name = "name" in route ? route.name : TABS.find(([t]) => t === route.page)?.[1];
@@ -129,8 +159,9 @@ export default function App() {
       <div className={`kit-stripe${stripe ? " on" : ""}`} style={stripe ? kitVars(stripe) : undefined} title={stripe ? `Today's colours: ${stripe}` : undefined} aria-hidden="true"><i /><i /></div>
       <header className="masthead">
         <div className="wrap">
-          <a className="brand" href="#">Back Three <span>Lab</span></a>
+          <a className="brand" href={href("")}>Back Three <span>Lab</span></a>
           <span className="tagline">Champions League data · 36-team format, 2024/25 on</span>
+          <Search data={data} full={full} pages={TABS} />
           <ThemeToggle />
         </div>
       </header>
@@ -139,7 +170,7 @@ export default function App() {
           {([["This season", SEASON_TABS, "season"], ["Deep dive", DEEP_TABS, "deep"]] as const).map(([label, items, key]) => (
             <div key={key} className={`nav-half nav-${key}`}>
               <span className={`nav-group${key === "deep" ? " deep" : ""}`}>{label}</span>
-              {items.map(([t, l]) => <a key={t} href={`#${t}`} className="tab" aria-current={t === current ? "page" : undefined}>{l}</a>)}
+              {items.map(([t, l]) => <a key={t} href={href(`${t}`)} className="tab" aria-current={t === current ? "page" : undefined}>{l}</a>)}
               <NavMenu label={label} items={items} current={current} className={`m-${key}`} />
             </div>
           ))}
@@ -163,7 +194,7 @@ export default function App() {
             {route.page === "teams" && <TeamTable teams={data.teams} elo={{ history: data.elo_history, dates: data.match_dates, seasonStarts: data.season_starts }} />}
             {route.page === "simulator" && <Simulator sims={data.simulation} absences={data.with_absences} absencesNote={data.absences_hidden?.note} />}
             {route.page === "bracket" && <Bracket b={data.bracket} args={"args" in route ? route.args ?? [] : []} absences={data.with_absences} absencesNote={data.absences_hidden?.note} />}
-            {route.page === "predictor" && <Predictor generated={data.generated} args={"args" in route ? route.args ?? [] : []} model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} upcoming={data.upcoming} />}
+            {route.page === "predictor" && <Predictor generated={data.generated} args={"args" in route ? route.args ?? [] : []} model={data.predictor} availability={data.availability} matches={data.matches} ranges={data.team_ranges} upcoming={data.upcoming} ratings={full?.player_ratings} />}
             {route.page === "record" && <TrackRecord data={data.track_record} />}
             {route.page === "leagues" && <Leagues args={"args" in route ? route.args ?? [] : []} clPlayers={full?.players.all} />}
             {route.page === "matches" && <Matches matches={data.matches} upcoming={data.upcoming} />}
@@ -175,6 +206,7 @@ export default function App() {
             {route.page === "players" && <Players players={full.players} />}
             {route.page === "compare" && <Compare data={full.player_ratings} generated={full.generated} args={"args" in route ? route.args ?? [] : []} />}
             {route.page === "ratings" && <Ratings data={full.player_ratings} args={"args" in route ? route.args ?? [] : []} />}
+            {route.page === "finder" && <Finder data={full.player_ratings} args={"args" in route ? route.args ?? [] : []} />}
             {route.page === "benefit" && <Benefit effect={full.format_effect} players={full.players.all} />}
             {route.page === "methods" && <Methods data={full} />}
             {route.page === "player" && <PlayerPage data={full} id={playerId(route.name)} />}
@@ -201,7 +233,7 @@ export default function App() {
                 : <>Player minutes, shots, tackles and saves: <a href="https://fbref.com">FBref</a>.{" "}</>}
               Goals, assists and appearances: UEFA's official statistics.{" "}
             </p>
-            <p><a href="#methods">How the numbers are made</a></p>
+            <p><a href={href("methods")}>How the numbers are made</a></p>
           </div>
         </div>
       </footer>

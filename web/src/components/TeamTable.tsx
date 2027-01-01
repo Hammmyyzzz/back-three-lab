@@ -5,6 +5,7 @@ import { useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { Club, HeroNum, Info, PageHead, Rk } from "./ui";
 import { RatingRace } from "./RatingRace";
+import { navigate } from "../paths";
 
 // How far a club got, so "Reached" sorts by round rather than alphabetically.
 const ROUND: Record<Stage, number> = {
@@ -64,7 +65,7 @@ function Table({ rows, live }: { rows: TeamSeason[]; live: boolean }) {
           </thead>
           <tbody>
             {sort.sorted.map((t, i) => (
-              <tr key={t.team} onClick={() => { location.hash = teamHref(t.team); }} className="click">
+              <tr key={t.team} onClick={() => navigate(teamHref(t.team))} className="click">
                 <td className="n">{live ? t.league_rank : i + 1}</td>
                 <td className="team pin" onClick={(e) => e.stopPropagation()}><Club team={t.team} /></td>
                 <td className="n">{t.league_pts}</td>

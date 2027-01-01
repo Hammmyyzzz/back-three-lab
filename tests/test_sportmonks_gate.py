@@ -27,7 +27,8 @@ APPS = ["data/app_data.json", "app/app_data.json", "web/public/app_data.json"]
 RAW = ["data/raw/sportmonks/x.json", "data/sportmonks/player_matches.csv", "data/players_sportmonks.csv"]
 # What a published rated player may carry: identity, FBref samples, and numbers derived from Sportmonks.
 # role_share: per cent of his starting minutes in each role (derived; never the role minutes themselves).
-PLAYER_KEYS = {"id", "player", "clubs", "seasons", "minutes", "main", "alt", "headline", "role_share", "opp_elo", "per90", "groups", "ci", "big", "extra", "league_prior"}
+# fit: his rating in each other outfield role (ratings.py role_fit), a rating like the rest.
+PLAYER_KEYS = {"id", "player", "clubs", "seasons", "minutes", "main", "alt", "headline", "role_share", "opp_elo", "per90", "groups", "ci", "big", "extra", "league_prior", "fit"}
 # Provisional ratings (450-899 minutes) and the season in progress: the same derived fields, fewer of them.
 PROVISIONAL_KEYS = {"id", "player", "clubs", "minutes", "main", "role_share", "rating", "range", "per90", "groups", "ci", "league_prior"}
 SEASON_KEYS = {"id", "player", "clubs", "minutes", "main", "alt", "headline", "role_share", "per90", "groups", "ci", "league_prior"}
@@ -135,6 +136,29 @@ class SportmonksTerms(unittest.TestCase):
                 # the raw tables the site shows hold FBref's columns only
                 for row in d["players"]["advanced"]:
                     self.assertEqual(set(row) & sm_only, set(), f"{f} advanced player list has Sportmonks-only counts")
+
+    def test_team_style_is_derived_numbers_only(self):
+        # team_style.py publishes each club's rates and per-match averages with its place out of 100: never a summed
+        # Sportmonks count (passes, tackles, touches...). Each club-season carries only matches and {v, pct} per stat,
+        # and every stat is one the module documents as a rate or average.
+        f = ROOT / "data" / "team_style.json"
+        if not f.exists():
+            self.skipTest("no data/team_style.json")
+        d = json.loads(f.read_text(encoding="utf-8"))
+        self.assertEqual(d["source"], "Sportmonks")
+        allowed = {"ball_share", "press", "direct", "forward", "loss", "crosses", "shots_for", "shots_against"}
+        self.assertEqual(set(d["stats"]), allowed)
+        for season, clubs in d["seasons"].items():
+            for team, row in clubs.items():
+                self.assertEqual(set(row), {"matches", "stats"}, f"{season} {team}")
+                self.assertEqual(set(row["stats"]), allowed, f"{season} {team}")
+                for k, x in row["stats"].items():
+                    self.assertEqual(set(x), {"v", "pct"}, f"{season} {team} {k}")
+        for app in [ROOT / "data" / "app_data.json", ROOT / "web" / "public" / "app_data.json"]:
+            if app.exists():
+                ts = json.loads(app.read_text(encoding="utf-8")).get("team_style")
+                if ts is not None:
+                    self.assertEqual(ts["seasons"], d["seasons"], f"{app.relative_to(ROOT)} team_style differs from data/team_style.json")
 
     def test_nothing_sportmonks_in_the_site_folder(self):
         public = [p.relative_to(ROOT).as_posix() for p in (ROOT / "web/public").rglob("*") if p.is_file()]

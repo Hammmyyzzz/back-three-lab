@@ -5,7 +5,9 @@ import { GROUP_ONE, GROUP_PLURAL, asRated, byJobs, cap, jobLabel, toGroup, clear
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
+import { Radar } from "./Radar";
 import { Club, Info, PageHead, Rk } from "./ui";
+import { href } from "../paths";
 
 /** All seasons, or the season in progress on its own (spec B5, round 4). */
 type Scope = "all" | "season";
@@ -217,7 +219,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
     return (
       <div className="cmp-row" role="row" key={k}>
         {figure(A, ga, k, "a")}
-        <div className="cmp-label" role="rowheader">{s.label}<small>{statUnit(k)}{s.lower_is_better ? ", lower is better" : ""}</small>
+        <div className="cmp-label" role="rowheader">{s.label}<small>{[s.label.includes(statUnit(k)) ? "" : statUnit(k), s.lower_is_better ? "lower is better" : ""].filter(Boolean).join(", ")}</small>
           {only.length === 1 && <small className="cmp-only">rated for {GROUP_PLURAL[only[0]]} only</small>}</div>
         {figure(B, gb, k, "b")}
         <p className="cmp-verdict" role="cell"><b className={v.edge ?? ""}>{v.text}</b></p>
@@ -307,6 +309,11 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
           title={sc === "season" ? "All seasons only" : undefined}>Against the top {topN}</button>
       </div>
       {freshness}
+      {same && (() => {
+        const pa = big ? A.big?.pct[ga] : A.groups[ga]?.pct, pb = big ? B.big?.pct[gb] : B.groups[gb]?.pct;
+        return pa && pb ? <div className="cmp-radar"><Radar data={data} g={ga} series={[{ name: a, pct: pa, tone: "a" }, { name: b, pct: pb, tone: "b" }]}
+          caption={`Out of 100 among ${GROUP_PLURAL[ga]}${big ? ` with ${minBig}+ minutes against the top ${topN}, in those matches` : ""}: the edge is the best in the role, the middle ring the average.`} /></div> : null;
+      })()}
 
       {groups.map(({ key, label, stats }) => {
         const j = jobItems.find((x) => x.key === key);
@@ -339,7 +346,7 @@ export function Compare({ data, args, generated }: { data: PlayerRatings; args: 
           {" "}is better. Against the top {topN}: matches against each season's {topN} highest clubs by Elo, ranked out of 100 against the
           {" "}role's players with {minBig}+ such minutes. The per-90 figures are raw; the rating also adjusts for possession and
           {" "}opponents. {data.source} has no expected goals, so chance quality shows only through shots, key passes and goals
-          {" "}(see <a href="#methods">Methods</a>).
+          {" "}(see <a href={href("methods")}>Methods</a>).
         </Info>
       </p>
       <Share card={card} />

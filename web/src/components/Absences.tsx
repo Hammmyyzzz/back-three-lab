@@ -1,6 +1,7 @@
 import type { WithAbsences } from "../types";
 import { fmtDate, pct, safeUrl } from "../data";
 import { DataCredit } from "./DataCredit";
+import { href } from "../paths";
 
 const ROUND_NAME: Record<string, string> = {
   Playoffs: "play-offs", "Round of 16": "round of 16", Quarterfinals: "quarter-finals", Semifinals: "semi-finals", Final: "final",
@@ -69,7 +70,7 @@ export function Absences({ w, rows = [], runs, minNote }: { w: WithAbsences; row
       <p className="small muted">
         Return dates are estimates from the linked reports. Each knockout leg is dated by the last day of its window
         in UEFA’s calendar ({Object.entries(w.ko_dates).map(([r, d]) => `${ROUND_NAME[r] ?? r} ${d.map(fmtDate).join(" and ")}`).join("; ")}).
-        Player shares use this season’s Champions League goals and assists only. <a href="#methods">Methods</a> explains it.
+        Player shares use this season’s Champions League goals and assists only. <a href={href("methods")}>Methods</a> explains it.
       </p>
       <DataCredit source={w.stats_source.startsWith("Sportmonks") ? "Sportmonks" : "FBref"} />
     </aside>

@@ -109,6 +109,7 @@ $files = @(
     "web/public/og.png",   # the link preview, redrawn by og_image.py on every run
     "data/highlights.csv",   # CBS Sports Golazo video IDs for played matches (fetch_highlights.py)
     "data/player_ratings.json",   # Sportmonks-derived numbers only (its terms); never the raw files
+    "data/team_style.json",       # club style rates and places (team_style.py): derived numbers only
     "web/public/leagues"          # league ratings: derived numbers plus total minutes and matches (league terms)
 ) | Where-Object { Test-Path $_ }
 Invoke-Step "Stage data files" { git add -- $files }

@@ -25,6 +25,7 @@
   --accent-fill: light-dark(#ffdd2e, #ffe600);  /* the same yellow as a fill, always under dark ink */
   --support: light-dark(#00689f, #4fd1ff);      /* the second team */
   --on-accent: #07140f;
+  --scrim: light-dark(#0b2a1c80, #000000b3);  /* behind the search dialog */
   --heat-fill: light-dark(#0b2a1c, #e9efe6);  /* probability heatmaps: a chalk ramp, so yellow stays for what matters most */
   --chip-edge: light-dark(#0b2a1c40, #f2f4ee40);  /* outline that keeps a white kit chip visible */
   /* One low-to-high scale for every percentile and rating chip, the same in both themes, under dark ink */
@@ -194,15 +195,50 @@ section { padding: var(--sp-6) 0 var(--sp-2); }
   border-radius: var(--radius); height: 36px; min-width: 44px; padding: 0 var(--sp-3); cursor: pointer; display: inline-flex; align-items: center; gap: var(--sp-2);
   transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease); }
 .theme-toggle:hover { border-color: var(--ink); }
+/* Search: the masthead button and the dialog it opens (components/Search.tsx) */
+.search-btn { font: var(--w-bold) var(--fs-xs) var(--text); color: var(--mute); background: transparent; border: var(--bw) solid var(--control-border);
+  border-radius: var(--radius); height: 36px; min-width: 44px; padding: 0 var(--sp-2) 0 var(--sp-3); cursor: pointer; display: inline-flex; align-items: center; gap: var(--sp-2);
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.search-btn:hover { border-color: var(--ink); color: var(--ink); }
+.search-btn svg, .search-field svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; flex: none; }
+.search-btn .search-label { min-width: 12ch; text-align: left; font-weight: var(--w-regular); }
+kbd { font: var(--w-bold) var(--fs-xs)/1 var(--text); border: var(--line); border-radius: var(--radius); padding: var(--sp-0) var(--sp-1); color: var(--mute); }
+.search-dialog { padding: 0; border: var(--line); border-radius: var(--radius); background: var(--bg); color: var(--ink);
+  width: min(640px, calc(100vw - 2 * var(--sp-4))); max-height: min(560px, calc(100dvh - 2 * var(--sp-7))); margin: var(--sp-7) auto auto; }
+.search-dialog::backdrop { background: var(--scrim); }
+.search-dialog[open] { animation: search-in var(--dur) var(--ease); }
+@keyframes search-in { from { opacity: 0; transform: translateY(-6px); } }
+.search-box { display: flex; flex-direction: column; max-height: inherit; }
+.search-field { display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-3) 0 var(--sp-4); border-bottom: var(--line); color: var(--mute); }
+/* beats the site-wide input rule (input:not(...):not(...)): the field is bare inside the dialog */
+.search-dialog .search-field input[type=search] { flex: 1; min-width: 0; padding: 0; border-radius: 0; height: 56px; border: 0; background: transparent; color: var(--ink); font: var(--w-regular) var(--fs-lg) var(--text); outline: none; }
+.search-field input::-webkit-search-cancel-button { display: none; }
+.search-dialog .search-field input[type=search]:focus-visible { outline: none; }  /* the field is the whole dialog's focus: no ring inside it */
+.search-field:focus-within { border-bottom-color: var(--accent); }
+.search-close { font: var(--w-bold) var(--fs-xs) var(--text); color: var(--mute); background: transparent; border: var(--line); border-radius: var(--radius); height: 28px; padding: 0 var(--sp-2); cursor: pointer; }
+.search-list { list-style: none; margin: 0; padding: var(--sp-1) 0; overflow-y: auto; }
+.search-list li { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: var(--sp-3); align-items: baseline; padding: var(--sp-2) var(--sp-4);
+  cursor: pointer; border-left: var(--bw-bar) solid transparent; }
+.search-list li[aria-selected="true"] { background: var(--hover); border-left-color: var(--accent-fill); }
+.search-kind { grid-row: span 2; font-size: var(--fs-xs); color: var(--mute); text-transform: uppercase; letter-spacing: var(--track-caps); display: inline-flex; align-items: center; gap: var(--sp-1); }
+.search-name { font-weight: var(--w-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-meta { grid-column: 2; font-size: var(--fs-xs); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-empty { padding: var(--sp-3) var(--sp-4); color: var(--mute); font-size: var(--fs-sm); margin: 0; }
+.search-hint { border-top: var(--line); padding: var(--sp-2) var(--sp-4); margin: 0; font-size: var(--fs-xs); color: var(--mute); display: flex; gap: var(--sp-1); align-items: center; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .search-btn { margin-left: auto; }
+  .search-btn .search-label, .search-btn .search-kbd, .search-hint { display: none; }
+  .search-dialog { margin-top: var(--sp-4); max-height: calc(100dvh - 2 * var(--sp-4)); }
+}
+@media (prefers-reduced-motion: reduce) { .search-dialog[open] { animation: none; } }
 .theme-toggle i { width: 12px; height: 12px; border-radius: 50%; border: var(--bw-strong) solid var(--ink); background: var(--accent-fill); }
 nav.sections { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: var(--line); }
-/* Three widths, nothing ever off screen: every tab (over 1100px); This season's tabs and a Deep dive menu; two menus (phones) */
+/* Three widths, nothing ever off screen: every tab (over 1180px); This season's tabs and a Deep dive menu; two menus (phones) */
 .nav-row { display: flex; align-items: stretch; }
 .nav-half { display: flex; align-items: stretch; }
 .tab { flex: none; white-space: nowrap; text-decoration: none; font: var(--w-nav) var(--fs-md)/1 var(--display); letter-spacing: var(--track-caps); text-transform: uppercase;
   color: var(--mute); padding: 0 var(--sp-1); min-height: 48px; display: flex; align-items: center; border-bottom: var(--bw-bar) solid transparent; margin-bottom: calc(-1 * var(--bw));
   transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease); }
-@media (min-width: 1240px) { .tab { padding: 0 var(--sp-2); } }
 .nav-group { flex: none; align-self: center; font: var(--w-bold) var(--fs-xs)/1 var(--text); color: var(--mute); white-space: nowrap; padding-right: var(--sp-2); }
 .nav-group.deep { margin-left: var(--sp-2); padding-left: var(--sp-3); border-left: var(--line); }
 .nav-menu { display: none; position: relative; }
@@ -216,7 +252,7 @@ nav.sections { position: sticky; top: 0; z-index: 10; background: var(--bg); bor
   font: var(--w-nav) var(--fs-lg)/1 var(--display); letter-spacing: var(--track-caps); text-transform: uppercase; border-left: var(--bw-bar) solid transparent; }
 .menu-panel a:hover { background: var(--hover); }
 .menu-panel a[aria-current="page"] { border-left-color: var(--accent-fill); }
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   .nav-deep > .tab, .nav-deep > .nav-group { display: none; }
   .nav-deep { margin-left: auto; }
   .m-deep { display: flex; }
@@ -266,6 +302,11 @@ nav.sections { position: sticky; top: 0; z-index: 10; background: var(--bg); bor
 .chip:active { transform: translateY(1px); }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 input[type=search] { min-width: min(100%, 260px); }
+/* Player finder: a floor per job or stat, each a labelled select */
+.finder-filters { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: end; border: 0; border-top: var(--line); padding: var(--sp-3) 0 0; margin: var(--sp-4) 0; }
+.finder-filters legend { font-weight: var(--w-bold); font-size: var(--fs-sm); padding: 0; margin-bottom: var(--sp-2); }
+.finder-field select { max-width: 280px; }
+.finder-field { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--mute); }
 ::placeholder { color: var(--mute); opacity: 1; }
 .sep { width: var(--bw); height: var(--sp-5); background: var(--rule); margin: 0 var(--sp-1); }
 .chip:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, button:focus-visible { outline: var(--bw-strong) solid var(--accent); outline-offset: var(--sp-0); }
@@ -330,6 +371,9 @@ tr td { transition: background var(--dur) var(--ease); }
 tr.click:hover td { background: var(--hover); }
 .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; position: relative; overscroll-behavior-x: contain; }
 .scroll table { min-width: max-content; }
+/* Three columns: the stat's name wraps (its note on a line of its own) so the place stays in view on a phone. */
+.scroll table.player-stats { min-width: 0; }
+.player-stats td.pin small { display: block; }
 .scroll .pin { position: sticky; left: 0; z-index: 1; background: var(--bg); box-shadow: var(--bw) 0 0 var(--rule); }
 tr.click:hover td.pin { background: var(--hover); }
 .pill { font-size: var(--fs-xs); font-weight: var(--w-bold); white-space: nowrap; color: var(--mute); }
@@ -409,6 +453,47 @@ tr.click:hover td.pin { background: var(--hover); }
 .chart path.accent, .chart path.support { fill: none; }
 .chart a text { cursor: pointer; }
 .chart a:hover text.lab { fill: var(--accent); }
+/* Percentile radar (Radar.tsx): the rings and spokes are chalk rules; each player a flat translucent shape */
+.radar { margin: var(--sp-4) 0 0; }
+.radar .radar-ring { fill: none; }
+.radar .radar-series polygon { fill-opacity: 0.16; stroke-width: 2; stroke-linejoin: round; }
+.radar .radar-series circle { stroke: var(--bg); stroke-width: 1.5; }
+.radar .radar-tick { fill: var(--mute); }
+.radar figcaption { max-width: 60ch; }
+.cmp-radar { display: flex; justify-content: center; }
+.cmp-radar .radar { width: min(100%, 620px); }
+.radar-key { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin-bottom: var(--sp-1); font-weight: var(--w-bold); }
+.radar-key .key-a { color: var(--accent); } .radar-key .key-b { color: var(--support); }
+.radar-key span::before { content: ""; display: inline-block; width: var(--sp-3); height: var(--bw-bar); background: currentColor; margin-right: var(--sp-1); vertical-align: middle; }
+
+/* Player page: the nearest profiles in his role (Similar.tsx) */
+.similar { margin: var(--sp-4) 0 var(--sp-5); max-width: 60ch; }
+.profile-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--sp-6); }
+@media (min-width: 960px) { .profile-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } .profile-grid .similar { margin-top: var(--sp-6); } }
+.similar-list { list-style: none; margin: 0; padding: 0; counter-reset: sim; }
+.similar-list li { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-1) 0; border-bottom: var(--line); }
+.similar-list li > a { font-weight: var(--w-bold); }
+.similar-score { margin-left: auto; font-family: var(--num); color: var(--mute); }
+
+/* Predictor: key players and line-against-line matchups (Matchups.tsx) */
+.matchups { margin-top: var(--sp-6); }
+.matchup-sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4) var(--sp-6); }
+@media (min-width: 760px) { .matchup-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.matchup-side h3 { border-top: var(--bw-bar) solid var(--accent-fill); padding-top: var(--sp-2); }
+.matchup-side.b h3 { border-top-color: var(--support); }
+.matchup-duels { margin-top: var(--sp-5); }
+.matchup-duel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); padding: var(--sp-2) 0; border-bottom: var(--line); font-size: var(--fs-sm); }
+@media (min-width: 900px) { .matchup-duel { grid-template-columns: 8rem minmax(0, 2fr) minmax(0, 2fr) 9rem; align-items: center; } }
+.matchup-where { font-weight: var(--w-bold); }
+
+/* Team page: how they play (TeamStyle.tsx) */
+.style-rows { max-width: 760px; }
+.style-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 2fr) 2.5rem; gap: var(--sp-3); align-items: center; padding: var(--sp-2) 0; border-bottom: var(--line); font-size: var(--fs-sm); }
+.style-val { font-family: var(--num); text-align: right; }
+.style-pct { font-family: var(--num); text-align: right; color: var(--mute); }
+.style-meter { height: var(--bar-h); background: var(--track); border-radius: var(--radius); overflow: hidden; }
+.style-meter i { display: block; height: 100%; background: var(--ink); }
+@media (max-width: 600px) { .style-row { grid-template-columns: minmax(0, 1fr) auto; } .style-meter { grid-column: 1 / -1; } .style-pct { display: none; } }
 
 /* Bar lists (players) */
 .bars { display: grid; gap: 0; }
@@ -605,8 +690,9 @@ tr.click:hover td.pin { background: var(--hover); }
   .mr.has-up .pc { grid-column: 2; }
   .mr.has-up .pc .pt { display: none; }
   .mr.has-up .tags { display: flex; grid-column: 3; grid-row: 2; }
-  .mr.fx .pc { grid-column: 2; }
-  .mr.fx .xg { grid-column: 3 / 5; grid-row: 2; text-align: left; }
+  /* a fixture's chance bar as wide as a result's (three percentages need the room), expected goals under it */
+  .mr.fx .pc { grid-column: 2 / 4; }
+  .mr.fx .xg { grid-column: 2 / 4; grid-row: 3; text-align: left; }
 }
 
 /* Scouting reports (team and player pages) */

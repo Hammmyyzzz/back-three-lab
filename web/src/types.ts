@@ -146,6 +146,9 @@ export interface RatedPlayer {
   role_share?: Partial<Record<PosGroup, number>> | null;
   /** Pulled towards his own top-5 league figures instead of the role's average (league_prior on PlayerRatings). */
   league_prior?: boolean;
+  /** Role fit: his rating, out of 100, in each other outfield role, from his own matches measured against that role's
+   *  rated players (as a second role is). He has not played there. Absent for goalkeepers and in older data. */
+  fit?: Partial<Record<PosGroup, number>> | null;
   per90: Record<string, number | null>;               // raw per-90 (save_pct is a percentage)
   groups: Partial<Record<PosGroup, RatedGroup>>;      // main group, plus the second role if any
   // Against each season's top-8 Elo clubs, from FBref match reports; null when those were not fetched.
@@ -457,8 +460,21 @@ export interface Bracket {
   ties: { clubs: string[]; two_legs: (number | null)[][]; final: (number | null)[][] };
 }
 
+/** From pipeline/team_style.py: how each club plays, from the Sportmonks per-match stats summed over its players.
+ *  Rates and per-match averages only (derived numbers), each with the club's place out of 100 among the season's clubs
+ *  (100: the most of it; for press, the fewest passes allowed, so the most pressing). */
+export interface TeamStyleStat { label: string; unit: string; lower_is_more: boolean; note: string }
+export interface TeamStyle {
+  source: "Sportmonks"; credit: string;
+  through: { season: Season; phase: string; round: string; label: string } | null;
+  stats: Record<string, TeamStyleStat>;
+  seasons: Partial<Record<Season, Record<string, { matches: number; stats: Record<string, { v: number | null; pct: number | null }> }>>>;
+}
+
 export interface AppData {
   generated: string;             // YYYY-MM-DD the pipeline last ran
+  /** Club style profiles (team_style.py); absent in data built before it existed. */
+  team_style?: TeamStyle;
   player_ratings: PlayerRatings;
   track_record: TrackRecord;
   team_ranges: TeamRanges;

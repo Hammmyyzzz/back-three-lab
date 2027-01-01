@@ -3,6 +3,7 @@ import type { Simulation, WithAbsences } from "../types";
 import { fmtDate, ordinal, pct } from "../data";
 import { Absences } from "./Absences";
 import { Club, HeroNum, Info, PageHead, heat } from "./ui";
+import { href } from "../paths";
 
 const VIEWS = [
   ["2026/27|live", "2026/27 live"],
@@ -107,7 +108,7 @@ export function Simulator({ sims, absences, absencesNote }: { sims: Record<strin
       </PageHead>
       {!absences && absencesNote && <p className="abs-note">{absencesNote}</p>}
       <SimTable sim={live} tested={testedTop8} />
-      <p className="note">Model estimates from the tested goals model; ratings stay fixed through each run. <a href="#methods">Methods</a></p>
+      <p className="note">Model estimates from the tested goals model; ratings stay fixed through each run. <a href={href("methods")}>Methods</a></p>
       {absences && (
         <Absences w={absences} runs={`${tested.sims.toLocaleString()} league phases`}
           minNote="The main column above includes these absences; the smaller column is the tested model without them." />

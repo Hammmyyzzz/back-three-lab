@@ -3,6 +3,7 @@ import { fmtDate, lc, num, pct } from "../data";
 import { Scroll } from "./Scroll";
 import { Figure, useWidth } from "./charts";
 import { Club, HeroNum, Info, PageHead, heat } from "./ui";
+import { href } from "../paths";
 
 const pc = (v: number) => `${Math.round(v * 100)}%`;
 const r3 = (v: number) => v.toFixed(3);
@@ -96,7 +97,7 @@ export function TrackRecord({ data }: { data: TR }) {
         {s && <div className="fig"><b>{r3(s.rps)}</b><span><ErrName /> (lower is better) · Elo {r3(s.base_rps)}
           <Info label="About the forecast error" end>The ranked probability score (RPS) of the whole home/draw/away forecast: 0 is
           perfect, lower is better. {judged ? "" : `No verdict until ${VERDICT_MIN} forecasts are scored: a few matchdays can flatter either model.`}
-          {" "}<a href="#methods">Methods</a> has the details.</Info></span></div>}
+          {" "}<a href={href("methods")}>Methods</a> has the details.</Info></span></div>}
       </div>
       {!judged && (
         // Visible, not in a popover: until VERDICT_MIN forecasts are scored, every figure here is a small sample.
@@ -190,7 +191,7 @@ export function TrackRecord({ data }: { data: TR }) {
       <p className="note head-row">
         <span>Bold: the chance given to what happened. The log is append-only; a test fails if any row changes.</span>
         <Info label="About the columns">
-        Model: {data.model}, the goals model chosen by walk-forward testing (see <a href="#methods">Methods</a>). Baseline:
+        Model: {data.model}, the goals model chosen by walk-forward testing (see <a href={href("methods")}>Methods</a>). Baseline:
         the {lc(data.baseline)} model, the same Poisson maths with only the Elo gap and home advantage. Forecast error is the
         ranked probability score (RPS) of the whole home/draw/away forecast, 0 being perfect; accuracy counts how often the most likely
         result happened. Bold figures are the probability given to what actually happened. Each row keeps the time it was logged,

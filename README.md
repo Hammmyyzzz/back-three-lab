@@ -27,11 +27,11 @@
 - **Matches:** a searchable log of every result with the model's pre-match odds and highlight links, upsets marked
   (the 20% rule: the winner had less than a 1-in-5 chance before kick-off; draws and shoot-outs never count), and a
   forecast for every fixture still to play.
-- **Club and player reports:** a page for every club and player (`#team/Arsenal`), with a headline stat, a plain-English summary written from the data, the club's Elo rating through the new format, and the detail tables.
+- **Club and player reports:** a page for every club and player (`/team/Arsenal`), with a headline stat, a plain-English summary written from the data, the club's Elo rating through the new format, and the detail tables.
 - **Methods:** Elo, the Poisson goals model, Dixon-Coles, walk-forward testing and the Monte Carlo in plain English, with the real test results and the limitations.
 
 The live site is the TypeScript + React app in `web/`. Every view has its own link, down to a chosen
-comparison (`#compare/harry-kane/vinicius-junior`), and Compare, the Predictor, club and player pages have
+comparison (`/compare/harry-kane/vinicius-junior`), and Compare, the Predictor, club and player pages have
 **Copy link** and **Download image** buttons: the image is a 1200×675 card with the verdict and key figures.
 It is styled like night-match broadcast graphics ("Floodlit"): dark by default, with a light theme, and built for phone width first.
 The original single-file prototype (`app/index.html`) still holds the all-clubs rating race and the leagues

@@ -6,6 +6,7 @@ import { SortHeaders, useSort, type Column } from "./sortable";
 import { GROUP_CODE, GROUP_PLURAL, SEPARATE_ROLES, SMALL_GROUP, byJobs, cap, compareHref, groupList, jobLabel, pctOrd, rangeEnd, toGroup } from "./ratingUtil";
 import { DataCredit } from "./DataCredit";
 import { Club, HeroNum, Info, PageHead, Rk } from "./ui";
+import { href } from "../paths";
 
 /** All seasons (opens here, spec C1 round 3) or the season in progress on its own. */
 type Scope = "all" | "season";
@@ -37,7 +38,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
   const [showJobs, setShowJobs] = useState(false);
   // A new link to another role while the page is open ("#ratings/CB") switches to it.
   useEffect(() => { const g = toGroup(data, args[0]); if (g) setGroup(g); }, [args[0]]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { history.replaceState(null, "", `#ratings/${group}`); }, [group]);
+  useEffect(() => { history.replaceState(null, "", href(`ratings/${group}`)); }, [group]);
   const season = data.season;
   const sc: Scope = scope === "season" && season ? "season" : "all";
   const n = (sc === "season" ? season?.pop_size[group] : data.pop_size?.[group]) ?? data.players.filter((p) => p.main === group).length;
@@ -137,7 +138,7 @@ export function Ratings({ data, args }: { data: PlayerRatings; args: string[] })
           {" "}the player's stronger one counts double (an attacking midfielder's creating or scoring).
           {" "}Roles come from the line-ups: a player's role is where he started the most minutes, and players with a
           {" "}quarter of their starting minutes in this role are listed too, marked &ldquo;second role&rdquo;. Minutes are FBref's.
-          {" "}Weights and test results are on the <a href="#methods">Methods</a> page.</Info>
+          {" "}Weights and test results are on the <a href={href("methods")}>Methods</a> page.</Info>
       </p>
     </section>
   );

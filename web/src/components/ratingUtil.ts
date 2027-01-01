@@ -1,4 +1,5 @@
 import type { PlayerCI, PlayerRatings, PosGroup, Range, RatedPlayer } from "../types";
+import { href } from "../paths";
 
 /** The groups players are rated in: line-up roles on Sportmonks, the four positions on FBref. */
 export const groupList = (data: PlayerRatings): PosGroup[] =>
@@ -42,17 +43,19 @@ export function asRated(x: { id: string; player: string; minutes: number | null;
 export const byJobs = (data: PlayerRatings, g: PosGroup) => data.weights[g]?.method === "components";
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Rates rather than per-90 counts: save % (per shot on target faced) and pass accuracy. */
-export const isRate = (key: string) => ["save_pct", "pass_pct", "duel_pct", "aerial_pct"].includes(key);
-/** What a figure is measured per: "per 90", or the rate's own base. */
+/** What a rate is measured per; every stat listed is a rate, not a per-90 count (possession lost is per 100 touches). */
 const RATE_UNIT: Record<string, string> = {
   save_pct: "per shot on target", pass_pct: "of passes completed", duel_pct: "of duels", aerial_pct: "of aerial duels",
+  back_pass_pct: "of passes", long_ball_pct: "of long balls", loss_per_touch: "per 100 touches", dribble_pct: "of dribbles",
+  stop_pct: "of dribblers faced", shot_acc_pct: "of shots", conv_pct: "of shots", cross_pct: "of crosses", ft_pass_pct: "of passes",
 };
+/** Rates rather than per-90 counts. */
+export const isRate = (key: string) => key in RATE_UNIT;
 export const statUnit = (key: string) => RATE_UNIT[key] ?? "per 90";
 /** A per-90 figure as shown: rates as a percentage, everything else to two decimals; a dash if missing. */
 export function fmtStat(key: string, v: number | null | undefined) {
   if (v == null) return "–";
-  return isRate(key) ? `${v.toFixed(1)}%` : v.toFixed(2);
+  return isRate(key) ? (key === "loss_per_touch" ? v.toFixed(1) : `${v.toFixed(1)}%`) : v.toFixed(2);
 }
 export const fmtPct = (v: number | null | undefined) => (v == null ? "–" : Math.round(v).toString());
 
@@ -66,9 +69,9 @@ export const SEPARATE_ROLES = "Each role's rating is worked out separately, agai
 /** The groups a player can be viewed in: his main position, then his second role if FBref lists one. */
 export const groupsOf = (p: RatedPlayer): PosGroup[] => [p.main, ...(p.alt ? [p.alt] : [])];
 
-/** "#compare/pedri/jude-bellingham": the two players' ids; the two roles follow only when either is not the player's main one. */
+/** "compare/pedri/jude-bellingham": the two players' ids; the two roles follow only when either is not the player's main one. */
 export const compareHref = (a: string, b: string, roles?: [string, string]) =>
-  `#compare/${encodeURIComponent(a)}/${encodeURIComponent(b)}${roles ? `/${roles[0]}/${roles[1]}` : ""}`;
+  href(`compare/${encodeURIComponent(a)}/${encodeURIComponent(b)}${roles ? `/${roles[0]}/${roles[1]}` : ""}`);
 
 /**
  * The plain verdict for two 90% ranges of the same figure: a clear edge only when they do not

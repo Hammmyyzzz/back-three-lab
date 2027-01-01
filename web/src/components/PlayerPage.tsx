@@ -5,10 +5,13 @@ import { SortHeaders, useSort, type Column } from "./sortable";
 import { Scroll } from "./Scroll";
 import { GROUP_ONE, GROUP_PLURAL, SEPARATE_ROLES, fmtStat, statUnit, SMALL_GROUP, asRated, byJobs, cap, cardSource, groupsOf, headlineOf, likely, pctOrd, place, population, rangeEnd } from "./ratingUtil";
 import { Jobs } from "./Jobs";
+import { Radar, radarSpokes } from "./Radar";
+import { Similar } from "./Similar";
 import type { CardSpec } from "./card";
 import { Share } from "./Share";
 import { DataCredit } from "./DataCredit";
 import { Info, Kit, Rk } from "./ui";
+import { href } from "../paths";
 
 /** Counts shown per 90 minutes when the switch is on; minutes, save % and the season itself stay as they are. */
 const COUNTS = ["goals", "assists", "shots", "shots_on_target", "tackles_won", "interceptions", "yellow", "red", "saves"] as const;
@@ -67,7 +70,7 @@ function seasonSentence(f: PlayerAdvanced, current: string, withClub: boolean) {
 type Scope = "all" | "season";
 /** One player's ratings in one scope, in the rated-player shape: the full list, a provisional rating or this season. */
 interface View {
-  p: RatedPlayer; role: PosGroup; roles: PosGroup[]; minutes: number | null; provisional: boolean;
+  p: RatedPlayer; role: PosGroup; roles: PosGroup[]; minutes: number | null; provisional: boolean; scope: Scope;
   /** Players in a role's group: the place "4 of 77" is out of this. */
   n: (g: PosGroup) => number;
 }
@@ -79,18 +82,18 @@ function viewsOf(PR: PlayerRatings, id: string, provisional: ProvisionalPlayer[]
   const full = (g: PosGroup) => PR.pop_size?.[g] ?? population(PR, g).length;
   const rated = PR.players.find((p) => p.id === id);
   const roles = (p: RatedPlayer) => groupsOf(p).filter((g) => p.groups[g]);
-  if (rated) out.all = { p: rated, role: headlineOf(rated), roles: roles(rated), minutes: rated.minutes, provisional: false, n: full };
+  if (rated) out.all = { p: rated, role: headlineOf(rated), roles: roles(rated), minutes: rated.minutes, provisional: false, scope: "all", n: full };
   else {
     const prov = provisional?.find((p) => p.id === id);
     if (prov) {
       const p = asRated(prov);
-      out.all = { p, role: p.main, roles: [p.main], minutes: prov.minutes, provisional: true, n: full };
+      out.all = { p, role: p.main, roles: [p.main], minutes: prov.minutes, provisional: true, scope: "all", n: full };
     }
   }
   const sp = PR.season?.players.find((p) => p.id === id);
   if (sp && PR.season) {
     const p = asRated(sp), sizes = PR.season.pop_size;
-    out.season = { p, role: sp.headline, roles: roles(p), minutes: sp.minutes, provisional: false, n: (g) => sizes[g] ?? 0 };
+    out.season = { p, role: sp.headline, roles: roles(p), minutes: sp.minutes, provisional: false, scope: "season", n: (g) => sizes[g] ?? 0 };
   }
   return out;
 }
@@ -132,7 +135,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
       return <section><h1>Which {same[0][1].replace(/ \([^)]*\)$/, "")}?</h1>
         <p className="lede">{same.map(([i, n], k) => <span key={i}>{k > 0 && " or "}<a href={playerHref(i)}>{n}</a></span>)}</p></section>;
     }
-    return <section><h1>No player “{player}”</h1><p className="lede"><a href="#players">Back to the player leaders</a></p></section>;
+    return <section><h1>No player “{player}”</h1><p className="lede"><a href={href("players")}>Back to the player leaders</a></p></section>;
   }
 
   const latest = fb.slice().sort((a, b) => b.season.localeCompare(a.season))[0];
@@ -185,7 +188,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
     <>
       <div className="report-head">
         <div>
-          <p className="crumb"><a href="#players">Players</a>{club && <> / <Kit team={club} /><a href={teamHref(club)}>{club}</a></>}</p>
+          <p className="crumb"><a href={href("players")}>Players</a>{club && <> / <Kit team={club} /><a href={teamHref(club)}>{club}</a></>}</p>
           <h1>{player}</h1>
         </div>
         <div className="headline-stat"><b>{head.value}</b><span>{head.label}<Info label="About this figure" end>Champions League, new format only{total ? ", UEFA's official figures" : `, from ${fbSrc}`}.</Info></span></div>
@@ -201,7 +204,7 @@ export function PlayerPage({ data, id }: { data: AppData; id: string }) {
             {byJobs(PR, view.role) && (
               <details className="worked-out">
                 <summary>How this is worked out</summary>
-                <p className="note">The rating is the weighted mean of these jobs, each out of 100 against the {GROUP_PLURAL[view.role]}. <a href="#methods">Methods</a></p>
+                <p className="note">The rating is the weighted mean of these jobs, each out of 100 against the {GROUP_PLURAL[view.role]}. <a href={href("methods")}>Methods</a></p>
                 <Jobs data={PR} p={view.p} group={view.role} />
               </details>
             )}
@@ -267,7 +270,7 @@ function RatingHead({ PR, view, scope, views, onPick }: { PR: PlayerRatings; vie
         </div>
       )}
       <p className="rating-big">
-        <a href={`#ratings/${g}`}>{cap(GROUP_ONE[g])}</a> · <b>{v == null ? "–" : pctOrd(v)}</b>
+        <a href={href(`ratings/${g}`)}>{cap(GROUP_ONE[g])}</a> · <b>{v == null ? "–" : pctOrd(v)}</b>
         {view.provisional && <span className="muted"> (provisional)</span>}
       </p>
       <p className="rating-under head-row"><span>{under}{n < SMALL_GROUP ? " (a small group)" : ""}</span>
@@ -285,6 +288,20 @@ function RatingHead({ PR, view, scope, views, onPick }: { PR: PlayerRatings; vie
 
 /** Every role he is rated in, each linking to that role's list: "Attacking midfielder 69 (main role) · Central
  *  midfielder 81 (second role)". Each is worked out separately (SEPARATE_ROLES). */
+/** Role fit: how his numbers would rate in the outfield roles he has not played, best first. */
+function RoleFit({ fit }: { fit: RatedPlayer["fit"] }) {
+  const parts = Object.entries(fit ?? {}).filter((x): x is [PosGroup, number] => x[1] != null).sort((a, b) => b[1] - a[1]);
+  if (!parts.length) return null;
+  return (
+    <p className="muted role-share head-row">
+      <span>Measured in other roles: {parts.map(([g, v], i) => <span key={g}>{i > 0 && " · "}{cap(GROUP_ONE[g])} <Rk v={v}>{pctOrd(v)}</Rk></span>)}</span>
+      <Info label="About role fit">His own matches rated against each other role's players, the way a second role is: the same stats, adjustments
+        {" "}and sample-size discount. He has not played there, so it shows how his numbers would rank in that group, not how he would
+        {" "}handle the position (a winger's tackling says little about defending a penalty box).</Info>
+    </p>
+  );
+}
+
 function RoleRatings({ view }: { view: View }) {
   if (!view.roles.length) return null;
   return (
@@ -297,7 +314,7 @@ function RoleRatings({ view }: { view: View }) {
           const v = view.p.groups[g]!.rating, r = view.p.ci?.rating?.[g], n = view.n(g);
           return (
             <li key={g}>
-              <a href={`#ratings/${g}`}>{cap(GROUP_ONE[g])}</a>{" "}
+              <a href={href(`ratings/${g}`)}>{cap(GROUP_ONE[g])}</a>{" "}
               <b>{v == null ? "–" : pctOrd(v)}</b>
               {r && <small className="muted"> {rangeEnd(r[0])}–{rangeEnd(r[1])} likely</small>}
               <small className="muted"> ({g === view.p.main ? "main role" : "second role"}, of {n}{n < SMALL_GROUP ? ", a small group" : ""})</small>
@@ -306,6 +323,7 @@ function RoleRatings({ view }: { view: View }) {
         })}
       </ul>
       <RoleShare share={view.p.role_share} />
+      {view.scope === "all" && !view.provisional && <RoleFit fit={view.p.fit} />}
       {view.p.league_prior && <p className="muted role-share">Pulled towards his top-5 league figures, not the role's average (see Methods).</p>}
     </div>
   );
@@ -335,12 +353,16 @@ function PlayerStats({ PR, view }: { PR: PlayerRatings; view: View }) {
   const rest = Object.keys(PR.stats).filter((k) => !inJobs.has(k) && p.per90[k] != null
     && (keeper || !["save_pct", "goals_against", "clean_sheets"].includes(k)));
   const n = view.n(g);
+  // The unit (unless per 90, or the label already says it) and whether lower is better.
+  const note = (k: string) => {
+    const u = statUnit(k), st = PR.stats[k];
+    return [u !== "per 90" && !st.label.includes(u) ? u : "", st.lower_is_better ? "lower is better" : ""].filter(Boolean).join(", ");
+  };
   const row = (k: string) => {
     const pc = grp.pct[k], st = PR.stats[k];
     return (
       <tr key={k}>
-        <td className="pin">{st.label}{(statUnit(k) !== "per 90" || st.lower_is_better) &&
-          <small className="muted"> {[statUnit(k) !== "per 90" ? statUnit(k) : "", st.lower_is_better ? "lower is better" : ""].filter(Boolean).join(", ")}</small>}</td>
+        <td className="pin">{st.label}{note(k) && <small className="muted"> {note(k)}</small>}</td>
         <td className="n">{fmtStat(k, p.per90[k])}</td>
         <td className="n"><Rk v={pc ?? null}>{place(grp.rank?.[k], n)}</Rk></td>
       </tr>
@@ -354,6 +376,11 @@ function PlayerStats({ PR, view }: { PR: PlayerRatings; view: View }) {
         {" "}the matches this rating uses, from {PR.source} statistics, as recorded (before the adjustments the rating makes);
         {" "}percentages are rates. The place is among the {n} {GROUP_PLURAL[g]}, 1 being the best, already turned round
         {" "}where lower is better.{view.provisional ? " He is not in that group, so the place is where he would stand." : ""}</Info></h2>
+      <div className="profile-grid">
+        <Radar data={PR} g={g} series={[{ name: p.player, pct: grp.pct, tone: "a" }]} />
+        <Similar me={p} g={g} keys={radarSpokes(PR, g).flatMap((j) => j.stats)}
+          pool={view.scope === "season" ? (PR.season?.players ?? []) : PR.players} />
+      </div>
       <Scroll>
         <table className="player-stats">
           {headRow}

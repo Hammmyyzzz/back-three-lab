@@ -119,7 +119,14 @@ is parsed only as a baseline for the "Who benefits" comparison.
   AM's stronger job of creating and scoring counts double (`rating_spec.FLEX`; SQL `rating_flex`); FB, ST and W creating
   include chances created and big chances created. Rates added 16 Dec 2026 (split-half tested, kept only where
   stability rose): `back_pass_pct` and `long_ball_pct` in CB passing (replacing the `long_balls_won` count there: split-half +0.016), `long_ball_pct` in GK distribution,
-  `loss_per_touch` in FB/CM/ST/W carrying, `dribble_pct` in AM carrying. Tried and dropped: tackle success %, saves
+  `loss_per_touch` in FB/CM/ST/W carrying, `dribble_pct` in AM carrying. Jobs added 1 Jan 2027 (the user asked for
+  the best stats for every role; 10 splits each, split-half as above): CB `security` (ball security: loss_per_touch,
+  dispossessed; the stand-in for press resistance, Sportmonks has no pressures) 0.283 -> 0.346, 9 of 10; ST `link`
+  (pass_pct, final_third_passes, as AM link) 0.609 -> 0.694, 8 of 10. Rates defined 31 Dec 2026 and tried, not rated
+  (shown under "Not in the rating"): `stop_pct` dribblers stopped (tackles / (tackles + dribbled past); `challenges`
+  in player_source) CB +0.004 / swap +0.017 (5-6 of 10), FB -0.031; `shot_acc_pct` and `conv_pct` worse for AM, ST,
+  W, CM +0.004; `cross_pct` FB/W worse; `ft_pass_pct` CB/CM/FB worse; ST dribble_pct +0.012, W dribble_pct worse,
+  AM loss_per_touch -0.015, CM long_ball_pct/back_pass_pct/dribble_pct/stop_pct worse, ST aerial job worse. Tried and dropped: tackle success %, saves
   inside the box, errors leading to shots, high claims. No xG: the Starter key has no xG add-on (403 on xGFixture).
   Season views (CL `season_scope`, league `season`): a player's usual (all-seasons) role is his second role when he
   started there at all this season and has no other (`usual=`; Fermín López, CM 79% / AM 21% in 2026/27). The season
@@ -147,6 +154,20 @@ is parsed only as a baseline for the "Who benefits" comparison.
   matches, Spearman of the rating from one half against the role-average rating from the other; variants in `VARIANTS`
   (none / equal leagues / league strength). Local only (needs the Sportmonks files), writes nothing, seeds 1000+split,
   1-2 min a split. 17 Dec 2026, 30 splits: 0.443 / 0.495 / 0.499
+- `pipeline/team_style.py` → `team_style` in app_data.json and `data/team_style.json` (derived only, committed; CI and
+  no-access runs keep it, like player_ratings.json): each club-season's style from the Sportmonks per-match stats summed
+  over its players: share of the passes, opponent passes per defensive action (whole pitch, not PPDA: no event
+  locations), long balls and final-third passes per 100 passes, possession lost per 100 touches, crosses per 100 passes,
+  shots for and against per match, each with a place out of 100 among the season's clubs. Rates and averages only, never
+  a summed count (`tests/test_sportmonks_gate.py` checks the file's shape). Run after ratings. Team pages: "How they play"
+  (`components/TeamStyle.tsx`)
+- Profiles (web only, 31 Dec 2026, from the published ratings): the percentile radar (`components/Radar.tsx`, the role's
+  rated stats grouped by job; player pages, and overlaid on Compare in one role), "Plays like" on player pages
+  (`components/Similar.tsx`: same role and scope, 100 less the mean percentile gap over shared stats, 75%+ of them),
+  the Player finder (`finder/<role>/<scope>/<minutes>/j.<job>.<min>/s.<stat>.<min>`, `components/Finder.tsx`), and
+  Key players and matchups on the Predictor (`components/Matchups.tsx`: line against line from minutes-weighted job
+  scores; both sides switch to this season's ratings when either has under three players rated over all seasons).
+  Explained on Methods under "Profiles and style"
 - `pipeline/log_predictions.py` appends forecasts (model and Elo-only baseline) for fixtures not yet logged to
   `data/predictions_log.csv`: append-only, one row per fixture when first seen, only if dated after today. Run only by
   the scheduled workflow (`update_live.py --log-predictions`), right after simulate. Started 10 Dec 2026, first matchday MD7
@@ -225,13 +246,21 @@ is parsed only as a baseline for the "Who benefits" comparison.
   uses `web/src/bracket.ts` (slots, draw decoding and share codes, mirroring bracket.py); `npm run check:bracket`
   (`web/scripts/check-bracket.mts`, run in the deploy) checks it against app_data.json. Picks are saved in localStorage
   (`btl-bracket-2026-27`, inside try/catch) and in the link (`#bracket/mine/<code>`)
+- Addresses (1 Jan 2027): real paths, not hash routes. `web/src/paths.ts`: `ROOT` (the site's folder, worked out from
+  the bundle's own URL), `href()` for every link, `asset()` for every data fetch, `routePath()`, `navigate()`
+  (pushState; App.tsx turns clicks on the site's links into it). An old `#player/...` link is rewritten to its path on
+  arrival. The build's `pages()` plugin (`web/vite.config.ts`) writes `dist/<section>/`, `dist/team/<Name-With-Hyphens>/`
+  and `dist/player/<id>/` index.html files (relative paths deepened; own title, description, canonical, og:url),
+  `404.html` (paths from the site root; any other address, such as a comparison, opens the app), `sitemap.xml` and
+  `robots.txt`. `SITE_URL` overrides the address (default the GitHub Pages one). Search (`components/Search.tsx`): the
+  masthead button, Ctrl/⌘+K or /; clubs, players (once players.json is in) and sections, accents ignored
 - `.github/workflows/deploy.yml` builds data + site and publishes to GitHub Pages
 - `.github/workflows/update-results.yml` runs `update_live.py` Wed + Thu 06:00 UTC, Sep-Jun, and Sundays in May-Jun (secret `FOOTBALL_DATA_KEY`),
   commits changed data and starts the deploy
 
 ## Commands (Windows)
 - Python env: `python -m venv .venv` then `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` (pinned; CI uses the same file)
-- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, ratings --preview, team_ranges, track_record, build_db, readme_results, og_image in that order, then copy `data/app_data.json` to `app/` and `web/public/`
+- Rebuild data: run parse_matches, analyze, predictor, simulate, availability, ratings, ratings --preview, team_style, team_ranges, track_record, build_db, readme_results, og_image in that order, then copy `data/app_data.json` to `app/` and `web/public/`
 - After each matchday: results, the whole pipeline (ratings included) and the deploy run automatically in the
   scheduled workflow (`update_live.py`; `--dry-run` to only check, `--pipeline-only` to rebuild without fetching).
   If it reports a conflict, fix the CSV by hand from UEFA.com. Sportmonks is the one manual step: run `.\update_local.ps1`

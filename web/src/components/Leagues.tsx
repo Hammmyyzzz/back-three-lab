@@ -5,6 +5,7 @@ import { Scroll } from "./Scroll";
 import { SortHeaders, useSort, type Column } from "./sortable";
 import { GROUP_CODE, GROUP_PLURAL, SEPARATE_ROLES, SMALL_GROUP, cap, pctOrd, rangeEnd } from "./ratingUtil";
 import { HeroNum, Info, PageHead, Rk, Skeleton } from "./ui";
+import { asset, href } from "../paths";
 
 /** Top-5 league ratings (16 Dec 2026, the user): the Champions League method within each league and role, from
  *  web/public/leagues/ (pipeline/league_ratings.py). index.json first, then one league's file when it is opened.
@@ -21,7 +22,7 @@ interface Row {
 let indexCache: Promise<LeagueIndex> | null = null;
 const fileCache = new Map<string, Promise<LeagueFile>>();
 const getJson = <T,>(path: string): Promise<T> =>
-  fetch(path).then((r) => { if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json() as Promise<T>; });
+  fetch(asset(path)).then((r) => { if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json() as Promise<T>; });
 const loadIndex = () => (indexCache ??= getJson<LeagueIndex>("leagues/index.json"));
 const loadLeague = (id: string) => {
   if (!fileCache.has(id)) fileCache.set(id, getJson<LeagueFile>(`leagues/${encodeURIComponent(id)}.json`));
@@ -57,7 +58,7 @@ export function Leagues({ args, clPlayers }: { args: string[]; clPlayers?: AppDa
   }, [index, league]);
   // A new link while the page is open ("#leagues/serie-a/CB") switches to it.
   useEffect(() => { if (args[0]) setLeague(args[0]); if (args[1]) setGroup(args[1] as PosGroup); }, [args[0], args[1]]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { history.replaceState(null, "", `#leagues/${league}/${group}`); }, [league, group]);
+  useEffect(() => { history.replaceState(null, "", href(`leagues/${league}/${group}`)); }, [league, group]);
 
   const sc = file?.[scope];
   const groups = useMemo(() => ORDER.filter((g) => index?.method.jobs[g] && !(sc?.unrated_roles ?? []).includes(g)), [index, sc]);
@@ -177,7 +178,7 @@ export function Leagues({ args, clPlayers }: { args: string[]; clPlayers?: AppDa
           {" "}the player's stronger one counts double (an attacking midfielder's creating or scoring).
           {" "}Roles come from the line-ups: a player's role is where he started the most minutes, and players with a
           {" "}quarter of their starting minutes in this role are listed too, marked &ldquo;second role&rdquo;. The jobs and their
-          {" "}stats are the Champions League ones, on the <a href="#methods">Methods</a> page.</Info>
+          {" "}stats are the Champions League ones, on the <a href={href("methods")}>Methods</a> page.</Info>
       </p>
     </section>
   );

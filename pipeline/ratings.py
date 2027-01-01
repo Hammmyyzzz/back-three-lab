@@ -882,6 +882,17 @@ if EXTRA and big_rows is not None:
                 ok = e["minutes"] >= EXTRA_MIN and len(ref)
                 e["pct"][g] = round(float(pct_sorted(np.array([p90[p]]), ref, 1)[0]), 1) if ok else None
 
+# Role fit (31 Dec 2026, the user): his rating in each other outfield role, from his own matches, measured against that
+# role's rated players exactly as a second role is (figures pulled towards that role's targets, the same discount). He
+# has not played there: it says how his numbers would rank in that group, not how he would play the position. Not for
+# goalkeepers, nor outfield players as goalkeepers.
+def role_fit(sc, p: str, own: list[str]) -> dict | None:
+    if not ROLE_BASED or sc.main[p] == "GK":
+        return None
+    out = {g: sc.group(p, g)["rating"] for g in GROUPS if g != "GK" and g not in own}
+    return {g: v for g, v in out.items() if v is not None} or None
+
+
 players = []
 for name in sorted(full.ids, key=lambda i: (label[i], i)):   # name: the pid
     groups = {g: full.group(name, g) for g in full.groups_of(name)}
@@ -901,6 +912,7 @@ for name in sorted(full.ids, key=lambda i: (label[i], i)):   # name: the pid
         "big": big,
         "extra": extra_of.get(name) if EXTRA else None,
         "league_prior": name in with_league["all"],
+        "fit": role_fit(full, name, list(groups)),
     })
 
 # Provisional ratings (player pages only): MIN_PROVISIONAL to MIN_RATED minutes, measured in his main role against the

@@ -1,3 +1,5 @@
+import { Matchups } from "./Matchups";
+import type { PlayerRatings } from "../types";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Availability, AvailabilityPlayer, Match, Predictor as Model, TeamRanges, Upcoming } from "../types";
 import { cardVerdict, verdict } from "./ratingUtil";
@@ -6,6 +8,7 @@ import { Share } from "./Share";
 import { fmtDate, fromGoals, fromSlug, num, oddsLine, pct, plural, predict, safeUrl, slug, type Prediction } from "../data";
 import { DataCredit } from "./DataCredit";
 import { Club, HeroNum, Info, PageHead, heat } from "./ui";
+import { href } from "../paths";
 
 /** A chance as a whole number for the score grid ("12", "<1"): the grid's caption says it is a percentage. */
 const cellPct = (v: number) => pct(v).replace("%", "");
@@ -138,7 +141,7 @@ function Detail({ p, home, away, model, matches }: { p: Prediction; home: string
             <Info label="How the model was tested">Tested on {model.report.holdout_matches} 2026/27 matches it never saw, the model called {pct(H.accuracy_1x2, 1)} of results,
             {" "}{H.accuracy_1x2 === E.accuracy_1x2 ? "the same as" : "against"} {pct(E.accuracy_1x2, 1)} for Elo alone; its gain is in
             the whole forecast (ranked probability score {H.rps.toFixed(3)} against {E.rps.toFixed(3)}, lower is better).
-            Head-to-head and form are shown for context only: in testing they did not make predictions more accurate. <a href="#methods">How the model was tested</a>.</Info>
+            Head-to-head and form are shown for context only: in testing they did not make predictions more accurate. <a href={href("methods")}>How the model was tested</a>.</Info>
           </p>
         </div>
 
@@ -228,9 +231,11 @@ function TeamCompare({ home, away, ranges }: { home: string; away: string; range
 
 type Venue = "home" | "away" | "neutral";
 export const predictorHref = (home: string, away: string, venue: Venue) =>
-  `#predictor/${slug(home)}/${slug(away)}${venue === "home" ? "" : `/${venue}`}`;
+  href(`predictor/${slug(home)}/${slug(away)}${venue === "home" ? "" : `/${venue}`}`);
 
-export function Predictor({ model, availability, matches, ranges, args, generated, upcoming }: {
+export function Predictor({ model, availability, matches, ranges, args, generated, upcoming, ratings }: {
+  /** The player ratings, once players.json has arrived: key players and matchups. */
+  ratings?: PlayerRatings;
   model: Model; availability: Availability; matches: Match[]; ranges: TeamRanges; args: string[]; generated: string;
   /** Fixtures still to play: the page opens on the next one. Without them it falls back to the two highest-rated clubs. */
   upcoming?: Upcoming[];
@@ -340,6 +345,7 @@ export function Predictor({ model, availability, matches, ranges, args, generate
       )}
       {home !== away && <Detail p={m} home={home} away={away} model={model} matches={matches} />}
       {home !== away && <TeamCompare home={home} away={away} ranges={ranges} />}
+      {home !== away && <Matchups PR={ratings} home={home} away={away} />}
 
       {adj && (
         <aside className="availability" aria-label="Availability adjustment">

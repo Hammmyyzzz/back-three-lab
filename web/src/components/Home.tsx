@@ -5,11 +5,12 @@ import { fmtDate, fullName, num, pct } from "../data";
 import { Dumbbell, Figure } from "./charts";
 import { FixtureRow } from "./MatchRow";
 import { Club, HeroNum, Info, PageHead } from "./ui";
+import { href } from "../paths";
 
 type Link = [string, string, string];
 const List = ({ items }: { items: Link[] }) => (
   <ul className="index">
-    {items.map(([href, title, blurb]) => <li key={href}><a href={`#${href}`}><b>{title}</b><span>{blurb}</span></a></li>)}
+    {items.map(([to, title, blurb]) => <li key={to}><a href={href(to)}><b>{title}</b><span>{blurb}</span></a></li>)}
   </ul>
 );
 const FIXTURES_SHOWN = 6;
@@ -66,6 +67,8 @@ export function Home({ data }: { data: CoreData }) {
   const DEEP: Link[] = [
     ["compare", "Compare", rated ? `${num(rated)} rated players, any two` : "Any two players, 90% ranges"],
     ["ratings", "By position", rated ? `${num(rated)} players in their roles` : "Ratings by role"],
+    ["finder", "Finder", "Players who clear a bar in any job or stat"],
+    ["leagues", "Leagues", "Top-5 league ratings by role"],
     ["benefit", "Who benefits", `${top.team} +${top.d.toFixed(2)} points a game`],
     ["players", "Players", scorer ? `${scorer.player} ${scorer.goals ?? 0} goals` : "Scorers and stats"],
     ["methods", "Methods", `Tested on ${num(n)} unseen matches`],
@@ -140,7 +143,7 @@ export function Home({ data }: { data: CoreData }) {
                   ))}
                 </tbody>
               </table>
-              <p className="note"><a href="#simulator">All 36 clubs in the Simulator</a></p>
+              <p className="note"><a href={href("simulator")}>All 36 clubs in the Simulator</a></p>
             </div>
             <div>
               <h2 className="section-rule head-row">{nextRound} · {fmtDate(next[0].date)}
@@ -175,7 +178,7 @@ export function Home({ data }: { data: CoreData }) {
             <Info label="About forecast error" end>
               Ranked probability score (lower is better) on {n} 2026/27 matches the model never saw, against Elo alone. {sameHits
                 ? `Both called ${pct(H.accuracy_1x2)} of results.`
-                : `It called ${pct(H.accuracy_1x2)} of results, Elo alone ${pct(E.accuracy_1x2)}.`} <a href="#methods">How it was tested</a>
+                : `It called ${pct(H.accuracy_1x2)} of results, Elo alone ${pct(E.accuracy_1x2)}.`} <a href={href("methods")}>How it was tested</a>
             </Info></span></div>
         </div>
       </section>

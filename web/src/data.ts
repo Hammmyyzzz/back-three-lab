@@ -1,10 +1,11 @@
 import type { AppData, Match, Predictor, ProvisionalPlayer } from "./types";
+import { asset, href } from "./paths";
 
 /** Everything but the player stats: enough to draw every page except the player ones. */
 export type CoreData = Omit<AppData, "players" | "player_ratings">;
 
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+  const res = await fetch(asset(url));
   if (!res.ok) throw new Error(`Could not load data (${res.status})`);
   return (await res.json()) as T;
 }
@@ -44,7 +45,7 @@ export async function loadData(onCore: (d: CoreData) => void, onFull: (d: AppDat
   // terms are confirmed. If ratings.py wrote web/preview/sportmonks_PREVIEW.json (gitignored), it replaces the
   // FBref player figures here, and every player page says it is a preview.
   if (import.meta.env.DEV) {
-    const pre = await fetch("./preview/sportmonks_PREVIEW.json").catch(() => null);
+    const pre = await fetch(asset("preview/sportmonks_PREVIEW.json")).catch(() => null);
     if (pre?.ok && pre.headers.get("content-type")?.includes("json")) {
       const x = (await pre.json()) as Pick<AppData, "player_ratings"> & {
         advanced: AppData["players"]["advanced"]; leaderboard_ids: Record<"2024/25" | "2025/26" | "2026/27", string[]>;
@@ -163,7 +164,7 @@ export const TEAM_ALIASES: Record<string, string> = {
   "Newcastle United": "Newcastle", "Sporting Clube de Portugal": "Sporting CP", "Olympique de Marseille": "Marseille",
 };
 
-/** A name as it reads in a link: spaces become hyphens, so "#compare/Pedri/Jude-Bellingham". */
+/** A name as it reads in a link: spaces become hyphens, so "compare/Pedri/Jude-Bellingham". */
 /** A link from the data, only if it is an absolute http(s) address (never javascript: or data:); else undefined. */
 export function safeUrl(u: string | null | undefined): string | undefined {
   if (!u) return undefined;
@@ -190,9 +191,9 @@ export function fromSlug(part: string | undefined, names: Iterable<string>): str
   return hit;
 }
 
-export const teamHref = (team: string) => `#team/${slug(team)}`;
+export const teamHref = (team: string) => href(`team/${slug(team)}`);
 /** Player links carry his id; an older link by name ("#player/Harry-Kane") still resolves (resolvePlayer). */
-export const playerHref = (id: string) => `#player/${encodeURIComponent(id)}`;
+export const playerHref = (id: string) => href(`player/${encodeURIComponent(id)}`);
 
 /** A link's player part -> his id: an id as it is, else a name (spelled as the links used to). */
 export function resolvePlayer(data: AppData, part: string): string | undefined {

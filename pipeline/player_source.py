@@ -294,6 +294,8 @@ def match_rows(src: str, file: Path | None = None) -> pd.DataFrame | None:
     # Duels and aerial duels contested (won plus lost: Sportmonks' own totals do not always add up), for success rates.
     out["duels_contested"] = out.duels_won + out.duels_lost
     out["aerials_contested"] = out.aerials_won + out.aerials_lost
+    # Challenges on a dribbler: tackles plus times dribbled past, for the share of dribblers stopped.
+    out["challenges"] = out.tackles + out.dribbled_past
     # Team defence (centre-backs and full-backs): what his club conceded while he was on the pitch, as a count that
     # sums to a per 90 (the match's goals and shots on target against x his share of the 90 minutes).
     team_ga = out.goals_against.groupby([sm.fixture_id, sm.team]).transform(lambda v: v.sum(min_count=1))
