@@ -232,9 +232,14 @@ SELECT pid, grp,
             THEN list_reduce(list(weight * pct_rated / 100 ORDER BY ord), lambda a, b: a + b, 0.0) END AS score
 FROM rating_percentiles WHERE (SELECT count(*) FROM rating_jobs) = 0 GROUP BY ALL
 UNION ALL
-SELECT pid, grp,
-       CASE WHEN bool_and(n > 0) THEN list_reduce(list(w_eff * mean ORDER BY ord), lambda a, b: a + b, 0.0) END AS score
-FROM flexed GROUP BY ALL;
+-- rating_alt (rating_spec.ALT_WEIGHTS): a second set of job weights in some roles; the better of the two sums counts
+-- (a finishing striker is not marked down for a complete forward's build-up play).
+SELECT f.pid, f.grp,
+       CASE WHEN bool_and(f.n > 0)
+            THEN greatest(list_reduce(list(f.w_eff * f.mean ORDER BY f.ord), lambda a, b: a + b, 0.0),
+                          coalesce(list_reduce(list(a.weight * f.mean ORDER BY f.ord) FILTER (WHERE a.weight IS NOT NULL),
+                                               lambda a, b: a + b, 0.0), -1.0)) END AS score
+FROM flexed f LEFT JOIN rating_alt a ON a.grp = f.grp AND a.score = f.score GROUP BY ALL;
 
 -- Sample-size discount (ratings.py SAMPLE_FULL, params.sample_full; 0: none): each score pulled towards the role's
 -- mean score (over its own players) by his minutes, mu + (score - mu) x least(1, minutes / sample_full).

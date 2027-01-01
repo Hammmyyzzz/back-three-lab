@@ -122,7 +122,7 @@ is parsed only as a baseline for the "Who benefits" comparison.
   `loss_per_touch` in FB/CM/ST/W carrying, `dribble_pct` in AM carrying. Jobs added 1 Jan 2027 (the user asked for
   the best stats for every role; 10 splits each, split-half as above): CB `security` (ball security: loss_per_touch,
   dispossessed; the stand-in for press resistance, Sportmonks has no pressures) 0.283 -> 0.346, 9 of 10; ST `link`
-  (pass_pct, final_third_passes, as AM link) 0.609 -> 0.694, 8 of 10. Rates defined 31 Dec 2026 and tried, not rated
+  (pass_pct, final_third_passes, as AM link) 0.609 -> 0.694, 8 of 10. Two ways to be a striker (`rating_spec.ALT_WEIGHTS`, 2 Jan 2027, the user: pure scorers were marked down for link play, Haaland 71 -> 40): the role score is the better of JOB_WEIGHTS and a finisher's (scoring 3, creating, carrying, work rate 1, link 0); mirrored in league_ratings, the bootstrap and `sql/50_ratings.sql` (`rating_alt`, `greatest`); published as `weights[g].alt`, explained on Methods. A fairness choice like FLEX, not a stability gain: split-half -0.016, 4 of 10 (0.694 -> ~0.678; other templates tried: old weights -0.031, scoring 3 with creating and carrying 0.5 -0.027). Rates defined 31 Dec 2026 and tried, not rated
   (shown under "Not in the rating"): `stop_pct` dribblers stopped (tackles / (tackles + dribbled past); `challenges`
   in player_source) CB +0.004 / swap +0.017 (5-6 of 10), FB -0.031; `shot_acc_pct` and `conv_pct` worse for AM, ST,
   W, CM +0.004; `cross_pct` FB/W worse; `ft_pass_pct` CB/CM/FB worse; ST dribble_pct +0.012, W dribble_pct worse,

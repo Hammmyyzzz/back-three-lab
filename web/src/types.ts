@@ -116,6 +116,9 @@ export interface RatingWeights {
   components?: Record<string, number>;    // share of the rating per job (scores key)
   /** Two jobs that trade weights: the player's stronger of the pair counts double (attacking midfielders). */
   flex?: [string, string] | null;
+  /** A second set of job shares (rating_spec.ALT_WEIGHTS): the player's score is the better of the two sums
+   *  (strikers: a finisher's weights beside a complete forward's). alt_label names it. */
+  alt?: Record<string, number> | null; alt_label?: string | null;
   trained?: Record<string, number>; nonneg?: Record<string, number>; equal?: Record<string, number>;
   sample?: number; picks?: number; folds?: RatingFold[];
 }
@@ -513,6 +516,7 @@ export interface LeagueIndex {
   method: { roles: Partial<Record<PosGroup, string>>;
             jobs: Partial<Record<PosGroup, Record<string, { label: string; stats: string[]; weight: number }>>>;
             big_weight: number; top_n: number; flex?: Partial<Record<PosGroup, [string, string]>>;
+            alt?: Partial<Record<PosGroup, Record<string, number>>>; alt_label?: Partial<Record<PosGroup, string>>;
             scopes: Record<"all" | "season", { season: string | null; min_minutes: number; halfway_minutes: number; sample_halfway?: number }> };
   leagues: Record<string, { name: string; through: string; players: Record<"all" | "season", number> }>;
 }

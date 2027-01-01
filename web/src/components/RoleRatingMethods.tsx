@@ -62,6 +62,14 @@ export function RoleRatingText({ data }: { data: AppData }) {
         {" "}The rating is the weighted average of the role's jobs, the main
         jobs counting double: {list(G.filter((g) => main(g).length).map((g) => `${list(main(g))} for ${GROUP_PLURAL[g]}`))}.
         {G.filter((g) => !main(g).length).map((g) => ` Every job counts the same for ${GROUP_PLURAL[g]}.`)}
+        {G.filter((g) => PR.weights[g]?.alt).map((g) => {
+          const alt = PR.weights[g]!.alt!, jobName = (s: string) => PR.scores?.[g]?.[s]?.label.toLowerCase() ?? s;
+          const top = Object.entries(alt).sort((a, b) => b[1] - a[1])[0], off = Object.keys(alt).filter((s) => !alt[s]);
+          return <span key={g}>{" "}{cap(GROUP_PLURAL[g])} can be good in two ways, so each is rated on the better of two sets of
+            {" "}weights: the one above, and a {PR.weights[g]!.alt_label ?? "second"}'s ({jobName(top[0])} {Math.round(top[1] * 100)}% of
+            {" "}the rating{off.length ? `, ${list(off.map(jobName))} left out` : ""}). A pure goalscorer is not marked down for
+            {" "}build-up play a complete forward is asked to do, and a complete forward still gets credit for it.</span>;
+        })}
         {" "}The rating and each job are then shown out of 100 against the role: a rating of 80 means better than 80% of them.
       </p>
       <p>

@@ -111,13 +111,18 @@ def rating_params(app: dict) -> dict[str, pd.DataFrame]:
     jobs = pd.DataFrame([{"grp": g, "score": c, "ord": i, "weight": float(w)}
                          for g, v in pr["weights"].items() for i, (c, w) in enumerate((v.get("components") or {}).items())],
                         columns=["grp", "score", "ord", "weight"])
+    # rating_spec.ALT_WEIGHTS: a second set of job weights per role; the better of the two sums is the score.
+    alt = pd.DataFrame([{"grp": g, "score": c, "weight": float(w)}
+                        for g, v in pr["weights"].items() for c, w in (v.get("alt") or {}).items()],
+                       columns=["grp", "score", "weight"])
     # Each season's top-8 clubs (their matches count big_weight times in the ratings).
     top = pd.DataFrame([{"season": s_, "club": c} for s_, cs in ((pr.get("big_games") or {}).get("clubs") or {}).items() for c in cs],
                        columns=["season", "club"], dtype="object")
     return {"rating_stats": stats, "rating_features": feats, "rating_scores": scores, "rating_no_overall": no_overall,
             "rating_top_clubs": top,
             "rating_roles": roles.astype({"grp": "object", "ord": "int64"}),
-            "rating_jobs": jobs.astype({"grp": "object", "score": "object", "ord": "int64", "weight": "float64"})}
+            "rating_jobs": jobs.astype({"grp": "object", "score": "object", "ord": "int64", "weight": "float64"}),
+            "rating_alt": alt.astype({"grp": "object", "score": "object", "weight": "float64"})}
 
 
 def load(con: duckdb.DuckDBPyConnection, app: dict) -> None:

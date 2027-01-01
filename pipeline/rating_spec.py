@@ -107,6 +107,20 @@ JOB_WEIGHTS = {"GK": {"shot_stopping": 2, "distribution": 1},
 # scoring trade weights when his scoring figure is higher, so a goal-scoring 10 and a creating 10 both count their
 # main output double. Ties keep JOB_WEIGHTS. Split-half test: stability 0.631 -> 0.604 (scoring double for all: 0.582).
 FLEX = {"AM": ("creating", "scoring")}
+# A second way to be good at a role (1-2 Jan 2027, the user: "some are pure scorers while others are complete"): a
+# player's role score is the better of the JOB_WEIGHTS sum and this one's, so a finisher is not marked down for the
+# build-up play a complete forward is asked to do (link play alone took Haaland from 71 to 40). Split-half test, 10
+# splits: see CLAUDE.md. Weights normalised like JOB_WEIGHTS; a job missing here counts 0.
+ALT_WEIGHTS = {"ST": {"scoring": 3, "creating": 1, "carrying": 1, "work_rate": 1, "link": 0}}
+ALT_LABEL = {"ST": "finisher"}
+
+
+def alt_weights(g: str) -> dict | None:
+    """The alternative job weights for role g, normalised to sum to 1 and rounded as ratings.py rounds JOB_WEIGHTS."""
+    if g not in ALT_WEIGHTS:
+        return None
+    raw = ALT_WEIGHTS[g]
+    return {c: round(raw.get(c, 0) / sum(raw.values()), 6) for c in COMPONENTS[g]}
 
 
 def flex_weights(g: str, weights: dict, means: dict) -> dict:

@@ -337,7 +337,9 @@ if ROLE_BASED:
         weights[g] = {"method": "components", "used": {k: round(v, 6) for k, v in w.items()},
                       "components": {c: round(cw[c] / sum(cw.values()), 6) for c in comps},
                       # rating_spec.FLEX: these two jobs trade weights when the second is his stronger
-                      "flex": list(rating_spec.FLEX[g]) if g in rating_spec.FLEX else None}
+                      "flex": list(rating_spec.FLEX[g]) if g in rating_spec.FLEX else None,
+                      # rating_spec.ALT_WEIGHTS: a second set of job weights; the better of the two sums counts
+                      "alt": rating_spec.alt_weights(g), "alt_label": rating_spec.ALT_LABEL.get(g)}
 
 
 def job_score(pa, g: str) -> float:
@@ -357,6 +359,12 @@ def job_score(pa, g: str) -> float:
     total = 0.0
     for c in COMPONENTS[g]:
         total += w[c] * means[c]
+    alt = rating_spec.alt_weights(g)
+    if alt:   # ALT_WEIGHTS: the better of the two ways to play the role
+        other = 0.0
+        for c in COMPONENTS[g]:
+            other += alt[c] * means[c]
+        total = max(total, other)
     return total
 
 
@@ -727,6 +735,12 @@ class Scope:
                         wb[a_], wb[b_] = np.where(swap, wb[b_], wb[a_]), np.where(swap, wb[a_], wb[b_])
                     for c in COMPONENTS[g]:
                         score += wb[c] * Jb[c]
+                    alt = rating_spec.alt_weights(g)
+                    if alt:   # as job_score: the better of the two sums, per resample
+                        other = np.zeros(BOOT_N)
+                        for c in COMPONENTS[g]:
+                            other += alt[c] * Jb[c]
+                        score = np.maximum(score, other)
             else:
                 w = np.array([weights[g]["used"][k_] for k_ in FEATURES[g]])
                 score = (P / 100) @ w

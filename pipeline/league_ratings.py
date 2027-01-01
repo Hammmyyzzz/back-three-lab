@@ -184,7 +184,11 @@ def flex_w(J, g: str) -> dict:
 def score(J: pd.DataFrame, g: str) -> pd.Series:
     """The jobs' weighted sum; null if a job has no figure."""
     w = flex_w(J, g)
-    return sum(w[c] * J[c] for c in COMPONENTS[g]).where(J.notna().all(axis=1))
+    total = sum(w[c] * J[c] for c in COMPONENTS[g])
+    alt = rs.alt_weights(g)
+    if alt:   # rating_spec.ALT_WEIGHTS: the better of the two ways to play the role, as ratings.job_score
+        total = np.maximum(total, sum(alt[c] * J[c] for c in COMPONENTS[g]))
+    return total.where(J.notna().all(axis=1))
 
 
 CNT = list(dict.fromkeys([*PER90, *PARTS, *SEASONAL.values()]))   # unweighted counts, as shown
@@ -250,6 +254,9 @@ def boot(rows: pd.DataFrame, present: pd.Series, roles: list[str], ctx: dict, k:
             J = {j: np.nanmean(np.vstack([P[x] for x in ks]) / 100, axis=0) for j, (_, ks) in COMPONENTS[r].items()}
         wf = flex_w(J, r)
         score_b = sum(wf[j] * J[j] for j in COMPONENTS[r])
+        alt = rs.alt_weights(r)
+        if alt:   # as score(): the better of the two ways to play the role, per resample
+            score_b = np.maximum(score_b, sum(alt[j] * J[j] for j in COMPONENTS[r]))
         if c["half"]:   # the sample-size discount, with each resample's minutes
             score_b = c["score_mu"] + (score_b - c["score_mu"]) * mins / (mins + c["half"])
         out["groups"][r] = {"rating": rng_range(pct(score_b, c["score"], 1)),
@@ -356,6 +363,7 @@ def main() -> None:
                             for k, v in STATS.items()},
                   "elo": {"k": ELO_K, "home_advantage": HOME_ADV, "coef": ELO_COEF},
                   "big_weight": BIG_WEIGHT, "top_n": TOP_N, "flex": {g: list(p) for g, p in rs.FLEX.items()},
+                  "alt": {g: rs.alt_weights(g) for g in rs.ALT_WEIGHTS if g in COMPONENTS}, "alt_label": dict(rs.ALT_LABEL),
                   "bootstrap": {"resamples": BOOT_N, "seed": BOOT_SEED, "interval": 90, "unit": "match",
                                 "percentiles": list(BOOT_CI)},
                   "scopes": {s: {"season": f, "min_minutes": mn, "halfway_minutes": k, "sample_halfway": SAMPLE_HALF[s]}
